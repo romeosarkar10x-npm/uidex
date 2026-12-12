@@ -4,6 +4,28 @@ From the repository root, run `pnpm install --frozen-lockfile` and `pnpm storybo
 
 `pnpm build:storybook` writes the standalone site to `apps/storybook/dist`. Serve that directory with any static web server.
 
+## Reusing the components
+
+Import `@uidex-kit/react/style.css` once. It includes the compiled Tailwind utilities. The explorer and dialog
+provide the default workbench. To compose the SQL panel yourself, pass a render function as children:
+
+```tsx
+import { DatabaseExplorer, Results, SqlEditor } from "@uidex-kit/react";
+
+<DatabaseExplorer client={client}>
+    {(explorer) => (
+        <>
+            <SqlEditor explorer={explorer} />
+            <Results explorer={explorer} />
+        </>
+    )}
+</DatabaseExplorer>;
+```
+
+The standalone `ResultGrid` accepts columns and rows without a client. See **Results → Standalone grid → Orders**.
+Inspect `data-component` on any UIDEX component root to find its source. Shared icons are exported by
+`@uidex-kit/react/icons`.
+
 ## Visual comparisons
 
 `pnpm test:visual` builds the site and runs Playwright against it. For pixel-identical comparisons with CI, build the site, then run this command from the repository root on Linux x86-64.

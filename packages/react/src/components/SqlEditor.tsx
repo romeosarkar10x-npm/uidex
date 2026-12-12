@@ -6,8 +6,9 @@ import { EditorView, keymap, lineNumbers, placeholder } from "@codemirror/view";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { tags } from "@lezer/highlight";
 import { useStore } from "zustand";
-import { Play, Square } from "lucide-react";
-import type { Explorer } from "./store.js";
+import { PlayIcon, StopIcon } from "../icons.js";
+import { QueryTimer } from "./QueryTimer.js";
+import type { Explorer } from "../store.js";
 
 const sqlHighlight = HighlightStyle.define([
     { tag: tags.comment, color: "#536872", fontStyle: "italic" },
@@ -26,36 +27,6 @@ export function statementRanges(sql: string) {
             ranges.push({ from: node.from, to: node.to });
     }
     return ranges;
-}
-
-function duration(ms: number) {
-    if (ms < 1000) return String(Math.round(ms)) + " ms";
-    if (ms < 60000) return (ms / 1000).toFixed(ms < 10000 ? 2 : 1) + " s";
-    if (ms < 3600000) return String(Math.floor(ms / 60000)) + " m " + String(Math.floor(ms / 1000) % 60) + " s";
-    return String(Math.floor(ms / 3600000)) + " h " + String(Math.floor(ms / 60000) % 60) + " m";
-}
-
-function Timer({ explorer }: { explorer: Explorer }) {
-    const started = useStore(explorer.store, (s) => s.started);
-    const elapsed = useStore(explorer.store, (s) => s.elapsed);
-    const stopped = useStore(explorer.store, (s) => s.phase === "stopped");
-    const [now, setNow] = useState(0);
-    useEffect(() => {
-        if (started === null || elapsed !== null) return;
-        const timer = setInterval(() => {
-            setNow(performance.now());
-        }, 100);
-        return () => {
-            clearInterval(timer);
-        };
-    }, [started, elapsed]);
-    if (started === null) return null;
-    return (
-        <small aria-live="off">
-            {elapsed === null ? "Running" : stopped ? "Stopped after" : "Took"}{" "}
-            {duration(elapsed ?? Math.max(0, now - started))}
-        </small>
-    );
 }
 
 export function SqlEditor({ explorer }: { explorer: Explorer }) {
@@ -185,7 +156,7 @@ export function SqlEditor({ explorer }: { explorer: Explorer }) {
         });
     }, [access, enabled, explorer]);
     return (
-        <>
+        <div data-component="SqlEditor">
             <span className="ux-sr" id={instructions}>
                 Command or Control and Enter runs the selection or the statement at the cursor. With Shift, it runs the
                 whole editor as one transaction. Tab indents. To move focus out of the editor, press Escape, then Tab.
@@ -194,7 +165,7 @@ export function SqlEditor({ explorer }: { explorer: Explorer }) {
             <div className="ux-actions">
                 {busy ? (
                     <button type="button" onClick={() => void explorer.stop()} disabled={phase === "stopping"}>
-                        <Square />
+                        <StopIcon />
                         Stop
                     </button>
                 ) : (
@@ -208,7 +179,7 @@ export function SqlEditor({ explorer }: { explorer: Explorer }) {
                                 run(false);
                             }}
                         >
-                            <Play />
+                            <PlayIcon />
                             {selected ? "Run selection" : "Run statement"}
                         </button>
                         <button
@@ -223,11 +194,11 @@ export function SqlEditor({ explorer }: { explorer: Explorer }) {
                         </button>
                     </>
                 )}
-                <Timer explorer={explorer} />
+                <QueryTimer explorer={explorer} />
             </div>
             {!scripts && ranges.length > 1 && (
                 <small>Run one statement at a time. Place the cursor in the statement to run.</small>
             )}
-        </>
+        </div>
     );
 }

@@ -1,0 +1,34 @@
+import {
+    Database,
+    X,
+    ChevronLeft,
+    ChevronRight,
+    ChevronDown,
+    RefreshCw,
+    PanelLeftClose,
+    PanelLeftOpen,
+    Play,
+    Square,
+} from "lucide-react";
+import { LuKeyRound } from "react-icons/lu";
+import type { IconBaseProps } from "react-icons";
+import type { ComponentType } from "react";
+
+function icon(name: string, Glyph: ComponentType<IconBaseProps>) {
+    function Icon(props: IconBaseProps) {
+        return <Glyph aria-hidden={props["aria-label"] ? undefined : true} {...props} data-component={name} />;
+    }
+    Icon.displayName = name;
+    return Icon;
+}
+export const DatabaseIcon = icon("DatabaseIcon", Database);
+export const CloseIcon = icon("CloseIcon", X);
+export const ChevronLeftIcon = icon("ChevronLeftIcon", ChevronLeft);
+export const ChevronRightIcon = icon("ChevronRightIcon", ChevronRight);
+export const ChevronDownIcon = icon("ChevronDownIcon", ChevronDown);
+export const RefreshIcon = icon("RefreshIcon", RefreshCw);
+export const PanelLeftCloseIcon = icon("PanelLeftCloseIcon", PanelLeftClose);
+export const PanelLeftOpenIcon = icon("PanelLeftOpenIcon", PanelLeftOpen);
+export const PlayIcon = icon("PlayIcon", Play);
+export const StopIcon = icon("StopIcon", Square);
+export const PrimaryKeyIcon = icon("PrimaryKeyIcon", LuKeyRound);

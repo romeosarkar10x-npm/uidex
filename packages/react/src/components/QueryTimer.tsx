@@ -1,0 +1,32 @@
+import { useEffect, useState } from "react";
+import { useStore } from "zustand";
+import type { Explorer } from "../store.js";
+function duration(ms: number) {
+    if (ms < 1000) return String(Math.round(ms)) + " ms";
+    if (ms < 60000) return (ms / 1000).toFixed(ms < 10000 ? 2 : 1) + " s";
+    if (ms < 3600000) return String(Math.floor(ms / 60000)) + " m " + String(Math.floor(ms / 1000) % 60) + " s";
+    return String(Math.floor(ms / 3600000)) + " h " + String(Math.floor(ms / 60000) % 60) + " m";
+}
+
+export function QueryTimer({ explorer }: { explorer: Explorer }) {
+    const started = useStore(explorer.store, (s) => s.started);
+    const elapsed = useStore(explorer.store, (s) => s.elapsed);
+    const stopped = useStore(explorer.store, (s) => s.phase === "stopped");
+    const [now, setNow] = useState(0);
+    useEffect(() => {
+        if (started === null || elapsed !== null) return;
+        const timer = setInterval(() => {
+            setNow(performance.now());
+        }, 100);
+        return () => {
+            clearInterval(timer);
+        };
+    }, [started, elapsed]);
+    if (started === null) return null;
+    return (
+        <small data-component="QueryTimer" aria-live="off">
+            {elapsed === null ? "Running" : stopped ? "Stopped after" : "Took"}{" "}
+            {duration(elapsed ?? Math.max(0, now - started))}
+        </small>
+    );
+}

@@ -31,7 +31,7 @@ function Playground() {
         setClient(new DatabaseClient(connected.value));
     }
     return (
-        <main className="playground">
+        <main data-component="Playground" className="playground">
             <header className="page-heading">
                 <h1>Database playground</h1>
                 {client && (

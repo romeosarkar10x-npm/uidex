@@ -30,7 +30,7 @@ body.sb-show-main {
     padding: 8px 16px;
     background: white;
     border: 1px solid #8799a5;
-    border-radius: 5px;
+    border-radius: 0;
 }
 
 .showcase > button:focus-visible {

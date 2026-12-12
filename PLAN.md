@@ -48,6 +48,13 @@ When single quotes avoid escaping embedded double quotes, use the more readable 
 Provide root scripts for `pnpm lint`, `pnpm format` and `pnpm format:check`. CI runs the lint and format checks
 on pull requests.
 
+## React component conventions
+
+Keep reusable UI in `packages/react/src/components/`. Give each rendered component root a
+`data-component` attribute matching its exported or local component name, including conditional root elements.
+Import icons from the shared `icons` module. Use square corners across UIDEX components and examples.
+Compile prefixed Tailwind utilities in the React package and leave Preflight disabled so host pages retain their styles.
+
 ## Contracts and connection modes
 
 - **Wire contract.** Use JSON-RPC 2.0 over each transport. A typed method registry pairs each method with its parameter and result schema. Negotiate the UIDEX protocol version at initialization and return driver capabilities and effective permissions when opening a connection. Third-party backends can use the same wire fixtures as the Node implementation. [JSON-RPC specification](https://www.jsonrpc.org/specification)

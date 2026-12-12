@@ -26,7 +26,7 @@ export function Showcase({
         };
     }, [emptySchema]);
     return (
-        <main className="showcase">
+        <main data-component="Showcase" className="showcase">
             {client &&
                 (dialog ? (
                     <>

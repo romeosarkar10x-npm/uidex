@@ -1,5 +1,11 @@
+/* Compile only the utilities used by UIDEX. Host documents keep their own base styles. */
+@import "tailwindcss/theme.css" layer(theme) prefix(uidex);
+@import "tailwindcss/utilities.css" prefix(uidex) source(none);
+@source "./components";
+
 .ux-explorer,
-.ux-dialog {
+.ux-dialog,
+:where(.ux-grid) {
     --ux-ink: #172f42;
     --ux-muted: #4b6070;
     --ux-line: #cbd5db;
@@ -13,15 +19,14 @@
 }
 .ux-explorer,
 .ux-explorer *,
-.ux-dialog {
+.ux-dialog,
+.ux-dialog > header button {
+    border-radius: 0;
     box-sizing: border-box;
 }
 .ux-explorer {
-    width: 100%;
-    min-width: 0;
+    @apply uidex:w-full uidex:min-w-0 uidex:overflow-hidden;
     border: 1px solid var(--ux-line);
-    border-radius: 8px;
-    overflow: hidden;
     container-type: inline-size;
 }
 .ux-explorer :is(h2, h3, h4, p, ol, ul),
@@ -34,14 +39,11 @@
     color: inherit;
     border: 1px solid var(--ux-line);
     background: var(--ux-surface);
-    border-radius: 5px;
     min-height: 34px;
 }
 .ux-explorer button,
 .ux-dialog > header button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+    @apply uidex:inline-flex uidex:items-center uidex:justify-center;
     gap: 6px;
     cursor: pointer;
     padding: 4px 10px;
@@ -71,27 +73,21 @@
     flex: none;
 }
 .ux-explorer .ux-sr {
-    position: absolute;
+    @apply uidex:absolute uidex:overflow-hidden uidex:whitespace-nowrap;
     width: 1px;
     height: 1px;
-    overflow: hidden;
     clip-path: inset(50%);
-    white-space: nowrap;
 }
 .ux-connection {
+    @apply uidex:flex uidex:items-center;
     background: var(--ux-soft);
-    display: flex;
-    align-items: center;
     gap: 10px;
     padding: 10px 16px;
     border-bottom: 1px solid var(--ux-line);
 }
 .ux-connection label {
-    display: flex;
-    align-items: center;
+    @apply uidex:flex uidex:items-center uidex:flex-wrap uidex:min-w-0;
     gap: 10px;
-    flex-wrap: wrap;
-    min-width: 0;
     font-weight: 600;
 }
 .ux-connection select {
@@ -99,11 +95,8 @@
     max-width: 100%;
 }
 .ux-layout {
-    display: flex;
-    position: relative;
-    min-width: 0;
+    @apply uidex:flex uidex:relative uidex:min-w-0 uidex:overflow-hidden;
     height: clamp(25rem, 68vh, 48rem);
-    overflow: hidden;
 }
 .ux-sidebar {
     max-width: 50%;
@@ -138,16 +131,13 @@
 }
 
 .ux-sidebar aside {
-    display: flex;
-    flex-direction: column;
+    @apply uidex:flex uidex:flex-col uidex:min-w-0;
     height: 100%;
-    min-width: 0;
 }
 .ux-sidebar header,
 .ux-console > header {
+    @apply uidex:flex uidex:items-center;
     height: 54px;
-    display: flex;
-    align-items: center;
     gap: 8px;
     flex: none;
     padding: 0 14px;
@@ -158,8 +148,7 @@
     padding-left: 52px;
 }
 .ux-sidebar header input {
-    width: 100%;
-    min-width: 0;
+    @apply uidex:w-full uidex:min-w-0;
     padding: 5px;
 }
 .ux-sidebar header button {
@@ -172,10 +161,8 @@
     left: 10px;
 }
 .ux-console {
-    display: flex;
+    @apply uidex:flex uidex:min-w-0 uidex:flex-col;
     flex: 1;
-    min-width: 0;
-    flex-direction: column;
 }
 .ux-console h2,
 .ux-dialog h1 {
@@ -193,7 +180,6 @@
 .ux-editor {
     height: max(10rem, calc(100cqh - 25rem));
     border: 1px solid var(--ux-line);
-    border-radius: 5px;
     overflow: hidden;
     background: #fcfdfd;
 }
@@ -214,9 +200,7 @@
 }
 .ux-actions,
 .ux-pager {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+    @apply uidex:flex uidex:flex-wrap uidex:items-center;
     gap: 8px;
     margin: 12px 0;
 }
@@ -278,12 +262,11 @@
     justify-content: flex-start;
 }
 .ux-table-row button:last-child {
+    @apply uidex:overflow-hidden uidex:whitespace-nowrap;
     display: block;
     flex: 1;
     text-align: left;
-    overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
     font-family: var(--ux-font-mono, ui-monospace, monospace);
 }
 .ux-table-list ul {
@@ -298,9 +281,8 @@
 }
 .ux-table-list li span,
 .ux-table-list li small {
-    overflow: hidden;
+    @apply uidex:overflow-hidden uidex:whitespace-nowrap;
     text-overflow: ellipsis;
-    white-space: nowrap;
 }
 .ux-table-list .ux-primary-key {
     align-self: center;
@@ -342,7 +324,6 @@
     padding: 8px 8px 8px 36px;
     background: var(--ux-soft);
     border: 1px solid var(--ux-line);
-    border-radius: 4px;
     max-height: 8rem;
     overflow: auto;
     font-family: var(--ux-font-mono, ui-monospace, monospace);
@@ -403,7 +384,6 @@
     inset: 0;
     z-index: 2;
     border: 0;
-    border-radius: 0;
     background: #172f4255;
 }
 .ux-explorer .ux-shade:enabled:hover {
@@ -412,7 +392,6 @@
 .ux-dialog {
     padding: 0;
     border: 1px solid var(--ux-line);
-    border-radius: 8px;
     width: min(72rem, calc(100% - 2rem));
     max-height: 90dvh;
 }
@@ -420,8 +399,7 @@
     background: #10222f88;
 }
 .ux-dialog > header {
-    display: flex;
-    align-items: center;
+    @apply uidex:flex uidex:items-center;
     gap: 8px;
     padding: 10px 16px;
     border-bottom: 1px solid var(--ux-line);
@@ -433,17 +411,14 @@
     padding: 0 16px;
 }
 .ux-dialog.ux-supported[open] {
+    @apply uidex:flex uidex:flex-col;
     height: 85dvh;
-    display: flex;
-    flex-direction: column;
 }
 .ux-dialog .ux-explorer {
+    @apply uidex:flex uidex:flex-col;
     flex: 1;
     min-height: 0;
     border: 0;
-    border-radius: 0;
-    display: flex;
-    flex-direction: column;
 }
 .ux-dialog .ux-layout {
     flex: 1;

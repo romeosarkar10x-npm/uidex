@@ -12,9 +12,9 @@ import {
     type QueryPage,
 } from "@uidex-kit/protocol";
 import { createMemoryTransport } from "@uidex-kit/transport-memory";
-import { DatabaseDialog, DatabaseExplorer } from "../src/index.js";
+import { DatabaseDialog, DatabaseExplorer, Results } from "../src/index.js";
 import { createExplorer } from "../src/store.js";
-import { statementRanges } from "../src/editor.js";
+import { statementRanges } from "../src/components/SqlEditor.js";
 
 beforeAll(() => {
     HTMLDialogElement.prototype.showModal = function () {
@@ -99,6 +99,25 @@ async function started(f: ReturnType<typeof fixture>) {
 }
 
 describe("DatabaseExplorer", () => {
+    it("runs a query from a custom panel using the built-in results component", async () => {
+        const { client } = fixture();
+        render(
+            <DatabaseExplorer client={client}>
+                {(explorer) => (
+                    <>
+                        <button onClick={() => void explorer.run("SELECT 1")}>Preview rows</button>
+                        <Results explorer={explorer} />
+                    </>
+                )}
+            </DatabaseExplorer>,
+        );
+        await screen.findByRole("button", { name: "Order Events" });
+        await userEvent.click(screen.getByRole("button", { name: "Preview rows" }));
+        const table = await screen.findByRole("table", { name: "Result" });
+        expect(table.closest("[data-component]")?.getAttribute("data-component")).toBe("ResultGrid");
+        expect(screen.queryByRole("button", { name: "Run statement" })).toBeNull();
+    });
+
     it("isolates mounted sessions and drafts, supports keyboard execution and virtualizes rows", async () => {
         const a = fixture(),
             b = fixture();

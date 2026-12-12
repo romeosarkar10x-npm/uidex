@@ -99,3 +99,19 @@ test("sidebar and editor stories expose their featured interactions", async ({ p
     await page.getByRole("button", { name: "Run all" }).click();
     await expect(page.getByRole("tab")).toHaveCount(2);
 });
+
+test("public grid renders independently and leaves surrounding elements unreset", async ({ page }) => {
+    await page.goto("/iframe.html?viewMode=story&id=results-standalone-grid--orders");
+    const grid = page.locator('[data-component="ResultGrid"]');
+    await expect(grid.getByRole("table", { name: "Orders" })).toBeVisible();
+    await expect(grid.locator('[data-component="ResultCell"]').first()).toHaveText("East");
+    await expect(grid).toHaveCSS("border-top-left-radius", "0px");
+    const hostMargin = await page.evaluate(() => {
+        const heading = document.createElement("h1");
+        document.body.append(heading);
+        const margin = getComputedStyle(heading).marginBlockStart;
+        heading.remove();
+        return parseFloat(margin);
+    });
+    expect(hostMargin).toBeGreaterThan(0);
+});

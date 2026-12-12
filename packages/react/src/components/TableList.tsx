@@ -1,20 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { IconButton } from "./IconButton.js";
+import { useMemo, useState } from "react";
 import { useStore } from "zustand";
-import { LuKeyRound } from "react-icons/lu";
-import { ChevronDown, ChevronRight, PanelLeftClose, PanelLeftOpen, RefreshCw } from "lucide-react";
 import type { CatalogColumn } from "@uidex-kit/protocol";
-import type { Explorer } from "./store.js";
-
-export interface SidebarState {
-    open: boolean;
-    width: number;
-}
-export interface SidebarProps {
-    initialSidebar?: SidebarState;
-    onSidebarChange?: (value: SidebarState) => void;
-}
-
-function Tables({ explorer, onPick }: { explorer: Explorer; onPick: () => void }) {
+import type { Explorer } from "../store.js";
+import { ChevronDownIcon, ChevronRightIcon, RefreshIcon, PrimaryKeyIcon } from "../icons.js";
+export function TableList({ explorer, onPick }: { explorer: Explorer; onPick: () => void }) {
     const columns = useStore(explorer.store, (s) => s.catalog);
     const refreshing = useStore(explorer.store, (s) => s.refreshing);
     const enabled = useStore(explorer.store, (s) => !!s.connection?.capabilities.catalog);
@@ -46,7 +36,7 @@ function Tables({ explorer, onPick }: { explorer: Explorer; onPick: () => void }
         onPick();
     }
     return (
-        <aside aria-label="The database's tables">
+        <aside data-component="TableList" aria-label="The database's tables">
             <header>
                 {count > 0 ? (
                     <input
@@ -61,15 +51,14 @@ function Tables({ explorer, onPick }: { explorer: Explorer; onPick: () => void }
                 ) : (
                     <strong>Tables</strong>
                 )}
-                <button
-                    type="button"
-                    aria-label="Refresh the tables"
+                <IconButton
+                    label="Refresh the tables"
                     title="Refresh the tables"
                     disabled={!enabled || refreshing}
                     onClick={() => void explorer.refresh()}
                 >
-                    <RefreshCw />
-                </button>
+                    <RefreshIcon />
+                </IconButton>
             </header>
             <div className="ux-table-list">
                 {problem ? (
@@ -94,9 +83,8 @@ function Tables({ explorer, onPick }: { explorer: Explorer; onPick: () => void }
                                     return (
                                         <div key={id}>
                                             <div className="ux-table-row">
-                                                <button
-                                                    type="button"
-                                                    aria-label={(open ? "Hide" : "Show") + " the columns of " + name}
+                                                <IconButton
+                                                    label={(open ? "Hide" : "Show") + " the columns of " + name}
                                                     aria-expanded={open}
                                                     title={open ? "Hide the columns" : "Show the columns"}
                                                     onClick={() => {
@@ -108,8 +96,8 @@ function Tables({ explorer, onPick }: { explorer: Explorer; onPick: () => void }
                                                         });
                                                     }}
                                                 >
-                                                    {open ? <ChevronDown /> : <ChevronRight />}
-                                                </button>
+                                                    {open ? <ChevronDownIcon /> : <ChevronRightIcon />}
+                                                </IconButton>
                                                 <button
                                                     type="button"
                                                     title="Put a query of it in the SQL"
@@ -134,7 +122,7 @@ function Tables({ explorer, onPick }: { explorer: Explorer; onPick: () => void }
                                                         >
                                                             <span>{c.column}</span>
                                                             {c.primaryKey && (
-                                                                <LuKeyRound
+                                                                <PrimaryKeyIcon
                                                                     className="ux-primary-key"
                                                                     role="img"
                                                                     aria-label="Primary key"
@@ -165,162 +153,5 @@ function Tables({ explorer, onPick }: { explorer: Explorer; onPick: () => void }
                       : String(count) + " " + (count === 1 ? "table" : "tables")}
             </footer>
         </aside>
-    );
-}
-
-const clamp = (n: number) => Math.min(560, Math.max(200, Math.round(Number.isFinite(n) ? n : 288)));
-export function SidebarLayout({
-    explorer,
-    children,
-    initialSidebar,
-    onSidebarChange,
-}: { explorer: Explorer; children: ReactNode } & SidebarProps) {
-    const root = useRef<HTMLDivElement>(null);
-    const toggle = useRef<HTMLButtonElement>(null);
-    const drag = useRef<{ x: number; width: number } | null>(null);
-    const widthRef = useRef(clamp(initialSidebar?.width ?? 288));
-    const [width, setWidth] = useState(widthRef.current);
-    const [dragging, setDragging] = useState(false);
-    const [open, setOpen] = useState(initialSidebar?.open ?? true);
-    const [narrow, setNarrow] = useState(false);
-    const [floating, float] = useState(false);
-    const connectionId = useStore(explorer.store, (s) => s.connection?.connectionId);
-    useEffect(() => {
-        const node = root.current;
-        if (!node || typeof ResizeObserver === "undefined") return;
-        const observer = new ResizeObserver(([entry]) => {
-            if (entry) {
-                const small = entry.contentRect.width < 768;
-                setNarrow(small);
-                if (!small) float(false);
-            }
-        });
-        observer.observe(node);
-        return () => {
-            observer.disconnect();
-        };
-    }, []);
-    const visible = narrow ? floating : open;
-    const dismiss = () => {
-        float(false);
-        toggle.current?.focus();
-    };
-    const resize = (n: number, commit: boolean) => {
-        widthRef.current = clamp(n);
-        setWidth(widthRef.current);
-        if (commit) onSidebarChange?.({ open, width: widthRef.current });
-    };
-    function endDrag() {
-        if (drag.current) {
-            drag.current = null;
-            setDragging(false);
-            resize(widthRef.current, true);
-        }
-    }
-    return (
-        <div
-            className={"ux-layout" + (narrow ? " ux-narrow" : "") + (dragging ? " ux-dragging" : "")}
-            ref={root}
-            onKeyDown={(e) => {
-                if (floating && e.key === "Escape") {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    dismiss();
-                }
-            }}
-        >
-            <button
-                type="button"
-                ref={toggle}
-                className="ux-toggle"
-                aria-expanded={visible}
-                title={visible ? "Hide tables" : "Show tables"}
-                aria-label={visible ? "Hide tables" : "Show tables"}
-                onClick={() => {
-                    if (narrow) float(!floating);
-                    else {
-                        setOpen(!open);
-                        onSidebarChange?.({ open: !open, width });
-                    }
-                }}
-            >
-                {visible ? <PanelLeftClose /> : <PanelLeftOpen />}
-            </button>
-            {floating && (
-                <button
-                    type="button"
-                    className="ux-shade"
-                    aria-label="Dismiss tables"
-                    tabIndex={-1}
-                    onClick={dismiss}
-                />
-            )}
-            <div className="ux-sidebar-spacer" aria-hidden="true" style={{ width: visible && !narrow ? width : 0 }} />
-            <div
-                className="ux-sidebar"
-                aria-hidden={!visible}
-                ref={(node) => {
-                    if (node) node.inert = !visible;
-                }}
-                style={{ width }}
-            >
-                <Tables
-                    key={connectionId ?? "closed"}
-                    explorer={explorer}
-                    onPick={() => {
-                        if (floating) dismiss();
-                    }}
-                />
-                <div
-                    className="ux-resizer"
-                    role="separator"
-                    tabIndex={0}
-                    aria-label="Resize the tables"
-                    aria-orientation="vertical"
-                    aria-valuenow={width}
-                    aria-valuemin={200}
-                    aria-valuemax={560}
-                    title="Drag to resize, double-click to reset"
-                    onDoubleClick={() => {
-                        resize(288, true);
-                    }}
-                    onKeyDown={(e) => {
-                        const step = e.shiftKey ? 64 : 16;
-                        const values: Record<string, number> = {
-                            ArrowLeft: width - step,
-                            ArrowRight: width + step,
-                            Home: 200,
-                            End: 560,
-                        };
-                        const target = values[e.key];
-                        if (target !== undefined) {
-                            e.preventDefault();
-                            resize(target, true);
-                        }
-                    }}
-                    onPointerDown={(e) => {
-                        if (e.button !== 0) return;
-                        e.preventDefault();
-                        e.currentTarget.setPointerCapture(e.pointerId);
-                        drag.current = { x: e.clientX, width };
-                        setDragging(true);
-                    }}
-                    onPointerMove={(e) => {
-                        if (drag.current) resize(drag.current.width + e.clientX - drag.current.x, false);
-                    }}
-                    onPointerUp={endDrag}
-                    onPointerCancel={endDrag}
-                    onLostPointerCapture={endDrag}
-                />
-            </div>
-            <div
-                className={"ux-console" + (visible && !narrow ? "" : " ux-offset")}
-                ref={(node) => {
-                    if (node) node.inert = floating;
-                }}
-            >
-                {children}
-            </div>
-        </div>
     );
 }

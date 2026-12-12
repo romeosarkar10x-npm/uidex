@@ -1,0 +1,66 @@
+import { IconButton } from "./IconButton.js";
+import { useEffect, useId, useRef, type ReactNode } from "react";
+import { CloseIcon } from "../icons.js";
+import { DatabaseExplorer, type DatabaseExplorerProps } from "./DatabaseExplorer.js";
+export interface DatabaseDialogProps extends DatabaseExplorerProps {
+    open: boolean;
+    onClose: () => void;
+    support?: { ok: true } | { ok: false; reason: string };
+    headerActions?: ReactNode;
+}
+export function DatabaseDialog({
+    open,
+    onClose,
+    support = { ok: true },
+    headerActions,
+    ...props
+}: DatabaseDialogProps) {
+    const ref = useRef<HTMLDialogElement>(null);
+    const fromBackdrop = useRef(false);
+    const title = useId();
+    useEffect(() => {
+        const dialog = ref.current;
+        if (!dialog || !open) return;
+        dialog.showModal();
+        return () => {
+            dialog.close();
+        };
+    }, [open]);
+    const backdrop = (e: React.PointerEvent<HTMLDialogElement>) => {
+        if (e.target !== e.currentTarget) return false;
+        const rect = e.currentTarget.getBoundingClientRect();
+        return e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom;
+    };
+    return (
+        <dialog
+            data-component="DatabaseDialog"
+            ref={ref}
+            className={"ux-dialog" + (support.ok ? " ux-supported" : "")}
+            aria-labelledby={title}
+            onCancel={(e) => {
+                e.preventDefault();
+                onClose();
+            }}
+            onPointerDown={(e) => {
+                fromBackdrop.current = backdrop(e);
+            }}
+            onPointerUp={(e) => {
+                if (fromBackdrop.current && backdrop(e)) onClose();
+                fromBackdrop.current = false;
+            }}
+        >
+            {open && (
+                <>
+                    <header>
+                        <h1 id={title}>Database</h1>
+                        {headerActions}
+                        <IconButton label="Close" onClick={onClose}>
+                            <CloseIcon />
+                        </IconButton>
+                    </header>
+                    {support.ok ? <DatabaseExplorer {...props} /> : <p role="alert">{support.reason}</p>}
+                </>
+            )}
+        </dialog>
+    );
+}
