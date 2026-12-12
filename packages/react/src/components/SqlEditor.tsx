@@ -1,22 +1,23 @@
 import { button, buttonBase } from "./styles.js";
+import { acceptCompletion, autocompletion, closeCompletion, completionKeymap } from "@codemirror/autocomplete";
+import { formatSql, postgresSupport, statementRanges } from "../sql.js";
+export { statementRanges } from "../sql.js";
 import {
-    acceptCompletion,
-    autocompletion,
-    closeCompletion,
-    completionKeymap,
-    type Completion,
-    type CompletionContext,
-} from "@codemirror/autocomplete";
-import type { CatalogColumn } from "@uidex-kit/protocol";
-import { defaultKeymap, history, historyKeymap, indentLess, indentMore, insertTab } from "@codemirror/commands";
-import { PostgreSQL, sql } from "@codemirror/lang-sql";
-import { HighlightStyle, syntaxHighlighting, syntaxTree } from "@codemirror/language";
-import { Compartment, EditorState, Prec } from "@codemirror/state";
-import { EditorView, keymap, lineNumbers, placeholder } from "@codemirror/view";
+    defaultKeymap,
+    history,
+    isolateHistory,
+    historyKeymap,
+    indentLess,
+    indentMore,
+    insertTab,
+} from "@codemirror/commands";
+import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
+import { Compartment, EditorState, Prec, RangeSetBuilder, StateField, Transaction } from "@codemirror/state";
+import { Decoration, EditorView, keymap, lineNumbers, placeholder } from "@codemirror/view";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { tags } from "@lezer/highlight";
 import { useStore } from "zustand";
-import { PlayIcon, StopIcon } from "../icons.js";
+import { FormatIcon, PlayIcon, StopIcon } from "../icons.js";
 import { QueryTimer } from "./QueryTimer.js";
 import type { Explorer } from "../store.js";
 
@@ -29,6 +30,8 @@ const editorTheme = EditorView.theme({
         font: '14px/1.6 var(--ux-font-mono, "IBM Plex Mono", ui-monospace, monospace)',
     },
     ".cm-tooltip.cm-tooltip-autocomplete > ul": {
+        minWidth: "min(16rem, 80vw)",
+        maxHeight: "15rem",
         fontFamily: 'var(--ux-font-mono, "IBM Plex Mono", ui-monospace, monospace)',
     },
     ".cm-tooltip.cm-tooltip-autocomplete": {
@@ -36,6 +39,10 @@ const editorTheme = EditorView.theme({
         border: "1px solid #4b6070",
     },
     ".cm-tooltip-autocomplete ul li[aria-selected]": { backgroundColor: "#145c50", color: "white" },
+    "&.cm-focused .uidex-statement": { backgroundColor: "#187c6514" },
+    ".cm-lineWrapping": { overflowWrap: "anywhere" },
+    ".cm-completionDetail": { marginLeft: "auto", paddingLeft: "1rem", opacity: "0.85" },
+    ".cm-tooltip-autocomplete li": { display: "flex" },
     ".cm-content": { padding: "12px 0" },
     ".cm-gutters": { color: "#4b6070", background: "#f2f6f7", borderRight: "1px solid #cbd5db" },
 });
@@ -50,60 +57,59 @@ const sqlHighlight = HighlightStyle.define([
     { tag: tags.special(tags.string), color: "#172f42" },
 ]);
 
-function postgresSupport(catalog: readonly CatalogColumn[]) {
-    const tables = new Map<string, string[]>();
-    const tableOptions: Completion[] = [];
-    const quote = (name: string) => '"' + name.replaceAll('"', '""') + '"';
-    for (const { schema, table, column } of catalog) {
-        // CodeMirror treats unescaped dots in a namespace key as path separators.
-        const path = [schema, table].map((name) => name.replaceAll(".", "\\.")).join(".");
-        const columns = tables.get(path);
-        if (columns) columns.push(column);
-        else {
-            tables.set(path, [column]);
-            tableOptions.push({
-                label: table,
-                detail: schema,
-                type: "type",
-                apply: quote(schema) + "." + quote(table),
-                boost: 10,
-            });
+const statementList = StateField.define<ReturnType<typeof statementRanges>>({
+    create: (state) => statementRanges(state.doc.toString()),
+    update: (ranges, transaction) => (transaction.docChanged ? statementRanges(transaction.newDoc.toString()) : ranges),
+});
+
+function statementAt(ranges: ReturnType<typeof statementRanges>, position: number) {
+    let current;
+    for (const range of ranges) {
+        if (range.from > position) break;
+        current = range;
+    }
+    return current;
+}
+
+function statementHighlight(state: EditorState) {
+    const { from, to } = state.selection.main;
+    const result = new RangeSetBuilder<Decoration>();
+    if (!state.sliceDoc(from, to).trim()) {
+        const range = statementAt(state.field(statementList), to);
+        if (range) {
+            const lastLine = state.doc.lineAt(range.to).number;
+            for (let n = state.doc.lineAt(range.from).number; n <= lastLine; n++) {
+                const line = state.doc.line(n);
+                const start = Math.max(line.from, range.from),
+                    end = Math.min(line.to, range.to);
+                if (!state.sliceDoc(line.from, start).trim() && !state.sliceDoc(end, line.to).trim())
+                    result.add(line.from, line.from, Decoration.line({ class: "uidex-statement" }));
+                else if (end > start) result.add(start, end, Decoration.mark({ class: "uidex-statement" }));
+            }
         }
     }
-    function completeTable(context: CompletionContext) {
-        const prefix = context.matchBefore(/[\p{L}\p{N}_$]*$/u);
-        const from = prefix?.from ?? context.pos;
-        const before = context.state.sliceDoc(Math.max(0, from - 512), from);
-        const clause = /\b(?:FROM|JOIN|UPDATE|INTO)\s+$/i.exec(before);
-        if (!clause) return null;
-        const keywordStart = from - clause[0].length;
-        const token = syntaxTree(context.state).resolveInner(keywordStart, 1);
-        if (token.name !== "Keyword" || token.from !== keywordStart) return null;
-        return { from, options: tableOptions, validFor: /^[\p{L}\p{N}_$]*$/u };
-    }
-    return [
-        sql({
-            dialect: PostgreSQL,
-            schema: Object.fromEntries(tables),
-            defaultSchema: catalog.some((column) => column.schema === "public") ? "public" : "",
-            upperCaseKeywords: true,
-        }),
-        PostgreSQL.language.data.of({ autocomplete: completeTable }),
-    ];
+    return result.finish();
 }
 
-export function statementRanges(sql: string) {
-    const ranges: { from: number; to: number }[] = [];
-    for (let node = PostgreSQL.language.parser.parse(sql).topNode.firstChild; node; node = node.nextSibling) {
-        if (node.name === "Statement" && /[^;\s]/.test(sql.slice(node.from, node.to)))
-            ranges.push({ from: node.from, to: node.to });
-    }
-    return ranges;
-}
+const highlightTarget = StateField.define({
+    create: statementHighlight,
+    update: (value, transaction) =>
+        transaction.docChanged || transaction.selection ? statementHighlight(transaction.state) : value,
+    provide: (field) => EditorView.decorations.from(field),
+});
 
 export function SqlEditor({ explorer }: { explorer: Explorer }) {
+    const profile = useStore(explorer.store, (s) => s.profile);
+    const firstProfile = useRef("");
+    if (!firstProfile.current) firstProfile.current = profile;
+    return <ProfileEditor key={profile === firstProfile.current ? "" : profile} explorer={explorer} />;
+}
+
+function ProfileEditor({ explorer }: { explorer: Explorer }) {
     const draft = useStore(explorer.store, (s) => s.draft);
     const enabled = useStore(explorer.store, (s) => !!s.connection?.capabilities.execute);
+    const catalogBusy = useStore(explorer.store, (s) => s.catalogBusy);
+    const [formatProblem, setFormatProblem] = useState(false);
     const scripts = useStore(explorer.store, (s) => !!s.connection?.capabilities.scripts);
     const phase = useStore(explorer.store, (s) => s.phase);
     const busy = ["executing", "fetching", "more", "stopping"].includes(phase);
@@ -115,7 +121,7 @@ export function SqlEditor({ explorer }: { explorer: Explorer }) {
     const ranges = useMemo(() => statementRanges(draft), [draft]);
     const selectionText = draft.slice(selection.from, selection.to);
     const selected = !!selectionText.trim();
-    const part = ranges.filter((s) => s.from <= selection.to).at(-1);
+    const part = statementAt(ranges, selection.to);
     const target = selected ? selectionText : part ? draft.slice(part.from, part.to) : "";
     const multiSelection = selected && statementRanges(selectionText).length !== 1;
     const currentAllowed = !!target && (!multiSelection || scripts);
@@ -123,8 +129,13 @@ export function SqlEditor({ explorer }: { explorer: Explorer }) {
     const mac = /Mac|iPhone|iPad/.test(navigator.userAgent);
     const shortcut = mac ? "⌘Enter" : "Ctrl+Enter";
     const run = (all: boolean) => {
-        if (!enabled || busy || (all ? !allAllowed : !currentAllowed)) return;
-        void explorer.run(all ? draft : target, scripts && (all || multiSelection));
+        if (!enabled || busy || catalogBusy || (all ? !allAllowed : !currentAllowed)) return;
+        const start = all ? 0 : selected ? selection.from : (part?.from ?? 0);
+        void explorer.run(
+            all ? draft : target,
+            scripts && (all || multiSelection),
+            Array.from(draft.slice(0, start)).length,
+        );
     };
     const trigger = useRef(run);
     trigger.current = run;
@@ -132,19 +143,22 @@ export function SqlEditor({ explorer }: { explorer: Explorer }) {
         const parent = container.current;
         if (!parent) return;
         const language = new Compartment();
+        const state = explorer.store.getState();
         let escapeUntil = 0;
         const editor = new EditorView({
             parent,
             state: EditorState.create({
-                doc: explorer.store.getState().draft,
+                doc: state.draft,
                 extensions: [
                     editorTheme,
                     lineNumbers(),
                     history(),
-                    language.of(postgresSupport(explorer.store.getState().catalog)),
+                    statementList,
+                    highlightTarget,
+                    language.of(postgresSupport(state.catalog, state.builtIns)),
                     syntaxHighlighting(sqlHighlight),
                     EditorView.lineWrapping,
-                    placeholder("SELECT …"),
+                    placeholder("SELECT … — several statements run as one transaction"),
                     access.of([]),
                     EditorView.contentAttributes.of({
                         "aria-label": "SQL to run against the database",
@@ -202,7 +216,11 @@ export function SqlEditor({ explorer }: { explorer: Explorer }) {
                         ...defaultKeymap,
                     ]),
                     EditorView.updateListener.of((update) => {
-                        if (update.docChanged) explorer.store.setState({ draft: update.state.doc.toString() });
+                        if (update.docChanged) {
+                            setFormatProblem(false);
+                            const text = update.state.doc.toString();
+                            if (explorer.store.getState().draft !== text) explorer.store.setState({ draft: text });
+                        }
                         if (update.docChanged || update.selectionSet) {
                             const { from, to } = update.state.selection.main;
                             select({ from, to });
@@ -213,12 +231,14 @@ export function SqlEditor({ explorer }: { explorer: Explorer }) {
         });
         view.current = editor;
         const off = explorer.store.subscribe((s, previous) => {
-            if (s.catalog !== previous.catalog)
-                editor.dispatch({ effects: language.reconfigure(postgresSupport(s.catalog)) });
+            if (s.catalog !== previous.catalog || s.builtIns !== previous.builtIns)
+                editor.dispatch({ effects: language.reconfigure(postgresSupport(s.catalog, s.builtIns)) });
             if (s.draft !== editor.state.doc.toString())
                 editor.dispatch({
                     changes: { from: 0, to: editor.state.doc.length, insert: s.draft },
-                    selection: { anchor: s.draft.length },
+                    selection: { anchor: s.profile === previous.profile ? s.draft.length : 0 },
+                    annotations:
+                        s.profile === previous.profile ? isolateHistory.of("full") : Transaction.addToHistory.of(false),
                 });
         });
         return () => {
@@ -232,10 +252,12 @@ export function SqlEditor({ explorer }: { explorer: Explorer }) {
             effects: access.reconfigure([
                 enabled
                     ? [
-                          autocompletion({ defaultKeymap: false, interactionDelay: 0 }),
+                          autocompletion({ icons: false, defaultKeymap: false, interactionDelay: 0 }),
                           Prec.highest(
                               keymap.of([
-                                  ...completionKeymap.filter((binding) => binding.key !== "Enter"),
+                                  ...completionKeymap.filter(
+                                      (binding) => binding.key !== "Enter" && binding.key !== "Escape",
+                                  ),
                                   { key: "Tab", run: acceptCompletion },
                               ]),
                           ),
@@ -243,20 +265,34 @@ export function SqlEditor({ explorer }: { explorer: Explorer }) {
                     : [],
                 EditorState.readOnly.of(!enabled),
                 EditorView.editable.of(enabled),
-                EditorView.contentAttributes.of({ "aria-disabled": String(!enabled), tabindex: enabled ? "0" : "-1" }),
+                EditorView.contentAttributes.of({
+                    "aria-disabled": String(!enabled),
+                    ...(enabled ? { tabindex: "0" } : {}),
+                }),
             ]),
         });
     }, [access, enabled, explorer]);
+    function format() {
+        try {
+            const text = formatSql(draft);
+            if (text !== draft) explorer.store.setState({ draft: text });
+            setFormatProblem(false);
+            view.current?.focus();
+        } catch {
+            setFormatProblem(true);
+        }
+    }
     return (
         <div data-component="SqlEditor">
             <span className="uidex:sr-only" id={instructions}>
-                Command or Control and Enter runs the selection or the statement at the cursor. With Shift, it runs the
-                whole editor as one transaction. Control+Space opens SQL suggestions. Use arrow keys to choose, Tab to
-                insert, and Escape to dismiss. With suggestions closed, Tab indents. To move focus out of the editor,
-                press Escape, then Tab.
+                Suggestions show while typing. Control+Space opens suggestions, arrows pick one, and Tab takes it. Enter
+                starts a new line. Command or Control and Enter runs the selection or the statement at the cursor.
+                {scripts && " With Shift, it runs all the SQL as one transaction."} Tab indents. To move focus out of
+                the editor, press Escape, then Tab.
             </span>
             <div
-                className="uidex:h-[max(10rem,calc(100cqh_-_25rem))] uidex:overflow-hidden uidex:bg-[#fcfdfd] uidex:border uidex:border-solid uidex:border-line"
+                data-disabled={!enabled || undefined}
+                className="uidex:data-disabled:opacity-60 uidex:data-disabled:cursor-not-allowed uidex:data-disabled:[&_.cm-content]:cursor-not-allowed uidex:h-[max(10rem,calc(100cqh_-_25rem))] uidex:overflow-hidden uidex:bg-[#fcfdfd] uidex:border uidex:border-solid uidex:border-line"
                 ref={container}
             />
             <div className="uidex:flex uidex:flex-wrap uidex:items-center uidex:gap-[8px] uidex:my-[12px]">
@@ -265,6 +301,7 @@ export function SqlEditor({ explorer }: { explorer: Explorer }) {
                         className={button}
                         type="button"
                         onClick={() => void explorer.stop()}
+                        title="Stops the database mid-query; what it had kept stays"
                         disabled={phase === "stopping"}
                     >
                         <StopIcon />
@@ -275,7 +312,7 @@ export function SqlEditor({ explorer }: { explorer: Explorer }) {
                         <button
                             className={`${buttonBase} uidex:bg-accent uidex:text-white uidex:border uidex:border-solid uidex:border-accent uidex:enabled:hover:bg-[#104b40]`}
                             type="button"
-                            disabled={!enabled || !currentAllowed}
+                            disabled={!enabled || catalogBusy || !currentAllowed}
                             title={`Runs ${selected ? "the selected SQL" : "the statement at the cursor"} (${shortcut})`}
                             onClick={() => {
                                 run(false);
@@ -287,7 +324,7 @@ export function SqlEditor({ explorer }: { explorer: Explorer }) {
                         <button
                             className={button}
                             type="button"
-                            disabled={!enabled || !allAllowed}
+                            disabled={!enabled || catalogBusy || !allAllowed}
                             title={`Runs all the SQL, as one transaction (${mac ? "⌘⇧Enter" : "Ctrl+Shift+Enter"})`}
                             onClick={() => {
                                 run(true);
@@ -295,7 +332,21 @@ export function SqlEditor({ explorer }: { explorer: Explorer }) {
                         >
                             Run all
                         </button>
+                        <button
+                            className={button}
+                            type="button"
+                            disabled={!enabled || !draft.trim()}
+                            onClick={format}
+                            title={`Lays out the SQL with upper-case keywords: a statement on one line when it fits, else a clause per line (undo with ${mac ? "⌘Z" : "Ctrl+Z"})`}
+                        >
+                            <FormatIcon /> Format
+                        </button>
                     </>
+                )}
+                {formatProblem && (
+                    <span role="alert" className="uidex:text-[#912f28]">
+                        Couldn't format the SQL: it doesn't parse. Fix it and try again.
+                    </span>
                 )}
                 <QueryTimer explorer={explorer} />
             </div>

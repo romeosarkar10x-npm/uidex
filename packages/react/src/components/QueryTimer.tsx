@@ -29,6 +29,12 @@ export function QueryTimer({ explorer }: { explorer: Explorer }) {
             data-component="QueryTimer"
             aria-live="off"
         >
+            {elapsed === null && (
+                <span
+                    aria-hidden="true"
+                    className="uidex:inline-block uidex:size-2 uidex:mr-1 uidex:bg-accent uidex:motion-safe:animate-pulse"
+                />
+            )}
             {elapsed === null ? "Running" : stopped ? "Stopped after" : "Took"}{" "}
             {duration(elapsed ?? Math.max(0, now - started))}
         </small>

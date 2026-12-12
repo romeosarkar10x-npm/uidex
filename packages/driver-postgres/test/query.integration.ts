@@ -25,6 +25,12 @@ test("executes, pages, cancels and releases queries over the public RPC contract
     async function fetch(sql: string) {
         return client.request("query.fetch", { connectionId, ...(await execute(sql)) });
     }
+    expect((await fetch("SELECT missing_column"))._unsafeUnwrapErr()).toMatchObject({ kind: "database", position: 8 });
+    expect(
+        (
+            await client.request("query.execute", { connectionId, sql: "SELECT 'λ😀'; SELEC 2", script: true })
+        )._unsafeUnwrapErr(),
+    ).toMatchObject({ kind: "invalidParams", position: 14 });
     const select = "SELECT id, title FROM demo.books ORDER BY id";
     expect((await fetch(select))._unsafeUnwrap().rows).toHaveLength(2);
     expect(
@@ -105,6 +111,18 @@ test("executes, pages, cancels and releases queries over the public RPC contract
         const handle = (await client.request("query.execute", { connectionId, sql, script: true }))._unsafeUnwrap();
         return client.request("query.scriptResult", { connectionId, ...handle });
     }
+    expect((await script("SELECT '😀'; SELECT missing_column;"))._unsafeUnwrapErr()).toMatchObject({
+        position: 20,
+        rolledBack: true,
+    });
+    expect(
+        (
+            await client.request("query.execute", { connectionId, sql: "CREATE TABLE demo.forbidden(id int)" })
+        )._unsafeUnwrapErr(),
+    ).toMatchObject({ kind: "permission", message: "Only queries and data changes are supported" });
+    expect((await db.pool.query("SELECT to_regclass('demo.forbidden') AS relation")).rows).toEqual([
+        { relation: null },
+    ]);
     const before = async () => (await db.pool.query<{ title: string }>("SELECT title FROM demo.books WHERE id=1")).rows;
     const original = await before();
     const write = "UPDATE demo.books SET title='atomic' WHERE id=1";

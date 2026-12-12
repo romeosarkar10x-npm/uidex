@@ -28,7 +28,7 @@ beforeAll(() => {
 });
 afterEach(cleanup);
 
-function fixture() {
+function fixture(profileNames = ["local"]) {
     const [transport, server] = createMemoryTransport();
     const client = new DatabaseClient(transport);
     const calls: { method: string; params: unknown }[] = [];
@@ -52,12 +52,12 @@ function fixture() {
         function reply() {
             const failure = failures.get(method);
             if (failure) {
-                server.send(errorResponse(id, failure.kind, failure.message, failure.rolledBack));
+                server.send(errorResponse(id, failure.kind, failure.message, failure.rolledBack, failure.position));
                 return;
             }
             const results: Record<Method, () => unknown> = {
                 initialize: () => ({ version: PROTOCOL_VERSION, sessionId: crypto.randomUUID() }),
-                "profiles.list": () => [{ name: "local", modes: ["readOnly", "readWrite"] }],
+                "profiles.list": () => profileNames.map((name) => ({ name, modes: ["readOnly", "readWrite"] })),
                 "connection.open": () => ({
                     connectionId: crypto.randomUUID(),
                     mode: typeof params === "object" && params && "mode" in params ? params.mode : "readOnly",
@@ -99,6 +99,65 @@ async function started(f: ReturnType<typeof fixture>) {
 }
 
 describe("DatabaseExplorer", () => {
+    it("formats a whole draft in one undo step and flushes changes on pagehide and close", async () => {
+        const f = fixture();
+        const onSqlChange = vi.fn();
+        const root = render(
+            <DatabaseExplorer client={f.client} initialSql="select id,name from t" onSqlChange={onSqlChange} />,
+        );
+        const format = await screen.findByRole("button", { name: "Format" });
+        await waitFor(() => {
+            expect(format.hasAttribute("disabled")).toBe(false);
+        });
+        const editor = screen.getByRole("textbox");
+        fireEvent.click(format);
+        expect(editor.textContent).toBe("SELECT id, name FROM t");
+        window.dispatchEvent(new Event("pagehide"));
+        expect(onSqlChange.mock.calls).toEqual([["local", false, "SELECT id, name FROM t"]]);
+        fireEvent.keyDown(editor, { key: "z", keyCode: 90, ctrlKey: true });
+        expect(editor.textContent).toBe("select id,name from t");
+        root.unmount();
+        expect(onSqlChange.mock.calls).toHaveLength(2);
+        expect(onSqlChange).toHaveBeenLastCalledWith("local", false, "select id,name from t");
+        f.client.dispose();
+    });
+
+    it("saves before switching profiles and keeps undo inside the current database", async () => {
+        const f = fixture(["first", "second"]);
+        const onSqlChange = vi.fn();
+        const root = render(<DatabaseExplorer client={f.client} initialSql="select 1" onSqlChange={onSqlChange} />);
+        await screen.findByRole("button", { name: "Order Events" });
+        fireEvent.click(screen.getByRole("button", { name: "Format" }));
+        const choice = screen.getByRole("combobox");
+        await userEvent.selectOptions(choice, "2");
+        await waitFor(() => {
+            expect((choice as HTMLSelectElement).value).toBe("2");
+        });
+        expect(onSqlChange).toHaveBeenCalledWith("first", false, "SELECT 1");
+        const editor = screen.getByRole("textbox", { name: "SQL to run against the database" });
+        fireEvent.keyDown(editor, { key: "z", keyCode: 90, ctrlKey: true });
+        expect(editor.textContent).toBe("select 1");
+        await userEvent.selectOptions(choice, "0");
+        await waitFor(() => {
+            expect((choice as HTMLSelectElement).value).toBe("0");
+        });
+        expect(screen.getByRole("textbox", { name: "SQL to run against the database" }).textContent).toBe("SELECT 1");
+        root.unmount();
+        f.client.dispose();
+    });
+
+    it("keeps a failed format intact and clears the message on the next table pick", async () => {
+        const f = fixture();
+        render(<DatabaseExplorer client={f.client} initialSql="SELEC FROM (" />);
+        const table = await screen.findByRole("button", { name: "Order Events" });
+        fireEvent.click(screen.getByRole("button", { name: "Format" }));
+        expect(screen.getByRole("alert").textContent).toContain("Couldn't format");
+        expect(screen.getByRole("textbox").textContent).toBe("SELEC FROM (");
+        fireEvent.click(table);
+        expect(screen.queryByRole("alert")).toBeNull();
+        f.client.dispose();
+    });
+
     it("runs a query from a custom panel using the built-in results component", async () => {
         const { client } = fixture();
         render(
@@ -170,6 +229,35 @@ describe("DatabaseExplorer", () => {
         await screen.findByText("Stopped. What the database had kept is still there.");
         expect(f.calls.some((c) => c.method === "query.cancel")).toBe(true);
         root.unmount();
+        f.client.dispose();
+    });
+    it("shows the whole-editor position when the current statement fails", async () => {
+        const f = fixture();
+        f.failures.set("query.fetch", { kind: "database", message: "column does not exist", position: 8 });
+        const root = render(<DatabaseExplorer client={f.client} initialSql={"SELECT '😀';\nSELECT missing_column;"} />);
+        const editor = await screen.findByRole("textbox", { name: "SQL to run against the database" });
+        await waitFor(() => {
+            expect(editor.getAttribute("aria-disabled")).toBe("false");
+        });
+        editor.focus();
+        fireEvent.keyDown(editor, { key: "End", keyCode: 35, ctrlKey: true });
+        fireEvent.keyDown(editor, { key: "Enter", keyCode: 13, ctrlKey: true });
+        expect((await screen.findByRole("alert")).textContent).toContain("At character 20 of the SQL.");
+        root.unmount();
+        f.client.dispose();
+    });
+    it("blocks execution while the catalog reports busy and resumes after a successful refresh", async () => {
+        const f = fixture();
+        const { e, cleanup } = await started(f);
+        f.failures.set("catalog.list", { kind: "busy", message: "Database busy" });
+        await e.refresh();
+        await e.run("SELECT 1");
+        expect(f.calls.some((c) => c.method === "query.execute")).toBe(false);
+        f.failures.delete("catalog.list");
+        await e.refresh();
+        await e.run("SELECT 1");
+        expect(e.store.getState().runCount).toBe(1);
+        cleanup();
         f.client.dispose();
     });
     it.each(["inline", "modal"])("runs a whole script and navigates its statement results in %s", async (surface) => {

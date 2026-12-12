@@ -125,9 +125,9 @@ export function attachDispatcher(
         "query.cancel": bind(methods["query.cancel"].params, ({ connectionId, queryId }) =>
             withConnection(connectionId, (driver) => driver.closeQuery(queryId, true)),
         ),
-        "catalog.list": bind(methods["catalog.list"].params, ({ connectionId }) => {
+        "catalog.list": bind(methods["catalog.list"].params, ({ connectionId, builtIn }) => {
             const connection = lookup(connectionId);
-            return connection.isOk() ? connection.value.catalog() : errAsync(connection.error);
+            return connection.isOk() ? connection.value.catalog(builtIn) : errAsync(connection.error);
         }),
         "connection.close": bind(methods["connection.close"].params, ({ connectionId }) => {
             const connection = lookup(connectionId);
@@ -160,7 +160,15 @@ export function attachDispatcher(
         try {
             const result = await handlers[method as Method](params);
             if (result.isErr())
-                transport.send(errorResponse(id, result.error.kind, result.error.message, result.error.rolledBack));
+                transport.send(
+                    errorResponse(
+                        id,
+                        result.error.kind,
+                        result.error.message,
+                        result.error.rolledBack,
+                        result.error.position,
+                    ),
+                );
             else transport.send({ jsonrpc: "2.0", id, result: result.value });
         } catch {
             transport.send(errorResponse(id, "internal", "Request failed"));

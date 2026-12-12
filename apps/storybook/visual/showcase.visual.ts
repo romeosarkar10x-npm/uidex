@@ -64,7 +64,7 @@ test("wide rows stay inside the scrollable grid", async ({ page }) => {
 });
 test("empty schema, editing and unavailable modal", async ({ page }) => {
     await openStory(page, "schema-sidebar--empty-schema");
-    await expect(page.getByText("No tables yet. Create one with SQL.")).toBeVisible();
+    await expect(page.getByText("No tables yet.")).toBeVisible();
     await openStory(page, "sql-editor--blank");
     const editor = page.getByRole("textbox");
     await expect(editor).toHaveAttribute("contenteditable", "true");
@@ -85,6 +85,7 @@ test("query states and stop", async ({ page }) => {
     ] as const) {
         await openStory(page, "results--" + id);
         await expect(page.getByRole("alert")).toContainText(message);
+        if (id === "sql-error") await expect(page.getByRole("alert")).toContainText("At character 8 of the SQL.");
         await expect(page.getByRole("alert")).toHaveCSS("font-family", /^"Space Mono"/);
     }
     await openStory(page, "results--command-success");
@@ -102,6 +103,15 @@ test("sidebar and editor stories expose their featured interactions", async ({ p
     await openStory(page, "sql-editor--multiple-statements");
     await page.getByRole("button", { name: "Run all" }).click();
     await expect(page.getByRole("tab")).toHaveCount(2);
+});
+
+test("focused editor shows the statement that will run", async ({ page }) => {
+    await openStory(page, "sql-editor--multiple-statements");
+    const editor = page.getByRole("textbox", { name: "SQL to run against the database" });
+    await expect(editor).toHaveAttribute("contenteditable", "true");
+    await editor.press("Control+End");
+    await expect(editor).toBeFocused();
+    await capture(page, "editor-statement.png");
 });
 
 test("public grid renders independently and leaves surrounding elements unreset", async ({ page }) => {
@@ -140,11 +150,11 @@ test("SQL autocomplete offers PostgreSQL keywords and catalog identifiers", asyn
     await editor.press("Tab");
     await expect(editor).toHaveText("SELECT");
     await editor.pressSequentially(" * FROM sal");
-    await page.getByRole("option", { name: "sales", exact: true }).click();
+    await page.getByRole("option", { name: /sales.*schema/ }).click();
     await editor.pressSequentially(".cust");
-    await page.getByRole("option", { name: "customers", exact: true }).click();
+    await page.getByRole("option", { name: /customers.*table/ }).click();
     await editor.pressSequentially(".reg");
-    await page.getByRole("option", { name: "region", exact: true }).click();
+    await page.getByRole("option", { name: /region.*text/ }).click();
     await expect(editor).toHaveText("SELECT * FROM sales.customers.region");
 });
 
@@ -158,12 +168,12 @@ test("FROM and JOIN complete table names across schemas", async ({ page }) => {
     await expect(page.getByRole("option").filter({ hasText: "customers" })).toHaveAttribute("aria-selected", "true");
     await expect(page.locator(".cm-tooltip-autocomplete")).not.toHaveClass(/cm-tooltip-autocomplete-disabled/);
     await editor.press("Tab");
-    await expect(editor).toHaveText('SELECT * FROM "sales"."customers"');
+    await expect(editor).toHaveText("SELECT * FROM sales.customers");
     await editor.pressSequentially(" JOIN ship");
     await expect(page.getByRole("option").filter({ hasText: "shipments" })).toHaveAttribute("aria-selected", "true");
     await expect(page.locator(".cm-tooltip-autocomplete")).not.toHaveClass(/cm-tooltip-autocomplete-disabled/);
     await editor.press("Tab");
-    await expect(editor).toHaveText('SELECT * FROM "sales"."customers" JOIN "sales"."shipments"');
+    await expect(editor).toHaveText("SELECT * FROM sales.customers JOIN sales.shipments");
 });
 
 test("sort cycles, preserves row numbers and clears selection", async ({ page }) => {

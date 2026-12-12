@@ -1,0 +1,69 @@
+import { CompletionContext, type CompletionSource } from "@codemirror/autocomplete";
+import { EditorState } from "@codemirror/state";
+import { expect, test } from "vitest";
+import { formatSql, postgresSupport } from "../src/sql.js";
+
+test("formats whole PostgreSQL clauses and preserves literal and comment boundaries", () => {
+    expect(formatSql("select id,name from customers where id=1")).toBe("SELECT id, name FROM customers WHERE id = 1");
+    expect(
+        formatSql(
+            "select c.id,c.name,c.email,count(o.id) as orders,sum(o.total) as spent from customers c left join orders o on o.customer_id=c.id where c.created_at > now() - interval '30 days' group by c.id,c.name,c.email order by spent desc limit 20",
+        ),
+    ).toBe(
+        "SELECT c.id, c.name, c.email, COUNT(o.id) AS orders, SUM(o.total) AS spent\nFROM customers c LEFT JOIN orders o ON o.customer_id = c.id\nWHERE c.created_at > NOW() - INTERVAL '30 days'\nGROUP BY c.id, c.name, c.email\nORDER BY spent DESC\nLIMIT 20",
+    );
+    expect(formatSql("select $name,:1,$1,:name")).toBe("SELECT $name, :1, $1, :name");
+    expect(formatSql("select 'a'\n'b'")).toMatch(/'a'\s*\n\s*'b'/);
+    expect(formatSql("select $$one\n   two$$ -- keep\nfrom t")).toContain("$$one\n   two$$ -- keep\n");
+    expect(() => formatSql("SELEC FROM (")).toThrow();
+});
+
+test("catalog completion preserves names, quotes and scopes while ranking system objects below user tables", async () => {
+    const column = (schema: string, table: string, name: string, kind = "table") => ({
+        schema,
+        table,
+        column: name,
+        kind,
+        dataType: "text",
+        nullable: true,
+    });
+    const extension = postgresSupport(
+        [
+            column("public", "customers", "customer_name"),
+            column("public", "pg_class", "user_column"),
+            column("sales", "Order.Events", 'Order"Date', "view"),
+            column("sales", "order", "value"),
+        ],
+        [
+            column("pg_catalog", "pg_class", "relname"),
+            column("pg_catalog", "pg_type", "typname"),
+            column("information_schema", "columns", "column_name", "view"),
+        ],
+    );
+    async function suggestions(doc: string, pos = doc.length) {
+        const state = EditorState.create({ doc, extensions: extension });
+        const context = new CompletionContext(state, pos, true);
+        const sources = state.languageDataAt<CompletionSource>("autocomplete", pos);
+        const results = await Promise.all(sources.map((source) => Promise.resolve(source(context))));
+        return results.flatMap((r) => r?.options ?? []);
+    }
+    const top = await suggestions("SELECT pg_");
+    expect(top.filter((option) => option.label === "pg_class")).toEqual([expect.objectContaining({ detail: "table" })]);
+    expect(top.find((option) => option.label === "pg_type")).toMatchObject({ detail: "pg_catalog table", boost: -5 });
+    expect(
+        (await suggestions("SELECT c.cus FROM customers c", 12)).find((option) => option.label === "customer_name"),
+    ).toMatchObject({ detail: "text" });
+    expect((await suggestions("SELECT sales.Or")).find((option) => option.label === "Order.Events")).toMatchObject({
+        apply: '"Order.Events"',
+        detail: "view",
+    });
+    expect((await suggestions("SELECT sales.ord")).find((option) => option.label === "order")).toMatchObject({
+        apply: '"order"',
+    });
+    expect(
+        (await suggestions('SELECT sales."Order.Events".Or')).find((option) => option.label === 'Order"Date'),
+    ).toMatchObject({ apply: '"Order""Date"', detail: "text" });
+    expect(
+        (await suggestions('SELECT sales."Order.Events"."Or')).find((option) => option.label === 'Order"Date'),
+    ).toMatchObject({ apply: 'Order""Date"' });
+});

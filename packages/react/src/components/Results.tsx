@@ -36,6 +36,7 @@ export function Results({ explorer }: { explorer: Explorer }) {
             >
                 {problem.kind === "database" ? "ERROR: " : ""}
                 {problem.message}
+                {problem.position && "\nAt character " + String(problem.position) + " of the SQL."}
                 {problem.rolledBack && problem.kind !== "outcomeUnknown" && "\nThe transaction was rolled back."}
             </pre>
         );

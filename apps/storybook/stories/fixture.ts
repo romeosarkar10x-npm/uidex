@@ -106,9 +106,28 @@ export function createFixture(emptySchema: boolean) {
                 return reply({
                     connectionId: "df55944b-bc77-4d97-9bda-09fed360ae61",
                     mode,
-                    capabilities: { catalog: true, execute: true, scripts: true },
+                    capabilities: { catalog: true, builtInCatalog: true, execute: true, scripts: true },
                 });
             case "catalog.list":
+                if (methods[method].params.parse(params).builtIn)
+                    return reply([
+                        {
+                            schema: "pg_catalog",
+                            table: "pg_class",
+                            kind: "table",
+                            column: "relname",
+                            dataType: "name",
+                            nullable: false,
+                        },
+                        {
+                            schema: "information_schema",
+                            table: "columns",
+                            kind: "view",
+                            column: "column_name",
+                            dataType: "text",
+                            nullable: true,
+                        },
+                    ]);
                 return reply(emptySchema ? [] : catalog);
             case "query.execute":
                 sql = methods[method].params.parse(params).sql;
@@ -131,6 +150,7 @@ export function createFixture(emptySchema: boolean) {
                             "database",
                             'column "missing_column" does not exist',
                             script ? true : undefined,
+                            Array.from(sql.slice(0, sql.search(/missing_column/i))).length + 1,
                         ),
                     );
                 if (sql.includes("pg_sleep")) {

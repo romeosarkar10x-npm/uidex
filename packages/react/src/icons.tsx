@@ -12,6 +12,7 @@ import {
     PanelLeftClose,
     PanelLeftOpen,
     Play,
+    AlignLeft,
     Square,
 } from "lucide-react";
 import { LuKeyRound } from "react-icons/lu";
@@ -41,6 +42,7 @@ export const RefreshIcon = icon("RefreshIcon", RefreshCw);
 export const PanelLeftCloseIcon = icon("PanelLeftCloseIcon", PanelLeftClose);
 export const PanelLeftOpenIcon = icon("PanelLeftOpenIcon", PanelLeftOpen);
 export const PlayIcon = icon("PlayIcon", Play);
+export const FormatIcon = icon("FormatIcon", AlignLeft);
 export const StopIcon = icon("StopIcon", Square);
 export const PrimaryKeyIcon = icon("PrimaryKeyIcon", LuKeyRound);
 export const ArrowDownIcon = icon("ArrowDownIcon", ArrowDown);

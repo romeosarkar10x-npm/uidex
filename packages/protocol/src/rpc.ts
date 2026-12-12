@@ -12,6 +12,7 @@ export type ConnectionId = z.infer<typeof connectionIdSchema>;
 export const catalogColumnSchema = z.object({
     schema: z.string(),
     table: z.string(),
+    kind: z.string().optional(),
     column: z.string(),
     dataType: z.string(),
     nullable: z.boolean(),
@@ -62,7 +63,12 @@ export const methods = {
         result: z.strictObject({
             connectionId: connectionIdSchema,
             mode: accessModeSchema,
-            capabilities: z.object({ catalog: z.boolean(), execute: z.boolean(), scripts: z.boolean().optional() }),
+            capabilities: z.object({
+                catalog: z.boolean(),
+                builtInCatalog: z.boolean().optional(),
+                execute: z.boolean(),
+                scripts: z.boolean().optional(),
+            }),
         }),
     },
     "query.execute": {
@@ -77,7 +83,10 @@ export const methods = {
     "query.cancel": { params: queryParams, result: z.null() },
     "query.close": { params: queryParams, result: z.null() },
     "connection.close": { params: connectionParams, result: z.null() },
-    "catalog.list": { params: connectionParams, result: z.array(catalogColumnSchema) },
+    "catalog.list": {
+        params: connectionParams.extend({ builtIn: z.literal(true).optional() }),
+        result: z.array(catalogColumnSchema),
+    },
 };
 
 export type Method = keyof typeof methods;
@@ -95,6 +104,7 @@ export const notificationEnvelopeSchema = requestSchema.omit({ id: true });
 
 export const errorKinds = z.enum([
     "outcomeUnknown",
+    "busy",
     "invalidRequest",
     "unknownMethod",
     "invalidParams",
@@ -112,10 +122,12 @@ export interface RpcError {
     kind: ErrorKind;
     message: string;
     rolledBack?: true;
+    position?: number;
 }
 
 const errorCodes = {
     outcomeUnknown: -32008,
+    busy: -32009,
     invalidRequest: -32600,
     unknownMethod: -32601,
     invalidParams: -32602,
@@ -134,11 +146,16 @@ export function errorResponse(
     kind: ErrorKind,
     message: string,
     rolledBack?: true,
+    position?: number,
 ) {
     return {
         jsonrpc: "2.0",
         id,
-        error: { code: errorCodes[kind], message, data: { kind, ...(rolledBack && { rolledBack }) } },
+        error: {
+            code: errorCodes[kind],
+            message,
+            data: { kind, ...(rolledBack && { rolledBack }), ...(position && { position }) },
+        },
     } as const;
 }
 
@@ -159,4 +176,8 @@ export const notificationSchema = z.strictObject({
 export type Notification = z.infer<typeof notificationSchema>;
 
 export const messageIdSchema = z.object({ id: requestIdSchema });
-export const wireErrorDataSchema = z.object({ kind: errorKinds, rolledBack: z.literal(true).optional() });
+export const wireErrorDataSchema = z.object({
+    kind: errorKinds,
+    rolledBack: z.literal(true).optional(),
+    position: z.int().positive().optional(),
+});

@@ -78,9 +78,44 @@ test("browse and query a table, reject a reader write and commit an authorized u
     await connect(page, "writer");
     await page.getByRole("combobox").selectOption({ label: "PostgreSQL · Read/write" });
     await expect(page.getByRole("combobox")).toHaveValue("1");
+    await run(page, "CREATE TABLE demo.forbidden(id integer)");
+    await expect(page.getByRole("alert")).toContainText("Only queries and data changes are supported");
+    expect((await db.pool.query("SELECT to_regclass('demo.forbidden') AS relation")).rows).toEqual([
+        { relation: null },
+    ]);
     await run(page, "UPDATE demo.books SET title='Earthsea' WHERE id=1 RETURNING title");
     await expect(page.getByText("Earthsea", { exact: true })).toBeVisible();
     expect(await title()).toEqual([{ title: "Earthsea" }]);
+});
+test("autocomplete uses the live PostgreSQL catalog for column types and built-in tables", async ({ page }) => {
+    await connect(page, "reader");
+    const editor = page.getByRole("textbox", { name: "SQL to run against the database" });
+    await editor.fill("SELECT demo.books.ti");
+    await editor.press("Control+End");
+    await editor.press("Control+Space");
+    const column = page.getByRole("option").filter({ hasText: "title" });
+    await expect(column).toContainText("text");
+    await editor.press("Tab");
+    await expect(editor).toHaveText("SELECT demo.books.title");
+    await editor.fill("SELECT * FROM pg_clas");
+    await editor.press("Control+End");
+    await editor.press("Control+Space");
+    const builtin = page.getByRole("option").filter({ hasText: /^pg_classpg_catalog table$/ });
+    await expect(builtin).toBeVisible();
+});
+test("reopening a database restores the formatted draft and maps errors into it", async ({ page }) => {
+    await connect(page, "reader");
+    const editor = page.getByRole("textbox", { name: "SQL to run against the database" });
+    await editor.fill("select '😀'; select missing_column;");
+    await page.getByRole("button", { name: "Format", exact: true }).click();
+    const lines = ["SELECT '😀';", "", "SELECT missing_column;"];
+    await expect(editor.locator(".cm-line")).toHaveText(lines);
+    // Reconnect immediately so the pending edit has to survive pagehide.
+    await connect(page, "reader");
+    await expect(editor.locator(".cm-line")).toHaveText(lines);
+    await editor.press("Control+End");
+    await editor.press("Control+Enter");
+    await expect(page.getByRole("alert")).toContainText("At character 21 of the SQL.");
 });
 for (const write of [false, true]) {
     test(

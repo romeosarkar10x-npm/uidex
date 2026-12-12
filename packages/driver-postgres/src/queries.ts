@@ -12,7 +12,7 @@ import {
     type RpcError,
 } from "@uidex-kit/protocol";
 import type { DriverConnection } from "@uidex-kit/server";
-import { parse } from "libpg-query";
+import { hasSqlDetails, parse } from "libpg-query";
 import { ResultAsync, errAsync } from "neverthrow";
 import Cursor from "pg-cursor";
 import pg from "pg";
@@ -22,13 +22,19 @@ class QueryFailure extends Error {
         readonly kind: RpcError["kind"],
         message: string,
         readonly rolledBack?: true,
+        readonly position?: number,
     ) {
         super(message);
     }
 }
 function rpcError(cause: unknown): RpcError {
     if (cause instanceof QueryFailure)
-        return { kind: cause.kind, message: cause.message, ...(cause.rolledBack && { rolledBack: true }) };
+        return {
+            kind: cause.kind,
+            message: cause.message,
+            ...(cause.rolledBack && { rolledBack: true }),
+            ...(cause.position && { position: cause.position }),
+        };
     if (cause instanceof pg.DatabaseError) {
         const kind =
             cause.code === "42501" || cause.code === "25006"
@@ -36,26 +42,40 @@ function rpcError(cause: unknown): RpcError {
                 : cause.code === "57014"
                   ? "cancellation"
                   : "database";
-        return { kind, message: cause.message };
+        const position = Number(cause.position);
+        return { kind, message: cause.message, ...(Number.isSafeInteger(position) && position > 0 && { position }) };
     }
     return { kind: "database", message: "PostgreSQL query failed" };
 }
 
 async function statements(sql: string, mode: AccessMode, script: boolean) {
-    const { stmts = [] } = await parse(sql).catch(() => {
-        throw new QueryFailure("invalidParams", "Invalid PostgreSQL statement");
+    const { stmts = [] } = await parse(sql).catch((cause: unknown) => {
+        const detail = hasSqlDetails(cause) ? cause.sqlDetails : undefined;
+        throw new QueryFailure(
+            "invalidParams",
+            detail?.message ?? "Invalid PostgreSQL statement",
+            undefined,
+            detail && detail.cursorPosition + 1,
+        );
     });
     if (!script && stmts.length !== 1) throw new QueryFailure("invalidParams", "Execute one SQL statement at a time");
     if (stmts.length > MAX_SCRIPT_STATEMENTS)
         throw new QueryFailure("invalidParams", `A run supports up to ${String(MAX_SCRIPT_STATEMENTS)} statements`);
     const bytes = Buffer.from(sql);
+    let previousByte = 0;
+    let offset = 0;
     return stmts.map(({ stmt, stmt_location = 0, stmt_len = 0 }) => {
         const allowed = ["SelectStmt", "InsertStmt", "UpdateStmt", "DeleteStmt", "MergeStmt"];
         if (!stmt || !allowed.some((key) => Object.hasOwn(stmt, key)))
             throw new QueryFailure("permission", "Only queries and data changes are supported");
         if (mode === "readOnly" && !Object.hasOwn(stmt, "SelectStmt"))
             throw new QueryFailure("permission", "Connection is read-only");
-        return bytes.toString("utf8", stmt_location, stmt_len ? stmt_location + stmt_len : bytes.length);
+        offset += Array.from(bytes.toString("utf8", previousByte, stmt_location)).length;
+        previousByte = stmt_location;
+        return {
+            sql: bytes.toString("utf8", stmt_location, stmt_len ? stmt_location + stmt_len : bytes.length),
+            offset,
+        };
     });
 }
 
@@ -129,7 +149,7 @@ export function queryOperations(config: pg.ClientConfig, mode: AccessMode, contr
         assertOpen() {
             if (this.ended) throw new QueryFailure("disconnect", "Connection closed");
         }
-        script?: string[];
+        script?: Awaited<ReturnType<typeof statements>>;
         async start(sql: string, script: boolean) {
             const parts = await statements(sql, mode, script);
             this.assertOpen();
@@ -177,7 +197,7 @@ export function queryOperations(config: pg.ClientConfig, mode: AccessMode, contr
             const results: StatementResult[] = [];
             let bytes = 2;
             try {
-                for (const sql of this.script) {
+                for (const { sql } of this.script) {
                     this.assertOpen();
                     const cursor = this.openCursor(sql);
                     let batch = await read(cursor, 16);
@@ -231,7 +251,9 @@ export function queryOperations(config: pg.ClientConfig, mode: AccessMode, contr
                     results.length < this.script.length
                         ? `Statement ${String(results.length + 1)}: ${failure.message}`
                         : failure.message;
-                throw new QueryFailure(failure.kind, message, rolledBack || undefined);
+                const part = this.script[results.length];
+                const position = part && failure.position ? part.offset + failure.position : undefined;
+                throw new QueryFailure(failure.kind, message, rolledBack || undefined, position);
             }
         }
         arm() {

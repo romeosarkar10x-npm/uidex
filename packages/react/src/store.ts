@@ -1,5 +1,6 @@
 import type { DatabaseClient } from "@uidex-kit/client";
 import type { AccessMode, CatalogColumn, Params, QueryPage, Reply, RpcError } from "@uidex-kit/protocol";
+import { createDrafts, type DraftOptions } from "./drafts.js";
 import { createStore } from "zustand/vanilla";
 
 type Connection = Reply<"connection.open">;
@@ -15,8 +16,11 @@ interface State {
     connection: Connection | null;
     profile: string;
     catalog: CatalogColumn[];
+    builtIns: CatalogColumn[];
     refreshing: boolean;
     catalogError: string;
+    catalogBusy: boolean;
+    runCount: number;
     notice: string;
     problem: RpcError | null;
     draft: string;
@@ -31,6 +35,7 @@ interface State {
 
 interface Execution {
     connection: Connection;
+    offset: number;
     handle: Params<"query.close"> | null;
     fetching: boolean;
     stopping: boolean;
@@ -39,6 +44,7 @@ interface Execution {
 
 const initialQuery = {
     executedSql: "",
+    runCount: 0,
     phase: "idle",
     started: null,
     elapsed: null,
@@ -48,7 +54,7 @@ const initialQuery = {
     statements: null,
 } as const;
 
-export function createExplorer(client: DatabaseClient, initialSql: string) {
+export function createExplorer(client: DatabaseClient, initialSql: string, draftOptions: DraftOptions = {}) {
     const initial = (): State => ({
         ...initialQuery,
         pages: [],
@@ -57,32 +63,45 @@ export function createExplorer(client: DatabaseClient, initialSql: string) {
         disconnected: false,
         connection: null,
         profile: "",
+        builtIns: [],
         catalog: [],
         refreshing: false,
         catalogError: "",
+        catalogBusy: false,
         notice: "",
         draft: initialSql,
     });
+    const drafts = createDrafts(initialSql, draftOptions);
     const store = createStore<State>(initial);
     const get = store.getState;
     const set = store.setState;
     let generation = 0;
+    let catalogRequest = 0;
     let active: Execution | null = null;
 
     function finish(phase: "done" | "failed" | "stopped", problem: RpcError | null = null) {
+        const execution = active;
         active = null;
-        set({ phase, problem, elapsed: performance.now() - (get().started ?? performance.now()) });
+        if (execution && problem?.position) problem = { ...problem, position: execution.offset + problem.position };
+        set({
+            phase,
+            problem,
+            runCount: get().runCount + (execution ? 1 : 0),
+            elapsed: performance.now() - (get().started ?? performance.now()),
+        });
     }
 
     async function refresh() {
         const connection = get().connection;
-        if (!connection?.capabilities.catalog || get().refreshing) return;
+        if (!connection?.capabilities.catalog) return;
+        const request = ++catalogRequest;
         set({ refreshing: true, catalogError: "" });
         const result = await client.request("catalog.list", { connectionId: connection.connectionId });
-        if (connection !== get().connection) return;
+        if (connection !== get().connection || request !== catalogRequest) return;
         set({
             refreshing: false,
             catalog: result.isOk() ? result.value : [],
+            catalogBusy: result.isErr() && result.error.kind === "busy",
             catalogError: result.isErr() ? result.error.message : "",
         });
     }
@@ -92,16 +111,21 @@ export function createExplorer(client: DatabaseClient, initialSql: string) {
             return;
         const version = ++generation;
         const previous = get().connection;
+        const sameProfile = get().profile === profile;
+        if (!sameProfile) drafts.flush();
         active = null;
         set({
             ...initialQuery,
             pages: [],
             profile,
+            draft: sameProfile ? get().draft : drafts.load(profile),
             connecting: true,
             connection: null,
+            builtIns: [],
             catalog: [],
             refreshing: false,
             catalogError: "",
+            catalogBusy: false,
             notice: "",
         });
         const opened = await client.request("connection.open", { profile, mode });
@@ -116,12 +140,24 @@ export function createExplorer(client: DatabaseClient, initialSql: string) {
             return;
         }
         set({ connection: opened.value, connecting: false });
+        if (opened.value.capabilities.builtInCatalog) {
+            void client
+                .request("catalog.list", { connectionId: opened.value.connectionId, builtIn: true })
+                .then((result) => {
+                    if (opened.value === get().connection && result.isOk()) set({ builtIns: result.value });
+                });
+        }
         await refresh();
     }
 
     function start() {
         const version = ++generation;
         set(initial());
+        const offDraft = store.subscribe((state, previous) => {
+            if (state.profile && state.profile === previous.profile && state.draft !== previous.draft)
+                drafts.change(state.profile, state.draft);
+        });
+        if (typeof window !== "undefined") window.addEventListener("pagehide", drafts.flush);
         const offNotice = client.subscribe(({ params }) => {
             set({ notice: params.message });
         });
@@ -148,12 +184,16 @@ export function createExplorer(client: DatabaseClient, initialSql: string) {
                 set({ connecting: false, problem: result.error });
                 return;
             }
+            drafts.prune(result.value);
             set({ profiles: result.value, connecting: false });
             const first = result.value.find((p) => p.modes.includes("readOnly"));
             if (first) await connect(first.name, "readOnly");
         })();
         return () => {
             ++generation;
+            offDraft();
+            if (typeof window !== "undefined") window.removeEventListener("pagehide", drafts.flush);
+            drafts.flush();
             offNotice();
             offDisconnect();
             const connection = get().connection;
@@ -212,13 +252,33 @@ export function createExplorer(client: DatabaseClient, initialSql: string) {
         else finish("stopped");
     }
 
-    async function run(sql: string, script = false) {
+    async function run(sql: string, script = false, offset = 0) {
         const connection = get().connection;
-        if (!connection?.capabilities.execute || (script && !connection.capabilities.scripts) || active || !sql.trim())
+        if (
+            get().catalogBusy ||
+            !connection?.capabilities.execute ||
+            (script && !connection.capabilities.scripts) ||
+            active ||
+            !sql.trim()
+        )
             return;
-        const execution: Execution = { connection, handle: null, fetching: false, stopping: false, cancelled: false };
+        const execution: Execution = {
+            connection,
+            offset,
+            handle: null,
+            fetching: false,
+            stopping: false,
+            cancelled: false,
+        };
         active = execution;
-        set({ ...initialQuery, pages: [], executedSql: sql, phase: "executing", started: performance.now() });
+        set({
+            ...initialQuery,
+            runCount: get().runCount,
+            pages: [],
+            executedSql: sql,
+            phase: "executing",
+            started: performance.now(),
+        });
         const result = await client.request("query.execute", {
             connectionId: connection.connectionId,
             sql,

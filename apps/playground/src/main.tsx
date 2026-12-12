@@ -14,6 +14,7 @@ const input =
 
 function Playground() {
     const [endpoint, setEndpoint] = useState("ws://127.0.0.1:8787/rpc");
+    const [draftKey, setDraftKey] = useState("");
     const [client, setClient] = useState<DatabaseClient>();
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
@@ -33,6 +34,8 @@ function Playground() {
             return;
         }
         input.value = "";
+        const url = new URL(endpoint);
+        setDraftKey(`uidex:playground:sql:v1:${url.origin}${url.pathname}`);
         setClient(new DatabaseClient(connected.value));
     }
     return (
@@ -55,7 +58,7 @@ function Playground() {
             </header>
             {client ? (
                 <Suspense fallback={<p role="status">Opening explorer…</p>}>
-                    <DatabaseExplorer client={client} />
+                    <DatabaseExplorer client={client} draftStorageKey={draftKey} />
                 </Suspense>
             ) : (
                 <form

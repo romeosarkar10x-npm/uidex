@@ -12,3 +12,5 @@ export default {
 } satisfies Meta<typeof Showcase>;
 export const Workbench: Story = {};
 export const Unsupported: Story = { args: { unsupported: true } };
+
+export const PersistentSql: Story = { args: { sql: "", draftStorageKey: "uidex:storybook:modal-persistent-sql:v1" } };

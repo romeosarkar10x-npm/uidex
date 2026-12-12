@@ -7,11 +7,13 @@ import { createFixture, queries } from "./fixture.js";
 
 export function Showcase({
     sql = queries.customers,
+    draftStorageKey,
     emptySchema = false,
     dialog = false,
     unsupported = false,
 }: {
     sql?: string;
+    draftStorageKey?: string;
     emptySchema?: boolean;
     dialog?: boolean;
     unsupported?: boolean;
@@ -46,6 +48,7 @@ export function Showcase({
                             }}
                             client={client}
                             initialSql={sql}
+                            {...(draftStorageKey ? { draftStorageKey } : {})}
                             support={
                                 unsupported
                                     ? { ok: false, reason: "The host has disabled database access for this project." }
@@ -54,7 +57,11 @@ export function Showcase({
                         />
                     </>
                 ) : (
-                    <DatabaseExplorer client={client} initialSql={sql} />
+                    <DatabaseExplorer
+                        client={client}
+                        initialSql={sql}
+                        {...(draftStorageKey ? { draftStorageKey } : {})}
+                    />
                 ))}
         </main>
     );

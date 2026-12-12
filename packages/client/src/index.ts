@@ -160,6 +160,7 @@ export class DatabaseClient {
                     kind: fields?.kind ?? "internal",
                     message: errorMessage,
                     ...(fields?.rolledBack && { rolledBack: true }),
+                    ...(fields?.position && { position: fields.position }),
                 }),
             );
         }

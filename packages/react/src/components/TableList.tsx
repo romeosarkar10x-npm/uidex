@@ -73,7 +73,7 @@ export function TableList({ explorer, onPick }: { explorer: Explorer; onPick: ()
                 ) : !enabled ? (
                     <p>Catalog unavailable.</p>
                 ) : !count ? (
-                    <p>{refreshing ? "Opening the database…" : "No tables yet. Create one with SQL."}</p>
+                    <p>{refreshing ? "Opening the database…" : "No tables yet."}</p>
                 ) : !groups.length ? (
                     <p>No tables match “{filter.trim()}”.</p>
                 ) : (
