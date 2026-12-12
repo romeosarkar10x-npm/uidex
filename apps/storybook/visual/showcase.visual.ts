@@ -130,7 +130,14 @@ test("SQL autocomplete offers PostgreSQL keywords and catalog identifiers", asyn
     await editor.press("Escape");
     await expect(page.getByRole("listbox")).toBeHidden();
     await editor.press("Control+Space");
-    await page.getByRole("option", { name: "SELECT", exact: true }).click();
+    await expect(page.getByRole("option", { name: "SELECT", exact: true })).toHaveAttribute("aria-selected", "true");
+    await editor.press("Enter");
+    await expect(editor.locator(".cm-line")).toHaveCount(2);
+    await expect(editor.locator(".cm-line").first()).toHaveText("SEL");
+    await editor.press("Backspace");
+    await editor.press("Control+Space");
+    await expect(page.getByRole("option", { name: "SELECT", exact: true })).toHaveAttribute("aria-selected", "true");
+    await editor.press("Tab");
     await expect(editor).toHaveText("SELECT");
     await editor.pressSequentially(" * FROM sal");
     await page.getByRole("option", { name: "sales", exact: true }).click();

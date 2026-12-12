@@ -1,10 +1,10 @@
 import { button, buttonBase } from "./styles.js";
-import { autocompletion, closeCompletion } from "@codemirror/autocomplete";
+import { acceptCompletion, autocompletion, closeCompletion, completionKeymap } from "@codemirror/autocomplete";
 import type { CatalogColumn } from "@uidex-kit/protocol";
 import { defaultKeymap, history, historyKeymap, indentLess, indentMore, insertTab } from "@codemirror/commands";
 import { PostgreSQL, sql } from "@codemirror/lang-sql";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
-import { Compartment, EditorState } from "@codemirror/state";
+import { Compartment, EditorState, Prec } from "@codemirror/state";
 import { EditorView, keymap, lineNumbers, placeholder } from "@codemirror/view";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { tags } from "@lezer/highlight";
@@ -198,7 +198,17 @@ export function SqlEditor({ explorer }: { explorer: Explorer }) {
     useEffect(() => {
         view.current?.dispatch({
             effects: access.reconfigure([
-                enabled ? autocompletion() : [],
+                enabled
+                    ? [
+                          autocompletion({ defaultKeymap: false, interactionDelay: 0 }),
+                          Prec.highest(
+                              keymap.of([
+                                  ...completionKeymap.filter((binding) => binding.key !== "Enter"),
+                                  { key: "Tab", run: acceptCompletion },
+                              ]),
+                          ),
+                      ]
+                    : [],
                 EditorState.readOnly.of(!enabled),
                 EditorView.editable.of(enabled),
                 EditorView.contentAttributes.of({ "aria-disabled": String(!enabled), tabindex: enabled ? "0" : "-1" }),
@@ -209,8 +219,9 @@ export function SqlEditor({ explorer }: { explorer: Explorer }) {
         <div data-component="SqlEditor">
             <span className="uidex:sr-only" id={instructions}>
                 Command or Control and Enter runs the selection or the statement at the cursor. With Shift, it runs the
-                whole editor as one transaction. Control+Space opens SQL suggestions. Use arrow keys to choose, Enter to
-                insert, and Escape to dismiss. Tab indents. To move focus out of the editor, press Escape, then Tab.
+                whole editor as one transaction. Control+Space opens SQL suggestions. Use arrow keys to choose, Tab to
+                insert, and Escape to dismiss. With suggestions closed, Tab indents. To move focus out of the editor,
+                press Escape, then Tab.
             </span>
             <div
                 className="uidex:h-[max(10rem,calc(100cqh_-_25rem))] uidex:overflow-hidden uidex:bg-[#fcfdfd] uidex:border uidex:border-solid uidex:border-line"
