@@ -18,6 +18,9 @@ import { createExplorer } from "../src/store.js";
 import { statementRanges } from "../src/components/SqlEditor.js";
 
 beforeAll(() => {
+    HTMLElement.prototype.showPopover = function () {
+        this.style.display = "block";
+    };
     HTMLDialogElement.prototype.showModal = function () {
         this.open = true;
     };
@@ -188,6 +191,110 @@ describe("DatabaseExplorer", () => {
         fireEvent.click(format);
         expect(editor.state.doc.toString()).toBe(draft.replace("select 2,3", "SELECT 2, 3"));
         expect(f.calls.some((call) => call.method === "query.execute")).toBe(false);
+        f.client.dispose();
+    });
+
+    it("uses the context-clicked statement for copy, format and minify and restores focus on Escape", async () => {
+        const f = fixture();
+        const sql = "select 1;\nselect   2,3;";
+        render(<DatabaseExplorer client={f.client} initialSql={sql} />);
+        await screen.findByRole("button", { name: "Order Events" });
+        const textbox = screen.getByRole("textbox");
+        const editor = EditorView.findFromDOM(textbox);
+        if (!editor) throw new Error("Expected a mounted SQL editor");
+        const writeText = vi.fn().mockResolvedValue(undefined);
+        userEvent.setup();
+        vi.spyOn(navigator, "clipboard", "get").mockReturnValue({ writeText } as unknown as Clipboard);
+        vi.spyOn(editor, "posAtCoords").mockReturnValue(sql.indexOf("2"));
+        const open = () => fireEvent.contextMenu(textbox, { clientX: 32, clientY: 48 });
+        open();
+        expect(document.activeElement?.textContent).toBe("Copy current SQL");
+        fireEvent.click(screen.getByRole("menuitem", { name: "Copy current SQL" }));
+        await screen.findByText("Current SQL copied");
+        expect(writeText).toHaveBeenCalledWith("select   2,3;");
+        open();
+        fireEvent.click(screen.getByRole("menuitem", { name: "Minify current SQL" }));
+        expect(editor.state.doc.toString()).toBe("select 1;\nselect 2,3;");
+        fireEvent.keyDown(textbox, { key: "z", keyCode: 90, ctrlKey: true });
+        expect(editor.state.doc.toString()).toBe(sql);
+        act(() => {
+            editor.dispatch({ selection: { anchor: 0 } });
+        });
+        fireEvent.keyDown(textbox, { key: "F10", shiftKey: true });
+        fireEvent.click(screen.getByRole("menuitem", { name: "Format current SQL" }));
+        expect(editor.state.doc.toString()).toBe("SELECT 1;\nselect   2,3;");
+        fireEvent.keyDown(textbox, { key: "ContextMenu" });
+        fireEvent.keyDown(screen.getByRole("menu"), { key: "End" });
+        expect(document.activeElement?.textContent).toBe("Minify current SQL");
+        fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+        expect(document.activeElement).toBe(textbox);
+        expect(screen.queryByRole("menu")).toBeNull();
+        vi.restoreAllMocks();
+        f.client.dispose();
+    });
+
+    it("pastes multiline SQL over a clicked selection, handles clipboard denial, and discards stale reads", async () => {
+        const f = fixture();
+        render(<DatabaseExplorer client={f.client} initialSql="select 1;" />);
+        await screen.findByRole("button", { name: "Order Events" });
+        const textbox = screen.getByRole("textbox");
+        const editor = EditorView.findFromDOM(textbox);
+        if (!editor) throw new Error("Expected a mounted SQL editor");
+        const readText = vi.fn().mockResolvedValue("first\r\nsecond");
+        userEvent.setup();
+        vi.spyOn(navigator, "clipboard", "get").mockReturnValue({ readText } as unknown as Clipboard);
+        act(() => {
+            editor.dispatch({ selection: { anchor: 0, head: 6 } });
+        });
+        vi.spyOn(editor, "posAtCoords").mockReturnValue(3);
+        fireEvent.contextMenu(textbox, { clientX: 12, clientY: 24 });
+        fireEvent.click(screen.getByRole("menuitem", { name: "Paste" }));
+        await waitFor(() => {
+            expect(editor.state.doc.toString()).toBe("first\nsecond 1;");
+        });
+        act(() => {
+            editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: "" } });
+        });
+        const pastePlain = () => {
+            fireEvent.keyDown(textbox, { key: "F10", shiftKey: true });
+            fireEvent.click(screen.getByRole("menuitem", { name: "Paste as plain text" }));
+        };
+        pastePlain();
+        await waitFor(() => {
+            expect(editor.state.doc.toString()).toBe("first\nsecond");
+        });
+        readText.mockRejectedValueOnce(new Error("denied"));
+        pastePlain();
+        await screen.findByText(/Press Ctrl\+V to paste/);
+        expect(document.activeElement).toBe(textbox);
+        let finish!: (value: string) => void;
+        readText.mockReturnValueOnce(
+            new Promise<string>((resolve) => {
+                finish = resolve;
+            }),
+        );
+        pastePlain();
+        await act(async () => {
+            editor.dispatch({ changes: { from: 0, insert: "new " } });
+            finish("stale");
+            await Promise.resolve();
+        });
+        expect(editor.state.doc.toString()).toBe("new first\nsecond");
+        readText.mockReturnValueOnce(
+            new Promise<string>((resolve) => {
+                finish = resolve;
+            }),
+        );
+        pastePlain();
+        fireEvent.click(screen.getByRole("button", { name: "New SQL tab" }));
+        await act(async () => {
+            finish("stale tab");
+            await Promise.resolve();
+        });
+        expect(EditorView.findFromDOM(screen.getByRole("textbox"))?.state.doc.toString()).toBe("");
+        fireEvent.click(screen.getByRole("tab", { name: "SQL 1" }));
+        expect(EditorView.findFromDOM(screen.getByRole("textbox"))?.state.doc.toString()).toBe("new first\nsecond");
+        vi.restoreAllMocks();
         f.client.dispose();
     });
 

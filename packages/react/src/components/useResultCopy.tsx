@@ -1,17 +1,6 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { countLabel, formatCopy, selectedAxes, type CopyFormat, type CopySource } from "./resultCopy.js";
-import { surface } from "./styles.js";
-
-interface Point {
-    x: number;
-    y: number;
-}
-interface Action {
-    format: CopyFormat;
-    label: string;
-    title?: string;
-    divider?: boolean;
-}
+import { ActionMenu, type MenuAction, type MenuPoint } from "./ActionMenu.js";
 
 function ResultCopyMenu({
     point,
@@ -19,130 +8,56 @@ function ResultCopyMenu({
     onClose,
     onPick,
 }: {
-    point: Point;
+    point: MenuPoint;
     source: CopySource;
     onClose: () => void;
     onPick: (format: CopyFormat) => void;
 }) {
-    const menu = useRef<HTMLDivElement>(null);
     const axes = selectedAxes(source.selected);
-    const actions: Action[] = [
-        { format: "cells", label: "Copy", title: "Tab-separated, for a spreadsheet" },
-        { format: "headers", label: "Copy with column names" },
+    const actions: MenuAction<CopyFormat>[] = [
         {
-            format: "rows",
+            value: "cells",
+            label: "Copy",
+            title: "Tab-separated, for a spreadsheet",
+            hint: /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘C" : "Ctrl+C",
+        },
+        { value: "headers", label: "Copy with column names" },
+        {
+            value: "rows",
             label: axes.rows.length === 1 ? "Copy row" : "Copy " + countLabel(axes.rows.length, "row"),
             divider: true,
             title: "Every cell of the rows, tab-separated",
         },
         {
-            format: "columns",
+            value: "columns",
             label: axes.columns.length === 1 ? "Copy column" : "Copy " + countLabel(axes.columns.length, "column"),
             title: "Every row's cell in the columns, tab-separated",
         },
-        { format: "names", label: axes.columns.length === 1 ? "Copy column name" : "Copy column names" },
-        { format: "csv", label: "Copy as CSV", divider: true },
-        { format: "json", label: "Copy as JSON" },
+        { value: "names", label: axes.columns.length === 1 ? "Copy column name" : "Copy column names" },
+        { value: "csv", label: "Copy as CSV", divider: true },
+        { value: "json", label: "Copy as JSON" },
         {
-            format: "sql",
+            value: "sql",
             label: "Copy as SQL INSERT",
             title: source.target
                 ? "Into " + source.target
                 : "Into table_name: the SQL doesn't say which one table the rows are from",
         },
     ];
-    useLayoutEffect(() => {
-        const el = menu.current;
-        if (!el) return;
-        el.showPopover();
-        const box = el.getBoundingClientRect();
-        el.style.left = String(Math.max(0, Math.min(point.x, window.innerWidth - box.width))) + "px";
-        el.style.top = String(Math.max(0, Math.min(point.y, window.innerHeight - box.height))) + "px";
-        el.querySelector("button")?.focus({ preventScroll: true });
-    }, [point]);
-    useEffect(() => {
-        const outside = (event: Event) => {
-            if (!(event.target instanceof Node) || !menu.current?.contains(event.target)) onClose();
-        };
-        document.addEventListener("pointerdown", outside, true);
-        document.addEventListener("scroll", outside, true);
-        window.addEventListener("resize", onClose);
-        window.addEventListener("blur", onClose);
-        return () => {
-            document.removeEventListener("pointerdown", outside, true);
-            document.removeEventListener("scroll", outside, true);
-            window.removeEventListener("resize", onClose);
-            window.removeEventListener("blur", onClose);
-        };
-    }, [onClose]);
     return (
-        <div
-            ref={menu}
-            data-component="ResultCopyMenu"
-            popover="manual"
-            role="menu"
-            aria-label="Copy the selected cells"
-            className={
-                surface +
-                " uidex:fixed uidex:inset-auto uidex:m-0 uidex:min-w-[14rem] uidex:max-w-[100vw] uidex:max-h-[100dvh] uidex:overflow-auto uidex:border uidex:border-solid uidex:border-line uidex:p-1 uidex:shadow-md"
-            }
-            onKeyDown={(event) => {
-                const buttons = Array.from(event.currentTarget.querySelectorAll("button"));
-                const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
-                switch (event.key) {
-                    case "ArrowDown":
-                        buttons[(at + 1) % buttons.length]?.focus();
-                        break;
-                    case "ArrowUp":
-                        buttons[(at + buttons.length - 1) % buttons.length]?.focus();
-                        break;
-                    case "Home":
-                        buttons[0]?.focus();
-                        break;
-                    case "End":
-                        buttons.at(-1)?.focus();
-                        break;
-                    case "Escape":
-                    case "Tab":
-                        onClose();
-                        break;
-                    default:
-                        return;
-                }
-                event.preventDefault();
-                event.stopPropagation();
-            }}
-        >
-            {actions.map(({ format, label, title, divider }) => (
-                <button
-                    key={format}
-                    type="button"
-                    role="menuitem"
-                    tabIndex={-1}
-                    title={title}
-                    className={
-                        "uidex:flex uidex:w-full uidex:justify-between uidex:gap-4 uidex:px-3 uidex:py-1 uidex:[font:inherit] uidex:text-left uidex:text-ink uidex:bg-surface uidex:border-0 uidex:cursor-pointer uidex:hover:bg-soft uidex:focus:bg-soft " +
-                        (divider ? "uidex:[border-top:1px_solid_var(--uidex-color-line)]" : "")
-                    }
-                    onClick={() => {
-                        onClose();
-                        onPick(format);
-                    }}
-                >
-                    {label}
-                    {format === "cells" && (
-                        <span aria-hidden="true" className="uidex:text-muted uidex:font-code">
-                            {/Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘C" : "Ctrl+C"}
-                        </span>
-                    )}
-                </button>
-            ))}
-        </div>
+        <ActionMenu
+            point={point}
+            actions={actions}
+            label="Copy the selected cells"
+            component="ResultCopyMenu"
+            onClose={onClose}
+            onPick={onPick}
+        />
     );
 }
 
 export function useResultCopy({ gridRef, ...source }: CopySource & { gridRef: RefObject<HTMLTableElement | null> }) {
-    const [point, setPoint] = useState<Point | null>(null);
+    const [point, setPoint] = useState<MenuPoint | null>(null);
     const [status, setStatus] = useState("");
     const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const request = useRef(0);

@@ -1,7 +1,7 @@
 import { CompletionContext, type CompletionSource } from "@codemirror/autocomplete";
 import { EditorState } from "@codemirror/state";
 import { expect, test } from "vitest";
-import { formatSql, postgresSupport } from "../src/sql.js";
+import { formatSql, minifySql, statementRanges, postgresSupport } from "../src/sql.js";
 
 test("formats whole PostgreSQL clauses and preserves literal and comment boundaries", () => {
     expect(formatSql("select id,name from customers where id=1")).toBe("SELECT id, name FROM customers WHERE id = 1");
@@ -16,6 +16,20 @@ test("formats whole PostgreSQL clauses and preserves literal and comment boundar
     expect(formatSql("select 'a'\n'b'")).toMatch(/'a'\s*\n\s*'b'/);
     expect(formatSql("select $$one\n   two$$ -- keep\nfrom t")).toContain("$$one\n   two$$ -- keep\n");
     expect(() => formatSql("SELEC FROM (")).toThrow();
+});
+
+test("minifies SQL whitespace while preserving PostgreSQL token boundaries and literal contents", () => {
+    const body = "$函$hello;\n  '' $tag$ $函$";
+    const escaped = String.raw`E'one\'  two'` + "\n" + String.raw`'three\';  four'`;
+    const comment = "/* outer /* inner */ ;  text */";
+    const quoted = '"a"";  b"';
+    const input = `  select  foo$$,  ${body},\n  ${escaped},  ${quoted}   ${comment}\n from t -- query;  note\n where x -  -1 >  2; `;
+    expect(minifySql(input)).toBe(
+        `select foo$$, ${body}, ${escaped}, ${quoted} ${comment} from t -- query;  note\nwhere x - -1 > 2;`,
+    );
+    const script = input + " select 2;";
+    expect(statementRanges(script).map((r) => script.slice(r.from, r.to))).toEqual([input.trim(), "select 2;"]);
+    expect(minifySql("select  'a'\n  -- keep\n  'b'")).toBe("select 'a'\n-- keep\n'b'");
 });
 
 test("catalog completion preserves names, quotes and scopes while ranking system objects below user tables", async () => {

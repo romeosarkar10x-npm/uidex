@@ -4,14 +4,96 @@ import { syntaxTree } from "@codemirror/language";
 import type { CatalogColumn } from "@uidex-kit/protocol";
 import { formatDialect, postgresql } from "sql-formatter";
 
+// CodeMirror's highlighting tokenizer splits identifiers at internal dollar signs and
+// doesn't carry E-string escaping across PostgreSQL's newline-separated continuations.
+function* sqlTokens(input: string) {
+    const tokens =
+        /[ \t\f\r\n]+|--[^\r\n]*|\/\*|[eE]'|'|"|\$(?:[A-Za-z_\u0080-\uFFFF][\w\u0080-\uFFFF]*)?\$|[A-Za-z_\u0080-\uFFFF][\w$\u0080-\uFFFF]*|[\s\S]/g;
+
+    let previousString = false;
+    let escapeString = false;
+    for (let match; (match = tokens.exec(input));) {
+        const token = match[0];
+        let kind: "space" | "lineComment" | "blockComment" | "string" | "token" = "token";
+        if (/^[ \t\f\r\n]/.test(token)) kind = "space";
+        else if (token.startsWith("--")) kind = "lineComment";
+        else if (token === "/*") {
+            kind = "blockComment";
+            const delimiters = /\/\*|\*\//g;
+            delimiters.lastIndex = tokens.lastIndex;
+            let depth = 1;
+            while (depth) {
+                const delimiter = delimiters.exec(input);
+                if (!delimiter) break;
+                depth += delimiter[0] === "/*" ? 1 : -1;
+            }
+            tokens.lastIndex = depth ? input.length : delimiters.lastIndex;
+        } else if (token.endsWith("'") || token === '"') {
+            const quote = token.at(-1);
+            escapeString = token.length === 2 || (token === "'" && previousString && escapeString);
+            let i = tokens.lastIndex;
+            while (i < input.length) {
+                const char = input[i++];
+                if (char === "\\" && escapeString) i++;
+                else if (char === quote) {
+                    if (input[i] !== quote) break;
+                    i++;
+                }
+            }
+            tokens.lastIndex = Math.min(i, input.length);
+            previousString = quote === "'";
+            if (previousString) kind = "string";
+        } else {
+            previousString = false;
+            escapeString = false;
+            if (token.length > 1 && token.startsWith("$")) {
+                const end = input.indexOf(token, tokens.lastIndex);
+                tokens.lastIndex = end < 0 ? input.length : end + token.length;
+            }
+        }
+        yield { kind, from: match.index, to: tokens.lastIndex, text: input.slice(match.index, tokens.lastIndex) };
+    }
+}
+
 export function statementRanges(text: string) {
     const ranges: { from: number; to: number }[] = [];
-    for (let node = PostgreSQL.language.parser.parse(text).topNode.firstChild; node; node = node.nextSibling) {
-        if (node.name === "Statement" && /[^;\s]/.test(text.slice(node.from, node.to))) {
-            ranges.push({ from: node.from, to: node.lastChild?.name === ";" ? node.to : text.length });
+    let from: number | undefined;
+    let depth = 0;
+    for (const token of sqlTokens(text)) {
+        if (token.kind !== "token" && token.kind !== "string") continue;
+        if (token.text === ";" && !depth) {
+            if (from !== undefined) ranges.push({ from, to: token.to });
+            from = undefined;
+            continue;
+        }
+        from ??= token.from;
+        if (token.text === "(" || token.text === "[") depth++;
+        if (token.text === ")" || token.text === "]") depth = Math.max(0, depth - 1);
+    }
+    if (from !== undefined) ranges.push({ from, to: text.length });
+    return ranges;
+}
+
+// Keep separators between operators, line endings after line comments, and newlines
+// that PostgreSQL uses to concatenate consecutive single-quoted literals.
+export function minifySql(input: string) {
+    const output: string[] = [];
+    let previousString = false;
+    let lineComment = false;
+    for (const token of sqlTokens(input)) {
+        if (token.kind === "space") {
+            if (token.from === 0 || token.to === input.length) continue;
+            const mayContinue =
+                previousString &&
+                (input[token.to] === "'" || input.startsWith("/*", token.to) || input.startsWith("--", token.to));
+            output.push((lineComment || mayContinue) && /[\r\n]/.test(token.text) ? "\n" : " ");
+        } else {
+            output.push(token.text);
+            lineComment = token.kind === "lineComment";
+            if (!lineComment && token.kind !== "blockComment") previousString = token.kind === "string";
         }
     }
-    return ranges;
+    return output.join("");
 }
 
 // PostgreSQL 17 quote_ident quotes keywords outside the unreserved category in pg_get_keywords().

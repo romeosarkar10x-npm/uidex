@@ -1,6 +1,6 @@
 import { button, buttonBase } from "./styles.js";
 import { acceptCompletion, autocompletion, closeCompletion, completionKeymap } from "@codemirror/autocomplete";
-import { formatSql, postgresSupport, statementRanges } from "../sql.js";
+import { formatSql, minifySql, postgresSupport, statementRanges } from "../sql.js";
 export { statementRanges } from "../sql.js";
 import {
     defaultKeymap,
@@ -15,10 +15,11 @@ import {
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { Compartment, EditorState, Prec, RangeSetBuilder, StateField, Transaction } from "@codemirror/state";
 import { Decoration, EditorView, keymap, lineNumbers, placeholder } from "@codemirror/view";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { tags } from "@lezer/highlight";
 import { useStore } from "zustand";
 import { FormatIcon, PlayIcon, StopIcon } from "../icons.js";
+import { ActionMenu, type MenuPoint } from "./ActionMenu.js";
 import { QueryTimer } from "./QueryTimer.js";
 import type { Explorer } from "../store.js";
 
@@ -149,6 +150,13 @@ function ProfileEditor({
     const instructions = useId();
     const container = useRef<HTMLDivElement>(null);
     const view = useRef<EditorView | null>(null);
+    const [menu, setMenu] = useState<(MenuPoint & { range?: { from: number; to: number } }) | null>(null);
+    const clipboardRequest = useRef(0);
+    const [clipboardStatus, setClipboardStatus] = useState("");
+    const closeMenu = useCallback(() => {
+        setMenu(null);
+        view.current?.focus();
+    }, []);
     const access = useMemo(() => new Compartment(), []);
     const [selection, select] = useState(() => cache.get(tab)?.selection.main ?? { from: 0, to: 0, head: 0 });
     const ranges = useMemo(() => statementRanges(draft), [draft]);
@@ -181,6 +189,15 @@ function ProfileEditor({
         const cached = cache.get(tab);
         const restore = cached?.doc.toString() === state.draft ? cached : undefined;
         let escapeUntil = 0;
+        function openMenu(editor: EditorView, pos: number, point: MenuPoint) {
+            const range = statementAt(editor.state.field(statementList), pos);
+            if (!range && editor.state.readOnly) return false;
+            clipboardRequest.current++;
+            closeCompletion(editor);
+            setClipboardStatus("");
+            setMenu({ ...point, ...(range && { range }) });
+            return true;
+        }
         const editor = new EditorView({
             parent,
             state: EditorState.create({
@@ -204,7 +221,20 @@ function ProfileEditor({
                         "aria-multiline": "true",
                     }),
                     EditorView.domEventHandlers({
+                        contextmenu(event, view) {
+                            const point = { x: event.clientX, y: event.clientY };
+                            const pos = view.posAtCoords(point, false);
+                            const selection = view.state.selection.main;
+                            if (pos < selection.from || pos > selection.to)
+                                view.dispatch({ selection: { anchor: pos } });
+                            return openMenu(view, pos, point);
+                        },
                         keydown(event, view) {
+                            if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+                                const pos = view.state.selection.main.head;
+                                const box = view.coordsAtPos(pos) ?? view.contentDOM.getBoundingClientRect();
+                                return openMenu(view, pos, { x: box.left, y: box.bottom });
+                            }
                             if (event.key === "Escape") {
                                 if (closeCompletion(view)) {
                                     event.preventDefault();
@@ -255,11 +285,14 @@ function ProfileEditor({
                     ]),
                     EditorView.updateListener.of((update) => {
                         if (update.docChanged) {
+                            setMenu(null);
+                            setClipboardStatus("");
                             setFormatProblem(false);
                             const text = update.state.doc.toString();
                             if (explorer.store.getState().draft !== text) explorer.store.setState({ draft: text });
                         }
                         if (update.docChanged || update.selectionSet) {
+                            clipboardRequest.current++;
                             const { from, to, head } = update.state.selection.main;
                             select({ from, to, head });
                         }
@@ -312,14 +345,45 @@ function ProfileEditor({
             ]),
         });
     }, [access, enabled, explorer]);
-    function format(scope: "statement" | "all") {
+    async function copyStatement(text: string) {
+        try {
+            await navigator.clipboard.writeText(text);
+            setClipboardStatus("Current SQL copied");
+        } catch {
+            setClipboardStatus("Couldn't copy to the clipboard");
+        }
+    }
+    async function paste(plain: boolean) {
         const editor = view.current;
-        if (!editor || !enabled || busy || (scope === "statement" && !formatPart)) return;
-        const from = scope === "statement" && formatPart ? formatPart.from : 0;
-        const source = scope === "statement" && formatPart ? draft.slice(from, formatPart.to).trimEnd() : draft;
+        if (!editor || !enabled) return;
+        const request = ++clipboardRequest.current;
+        try {
+            const text = await navigator.clipboard.readText();
+            if (!text || view.current !== editor || request !== clipboardRequest.current || editor.state.readOnly)
+                return;
+            if (!plain && typeof DataTransfer !== "undefined" && typeof ClipboardEvent !== "undefined") {
+                const data = new DataTransfer();
+                data.setData("text/plain", text);
+                const event = new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data });
+                if (event.clipboardData && !editor.contentDOM.dispatchEvent(event)) return;
+            }
+            editor.dispatch(editor.state.replaceSelection(editor.state.toText(text)), {
+                userEvent: "input.paste",
+                scrollIntoView: true,
+            });
+        } catch {
+            if (view.current === editor && request === clipboardRequest.current)
+                setClipboardStatus(`Clipboard access unavailable. Press ${mac ? "⌘V" : "Ctrl+V"} to paste.`);
+        }
+    }
+    function editSql(scope: "statement" | "all", transform = formatSql, range = formatPart) {
+        const editor = view.current;
+        if (!editor || !enabled || busy || (scope === "statement" && !range)) return;
+        const from = scope === "statement" && range ? range.from : 0;
+        const source = scope === "statement" && range ? editor.state.sliceDoc(from, range.to).trimEnd() : draft;
         if (!source.trim()) return;
         try {
-            const text = formatSql(source);
+            const text = transform(source);
             if (text !== source) {
                 editor.dispatch({
                     changes: { from, to: from + source.length, insert: text },
@@ -342,13 +406,41 @@ function ProfileEditor({
                 Suggestions show while typing. Control+Space opens suggestions, arrows pick one, and Tab takes it. Enter
                 starts a new line. Command or Control and Enter runs the selection or the statement at the cursor.
                 {scripts && " With Shift, it runs all the SQL as one transaction."} Tab indents. To move focus out of
-                the editor, press Escape, then Tab.
+                the editor, press Escape, then Tab. Shift+F10 opens actions for the current statement.
             </span>
             <div
                 data-disabled={!enabled || undefined}
                 className="uidex:data-disabled:opacity-60 uidex:data-disabled:cursor-not-allowed uidex:data-disabled:[&_.cm-content]:cursor-not-allowed uidex:[contain:size] uidex:min-h-[3rem] uidex:flex-1 uidex:overflow-hidden uidex:bg-[#fcfdfd]"
                 ref={container}
             />
+            {menu && (
+                <ActionMenu
+                    point={menu}
+                    label="Current SQL"
+                    component="SqlEditorMenu"
+                    actions={[
+                        { value: "copy", label: "Copy current SQL", disabled: !menu.range },
+                        { value: "paste", label: "Paste", disabled: !enabled },
+                        { value: "plain", label: "Paste as plain text", disabled: !enabled },
+                        { value: "format", label: "Format current SQL", disabled: !enabled || busy || !menu.range },
+                        { value: "minify", label: "Minify current SQL", disabled: !enabled || busy || !menu.range },
+                    ]}
+                    onClose={closeMenu}
+                    onPick={(action) => {
+                        if (action === "paste" || action === "plain") {
+                            void paste(action === "plain");
+                            return;
+                        }
+                        if (!menu.range) return;
+                        if (action === "copy") {
+                            const text = draft.slice(menu.range.from, menu.range.to).trimEnd();
+                            void copyStatement(text);
+                        } else {
+                            editSql("statement", action === "format" ? formatSql : minifySql, menu.range);
+                        }
+                    }}
+                />
+            )}
             <div className="uidex:flex uidex:flex-wrap uidex:items-center uidex:flex-none uidex:gap-[6px] uidex:px-[8px] uidex:pt-[6px] uidex:bg-soft uidex:[border-top:1px_solid_var(--uidex-color-line)]">
                 {busy ? (
                     <button
@@ -391,7 +483,7 @@ function ProfileEditor({
                             type="button"
                             disabled={!enabled || !formatPart}
                             onClick={() => {
-                                format("statement");
+                                editSql("statement");
                             }}
                             title={`Formats the statement at the cursor (undo with ${mac ? "⌘Z" : "Ctrl+Z"})`}
                         >
@@ -402,7 +494,7 @@ function ProfileEditor({
                             type="button"
                             disabled={!enabled || !draft.trim()}
                             onClick={() => {
-                                format("all");
+                                editSql("all");
                             }}
                             title={`Formats all the SQL in the editor (undo with ${mac ? "⌘Z" : "Ctrl+Z"})`}
                         >
@@ -410,6 +502,7 @@ function ProfileEditor({
                         </button>
                     </>
                 )}
+                {clipboardStatus && <small role="status">{clipboardStatus}</small>}
                 {formatProblem && (
                     <span role="alert" className="uidex:text-[#912f28]">
                         Couldn't format the SQL: it doesn't parse. Fix it and try again.
