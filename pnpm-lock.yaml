@@ -200,11 +200,48 @@ importers:
         specifier: ^4.0.12
         version: 4.1.12(@types/node@26.6.12)(vite@8.4.2(@types/node@26.6.12)(jiti@2.7.0))
 
+  packages/client:
+    dependencies:
+      '@uidex-kit/protocol':
+        specifier: workspace:^
+        version: link:../protocol
+      neverthrow:
+        specifier: ^8.2.0
+        version: 8.2.0
+
   packages/protocol:
     dependencies:
+      neverthrow:
+        specifier: ^8.2.0
+        version: 8.2.0
       zod:
         specifier: ^4.1.12
         version: 4.6.7
+
+  packages/server:
+    dependencies:
+      '@uidex-kit/protocol':
+        specifier: workspace:^
+        version: link:../protocol
+      neverthrow:
+        specifier: ^8.2.0
+        version: 8.2.0
+
+  packages/transport-memory:
+    dependencies:
+      '@uidex-kit/protocol':
+        specifier: workspace:^
+        version: link:../protocol
+      neverthrow:
+        specifier: ^8.2.0
+        version: 8.2.0
+    devDependencies:
+      '@uidex-kit/client':
+        specifier: workspace:^
+        version: link:../client
+      '@uidex-kit/server':
+        specifier: workspace:^
+        version: link:../server
 
 packages:
 
@@ -394,6 +431,12 @@ packages:
 
   '@rolldown/pluginutils@1.1.2':
     resolution: {integrity: sha512-9r1cDtD0TxNBF9lVoW3Xj29xy+K+6581w4SN++wpqCDp+PG7i6hL1iU6H3pxy0ULkApALahn4s8uvN/AsKAIWA==}
+
+  '@rollup/rollup-linux-x64-gnu@4.70.2':
+    resolution: {integrity: sha512-CSinGpzV571qR8QVGzfWCcI2HTuy6iIA/xyJslHbaG10Cv4nD7aGklxLwJNozEmE6kxe2zPsKp1MC2HTW73meA==}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
 
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
@@ -815,6 +858,10 @@ packages:
   natural-compare@1.4.0:
     resolution: {integrity: sha512-OWND8ei3VtNC9h7V60qff3SVobHr996CTwgxubgyQYEpg290h9J0buyECNNJexkFm5sOajh5G116RYA1c8ZMSw==}
 
+  neverthrow@8.2.0:
+    resolution: {integrity: sha512-kOCT/1MCPAxY5iUV3wytNFUMUolzuwd/VF/1KCx7kf6CutrOsTie+84zTGTpgQycjvfLdBBdvBvFLqFD2c0wkQ==}
+    engines: {node: '>=18'}
+
   obug@2.2.1:
     resolution: {integrity: sha512-XrsrhT5sybtKI6wakr2SPOlGZWWYbUXZ7a0jT8/QOeAPau+1X/bSegNe5YR75oJmEZQbKningirmGOEJCIk61Q==}
     engines: {node: '>=12.20.0'}
@@ -1182,6 +1229,9 @@ snapshots:
     optional: true
 
   '@rolldown/pluginutils@1.1.2': {}
+
+  '@rollup/rollup-linux-x64-gnu@4.70.2':
+    optional: true
 
   '@standard-schema/spec@1.1.0': {}
 
@@ -1607,6 +1657,10 @@ snapshots:
     optional: true
 
   natural-compare@1.4.0: {}
+
+  neverthrow@8.2.0:
+    optionalDependencies:
+      '@rollup/rollup-linux-x64-gnu': 4.70.2
 
   obug@2.2.1: {}
 

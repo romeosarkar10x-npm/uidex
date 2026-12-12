@@ -1,0 +1,116 @@
+import {
+    PROTOCOL_VERSION,
+    messageIdSchema,
+    methods,
+    notificationSchema,
+    responseSchema,
+    wireErrorDataSchema,
+    type Method,
+    type Notification,
+    type Params,
+    type Reply,
+    type RpcError,
+    type Transport,
+} from "@uidex-kit/protocol";
+import { err, errAsync, ok, ResultAsync, type Result } from "neverthrow";
+
+type Pending = (result: Result<unknown, RpcError>) => void;
+
+const decode: { [M in Method]: (value: unknown) => Result<Reply<M>, RpcError> } = {
+    initialize(value) {
+        const result = methods.initialize.result.safeParse(value);
+        return result.success
+            ? ok(result.data)
+            : err({ kind: "invalidResponse", message: "Invalid initialization result" });
+    },
+};
+
+export class DatabaseClient {
+    private nextId = 0;
+    private closed = false;
+    private readonly pending = new Map<number, Pending>();
+    private readonly listeners = new Set<(notice: Notification) => void>();
+    private readonly offMessage: () => void;
+    private readonly offClose: () => void;
+    constructor(
+        private readonly transport: Transport,
+        private readonly timeoutMs = 15_000,
+    ) {
+        this.offMessage = transport.onMessage((message) => {
+            this.receive(message);
+        });
+        this.offClose = transport.onClose(() => {
+            this.disconnect();
+        });
+    }
+
+    initialize(versions = [PROTOCOL_VERSION]): ResultAsync<Reply<"initialize">, RpcError> {
+        return this.request("initialize", { versions }).andThen((reply): Result<Reply<"initialize">, RpcError> => {
+            if (versions.includes(reply.version)) return ok(reply);
+            return err({
+                kind: "unsupportedVersion",
+                message: "Peer selected a protocol version that was not offered",
+            });
+        });
+    }
+
+    request<M extends Method>(method: M, params: Params<M>): ResultAsync<Reply<M>, RpcError> {
+        if (this.closed) return errAsync({ kind: "disconnect", message: "Client is disconnected" });
+        const parsed = methods[method].params.safeParse(params);
+        if (!parsed.success) return errAsync({ kind: "invalidParams", message: "Invalid method parameters" });
+        const id = ++this.nextId;
+        const response = new Promise<Result<unknown, RpcError>>((resolve) => {
+            const finish: Pending = (result) => {
+                clearTimeout(timer);
+                this.pending.delete(id);
+                resolve(result);
+            };
+            const timer = setTimeout(() => {
+                finish(err({ kind: "timeout", message: "Request timed out" }));
+            }, this.timeoutMs);
+            this.pending.set(id, finish);
+            const sent = this.transport.send({ jsonrpc: "2.0", id, method, params: parsed.data });
+            if (sent.isErr()) finish(err(sent.error));
+        });
+        return new ResultAsync(response).andThen(decode[method]);
+    }
+
+    subscribe(listener: (notice: Notification) => void): () => void {
+        if (!this.closed) this.listeners.add(listener);
+        return () => this.listeners.delete(listener);
+    }
+
+    dispose(): void {
+        this.disconnect();
+        this.offMessage();
+        this.offClose();
+        this.transport.close();
+    }
+
+    private disconnect(): void {
+        this.closed = true;
+        for (const finish of this.pending.values()) finish(err({ kind: "disconnect", message: "Client disconnected" }));
+        this.listeners.clear();
+    }
+
+    private receive(message: unknown): void {
+        const id = messageIdSchema.safeParse(message).data?.id;
+        if (typeof id !== "number") {
+            const notice = notificationSchema.safeParse(message);
+            if (notice.success) for (const listener of this.listeners) listener(notice.data);
+            return;
+        }
+        const finish = this.pending.get(id);
+        if (!finish) return;
+        const response = responseSchema.safeParse(message);
+        if (!response.success) {
+            finish(err({ kind: "invalidResponse", message: "Invalid JSON-RPC response" }));
+        } else if ("result" in response.data) {
+            finish(ok(response.data.result));
+        } else {
+            const { data, message: errorMessage } = response.data.error;
+            const kind = wireErrorDataSchema.safeParse(data).data?.kind ?? "internal";
+            finish(err({ kind, message: errorMessage }));
+        }
+    }
+}
