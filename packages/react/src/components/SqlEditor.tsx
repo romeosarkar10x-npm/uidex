@@ -21,7 +21,7 @@ import { useStore } from "zustand";
 import { FormatIcon, PlayIcon, StopIcon } from "../icons.js";
 import { ActionMenu, type MenuPoint } from "./ActionMenu.js";
 import { QueryTimer } from "./QueryTimer.js";
-import type { Explorer } from "../store.js";
+import { tabLabel, type Explorer } from "../store.js";
 
 // CodeMirror owns these elements and installs its theme with each editor instance.
 const editorTheme = EditorView.theme({
@@ -137,7 +137,9 @@ function ProfileEditor({
 }) {
     const draft = useStore(explorer.store, (s) => s.draft);
     const enabled = useStore(explorer.store, (s) => !!s.connection?.capabilities.execute);
-    const runningElsewhere = useStore(explorer.store, (s) => (s.runningTab !== s.activeTab ? s.runningTab : null));
+    const runningElsewhere = useStore(explorer.store, (s) =>
+        s.runningTab !== null && s.runningTab !== s.activeTab ? tabLabel(s.tabNames, s.runningTab) : null,
+    );
     const catalogBusy = useStore(explorer.store, (s) => s.catalogBusy);
     const connectionBusy = catalogBusy || runningElsewhere !== null;
     const [formatProblem, setFormatProblem] = useState(false);
@@ -505,9 +507,7 @@ function ProfileEditor({
                         Couldn't format the SQL: it doesn't parse. Fix it and try again.
                     </span>
                 )}
-                {runningElsewhere !== null && (
-                    <small role="status">SQL {runningElsewhere} is using this connection.</small>
-                )}
+                {runningElsewhere !== null && <small role="status">{runningElsewhere} is using this connection.</small>}
                 <QueryTimer explorer={explorer} />
             </div>
             {!scripts && ranges.length > 1 && (

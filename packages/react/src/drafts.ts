@@ -6,7 +6,7 @@ export interface DraftOptions {
 
 export interface TabDrafts {
     activeTab: number;
-    tabs: { id: number; sql: string }[];
+    tabs: { id: number; sql: string; name?: string }[];
 }
 type SavedDraft = string | TabDrafts;
 function isTabDrafts(value: unknown): value is TabDrafts {
@@ -30,7 +30,8 @@ function isTabDrafts(value: unknown): value is TabDrafts {
                 tab.id < 1 ||
                 ids.has(tab.id) ||
                 !("sql" in tab) ||
-                typeof tab.sql !== "string"
+                typeof tab.sql !== "string" ||
+                ("name" in tab && typeof tab.name !== "string")
             )
                 return false;
             ids.add(tab.id);
@@ -92,7 +93,7 @@ export function createDrafts(initialSql: string, options: DraftOptions) {
                 ? saved
                 : (saved?.tabs.find((t) => t.id === saved.activeTab)?.sql ?? initialSql);
         },
-        loadTabs(profile: string) {
+        loadTabs(profile: string): TabDrafts {
             const saved = memory.get(profile) ?? read().get(profile);
             return typeof saved === "object" ? saved : { activeTab: 1, tabs: [{ id: 1, sql: saved ?? initialSql }] };
         },

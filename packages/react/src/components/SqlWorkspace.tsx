@@ -1,10 +1,9 @@
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
-import { CloseIcon, PlusIcon } from "../icons.js";
 import type { Explorer } from "../store.js";
+import { SqlTabBar } from "./SqlTabBar.js";
 import { Results } from "./Results.js";
 import { SqlEditor } from "./SqlEditor.js";
-import { tableAction } from "./styles.js";
 
 interface SqlWorkspaceProps {
     explorer: Explorer;
@@ -14,23 +13,9 @@ interface SqlWorkspaceProps {
 }
 
 export function SqlWorkspace({ explorer, sidebarDocked, sidebarFloating, children }: SqlWorkspaceProps) {
-    const tabs = useStore(explorer.store, (s) => s.tabs);
     const active = useStore(explorer.store, (s) => s.activeTab);
-    const running = useStore(explorer.store, (s) => s.runningTab);
-    const connecting = useStore(explorer.store, (s) => s.connecting);
+    const profile = useStore(explorer.store, (s) => s.profile);
     const prefix = useId();
-    const tabId = (tab: number) => prefix + "-tab-" + String(tab);
-    const focusTab = useRef(false);
-    useLayoutEffect(() => {
-        if (focusTab.current) {
-            document.getElementById(prefix + "-tab-" + String(active))?.focus();
-            focusTab.current = false;
-        }
-    }, [prefix, active]);
-    function close(tab: number) {
-        focusTab.current = true;
-        explorer.closeTab(tab);
-    }
     return (
         <div
             data-component="SqlWorkspace"
@@ -39,82 +24,11 @@ export function SqlWorkspace({ explorer, sidebarDocked, sidebarFloating, childre
                 if (node) node.inert = sidebarFloating;
             }}
         >
-            <header
-                className={`uidex:flex uidex:h-[54px] uidex:flex-none uidex:items-center uidex:bg-soft uidex:[border-bottom:1px_solid_var(--uidex-color-line)] ${sidebarDocked ? "" : "uidex:pl-[52px]"}`}
-            >
-                <div
-                    role="tablist"
-                    aria-label="SQL editors"
-                    className="uidex:flex uidex:h-full uidex:min-w-0 uidex:items-stretch uidex:overflow-x-auto"
-                >
-                    {tabs.map((tab, index) => (
-                        <button
-                            key={tab}
-                            id={tabId(tab)}
-                            type="button"
-                            role="tab"
-                            tabIndex={tab === active ? 0 : -1}
-                            aria-selected={tab === active}
-                            aria-controls={prefix + "-panel"}
-                            className={`${tableAction} uidex:flex-none uidex:whitespace-nowrap uidex:px-[16px] uidex:aria-selected:bg-surface uidex:aria-selected:font-semibold uidex:aria-selected:shadow-[inset_0_-3px_var(--uidex-color-accent)]`}
-                            onClick={() => {
-                                explorer.selectTab(tab);
-                            }}
-                            onKeyDown={(event) => {
-                                if (event.key === "Delete" && tabs.length > 1 && tab !== running) {
-                                    event.preventDefault();
-                                    close(tab);
-                                    return;
-                                }
-                                const target = {
-                                    ArrowRight: (index + 1) % tabs.length,
-                                    ArrowLeft: (index + tabs.length - 1) % tabs.length,
-                                    Home: 0,
-                                    End: tabs.length - 1,
-                                }[event.key];
-                                if (target === undefined) return;
-                                event.preventDefault();
-                                const id = tabs[target] ?? active;
-                                explorer.selectTab(id);
-                                document.getElementById(tabId(id))?.focus();
-                            }}
-                        >
-                            SQL {tab}
-                        </button>
-                    ))}
-                </div>
-                <button
-                    type="button"
-                    className={tableAction}
-                    disabled={connecting}
-                    aria-label="New SQL tab"
-                    title="New SQL tab"
-                    onClick={() => {
-                        focusTab.current = true;
-                        explorer.addTab();
-                    }}
-                >
-                    <PlusIcon />
-                </button>
-                {tabs.length > 1 && (
-                    <button
-                        type="button"
-                        className={tableAction}
-                        aria-label={`Close SQL ${String(active)}`}
-                        title={`Close SQL ${String(active)}`}
-                        disabled={active === running}
-                        onClick={() => {
-                            close(active);
-                        }}
-                    >
-                        <CloseIcon />
-                    </button>
-                )}
-            </header>
+            <SqlTabBar key={profile} explorer={explorer} sidebarDocked={sidebarDocked} prefix={prefix} />
             <section
                 id={prefix + "-panel"}
                 role="tabpanel"
-                aria-labelledby={tabId(active)}
+                aria-labelledby={prefix + "-tab-" + String(active)}
                 className="uidex:flex-1 uidex:min-h-0 uidex:overflow-auto uidex:[container-type:size]"
             >
                 {children === undefined ? <EditorSplit explorer={explorer} /> : <div key={active}>{children}</div>}

@@ -71,6 +71,52 @@ test("editor tabs keep their drafts and the divider moves the toolbar", async ({
     await editor.fill("SELECT 1;\n".repeat(200));
     expect(await buttonY()).toBe(beforeLongDraft);
 });
+test("SQL tab names size to their labels and background actions keep the selected draft", async ({ page }) => {
+    await openStory(page, "sql-editor--editor-tabs");
+    const first = page.getByRole("tab", { name: "SQL 1" });
+    const second = page.getByRole("tab", { name: "SQL 2" });
+    await expect(first).toHaveAttribute("aria-selected", "true");
+    await expect(second).toBeVisible();
+    await first.click();
+    const width = (name: string) =>
+        page.getByRole("tab", { name, exact: true }).evaluate((el) => el.getBoundingClientRect().width);
+    const original = await width("SQL 2");
+    await second.click({ button: "right" });
+    const menu = page.getByRole("menu", { name: "SQL 2 actions" });
+    await expect(menu.getByRole("menuitem")).toHaveCount(4);
+    await capture(page, "editor-tab-menu.png");
+    await menu.getByRole("menuitem", { name: "Rename tab" }).click();
+    const input = page.getByRole("textbox", { name: "Tab name" });
+    await input.fill("Quarterly revenue");
+    await input.press("Enter");
+    expect(await width("Quarterly revenue")).toBeGreaterThan(original);
+    const renamed = page.getByRole("tab", { name: "Quarterly revenue" });
+    await renamed.press("Shift+F10");
+    await page.getByRole("menuitem", { name: "Rename tab" }).click();
+    await input.fill("Q");
+    await input.press("Enter");
+    expect(await width("Q")).toBeLessThan(original);
+    await expect(first).toHaveAttribute("aria-selected", "true");
+    await page.getByRole("tab", { name: "Q", exact: true }).hover();
+    const close = page.getByRole("button", { name: "Close Q", exact: true });
+    await expect(close).toHaveCSS("opacity", "1");
+    await close.click();
+    await expect(first).toBeFocused();
+    await expect(page.getByRole("tab", { name: "Q", exact: true })).toHaveCount(0);
+});
+test.describe("touch SQL tabs", () => {
+    test.use({ hasTouch: true });
+    test("exposes a close target without hover", async ({ page }) => {
+        await openStory(page, "sql-editor--editor-tabs");
+        await expect(page.getByRole("tab", { name: "SQL 2" })).toBeVisible();
+        const close = page.getByRole("button", { name: "Close SQL 2" });
+        await expect(close).toHaveCSS("opacity", "1");
+        await expect(close).toHaveCSS("width", "44px");
+        await close.tap();
+        await expect(page.getByRole("tab", { name: "SQL 2" })).toHaveCount(0);
+        await expect(page.getByRole("tab", { name: "SQL 1" })).toHaveAttribute("aria-selected", "true");
+    });
+});
 test("modal opens, closes and reopens", async ({ page }) => {
     await openStory(page, "modal--workbench");
     await expect(page.getByRole("dialog")).toBeVisible();
