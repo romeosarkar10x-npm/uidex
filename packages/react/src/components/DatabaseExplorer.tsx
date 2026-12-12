@@ -6,9 +6,7 @@ import type { DatabaseClient } from "@uidex-kit/client";
 import { createExplorer, type Explorer } from "../store.js";
 import type { DraftOptions } from "../drafts.js";
 import { ConnectionBar } from "./ConnectionBar.js";
-import { SqlEditor } from "./SqlEditor.js";
 import { SidebarLayout, type SidebarProps } from "./SidebarLayout.js";
-import { Results } from "./Results.js";
 /** Each mounted explorer needs its own client session. The host owns the client's transport. */
 export interface DatabaseExplorerProps extends SidebarProps, DraftOptions {
     client: DatabaseClient;
@@ -45,14 +43,7 @@ export function DatabaseExplorer({
             <ConnectionBar explorer={explorer} />
             {notice && <StatusNote>{notice}</StatusNote>}
             <SidebarLayout explorer={explorer} {...sidebar}>
-                {children ? (
-                    children(explorer)
-                ) : (
-                    <>
-                        <SqlEditor explorer={explorer} />
-                        <Results explorer={explorer} />
-                    </>
-                )}
+                {children?.(explorer)}
             </SidebarLayout>
         </div>
     );

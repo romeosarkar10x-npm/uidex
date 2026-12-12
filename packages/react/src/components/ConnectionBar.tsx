@@ -8,11 +8,11 @@ export function ConnectionBar({ explorer }: { explorer: Explorer }) {
     const connection = useStore(explorer.store, (s) => s.connection);
     const connecting = useStore(explorer.store, (s) => s.connecting);
     const disconnected = useStore(explorer.store, (s) => s.disconnected);
-    const phase = useStore(explorer.store, (s) => s.phase);
+    const runningTab = useStore(explorer.store, (s) => s.runningTab);
     const options = profiles.flatMap((p) => p.modes.map((mode) => ({ profile: p.name, mode })));
     const choice = options.findIndex((o) => o.profile === profile && o.mode === connection?.mode);
     const mode = (value: string) => (value === "readWrite" ? "Read/write" : "Read-only");
-    const busyWrite = connection?.mode === "readWrite" && ["executing", "fetching", "more", "stopping"].includes(phase);
+    const busyWrite = connection?.mode === "readWrite" && runningTab !== null;
     return (
         <div
             data-component="ConnectionBar"

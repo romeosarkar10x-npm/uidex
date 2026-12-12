@@ -35,6 +35,42 @@ test("inline explorer and schema navigation", async ({ page }, info) => {
     await page.getByRole("button", { name: "customers", exact: true }).click();
     await expect(page.getByRole("textbox")).toContainText('"sales"."customers"');
 });
+test("editor tabs keep their drafts and the divider moves the toolbar", async ({ page }) => {
+    await openStory(page, "sql-editor--editor-tabs");
+    const first = page.getByRole("tab", { name: "SQL 1" });
+    await expect(page.getByRole("tab", { name: "SQL 2" })).toBeVisible();
+    await first.click();
+    const toolbarButton = page.getByRole("button", { name: "Run statement" });
+    const divider = page.getByRole("separator", { name: "Resize SQL editor" });
+    const buttonY = () => toolbarButton.evaluate((node) => node.getBoundingClientRect().y);
+    const original = await buttonY();
+    await divider.press("Shift+ArrowDown");
+    expect(await buttonY()).toBeGreaterThan(original);
+    const handle = await divider.boundingBox();
+    if (!handle) throw new Error("The editor divider is hidden");
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(handle.x + handle.width / 2, handle.y - 40);
+    await page.mouse.up();
+    expect(await divider.evaluate((node) => node.getBoundingClientRect().y)).toBeLessThan(handle.y);
+    await capture(page, "editor-tabs.png");
+    await first.press("End");
+    const editor = page.getByRole("textbox");
+    await editor.fill("select 42;");
+    await first.click();
+    await expect(editor).not.toContainText("42");
+    await first.press("End");
+    await expect(editor).toContainText("42");
+    await editor.press("Control+End");
+    await editor.press("x");
+    await first.click();
+    await first.press("End");
+    await editor.press("Control+z");
+    await expect(editor).toHaveText("select 42;");
+    const beforeLongDraft = await buttonY();
+    await editor.fill("SELECT 1;\n".repeat(200));
+    expect(await buttonY()).toBe(beforeLongDraft);
+});
 test("modal opens, closes and reopens", async ({ page }) => {
     await openStory(page, "modal--workbench");
     await expect(page.getByRole("dialog")).toBeVisible();
@@ -47,7 +83,7 @@ test("modal opens, closes and reopens", async ({ page }) => {
 });
 test("Run all exposes keyboard-selectable result sets", async ({ page }) => {
     await openStory(page, "results--run-all-result-tabs");
-    const tabs = page.getByRole("tab");
+    const tabs = page.getByRole("tablist", { name: "Results" }).getByRole("tab");
     await expect(tabs.first()).toHaveCSS("font-family", /^"Space Grotesk"/);
     await tabs.first().focus();
     await page.keyboard.press("End");
@@ -105,7 +141,7 @@ test("sidebar and editor stories expose their featured interactions", async ({ p
     await expect(page.getByRole("button", { name: "customers", exact: true })).toBeHidden();
     await openStory(page, "sql-editor--multiple-statements");
     await page.getByRole("button", { name: "Run all" }).click();
-    await expect(page.getByRole("tab")).toHaveCount(2);
+    await expect(page.getByRole("tablist", { name: "Results" }).getByRole("tab")).toHaveCount(2);
 });
 
 test("formats the statement at the caret or the whole draft", async ({ page }) => {

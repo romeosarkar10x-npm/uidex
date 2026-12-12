@@ -12,6 +12,7 @@ import {
     PanelLeftClose,
     PanelLeftOpen,
     Play,
+    Plus,
     AlignLeft,
     Square,
 } from "lucide-react";
@@ -49,3 +50,4 @@ export const ArrowDownIcon = icon("ArrowDownIcon", ArrowDown);
 export const ArrowUpIcon = icon("ArrowUpIcon", ArrowUp);
 export const ArrowUpDownIcon = icon("ArrowUpDownIcon", ArrowUpDown);
 export const KeyboardIcon = icon("KeyboardIcon", Keyboard);
+export const PlusIcon = icon("PlusIcon", Plus);

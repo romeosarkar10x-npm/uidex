@@ -100,6 +100,48 @@ async function started(f: ReturnType<typeof fixture>) {
 }
 
 describe("DatabaseExplorer", () => {
+    it("keeps a background query with its editor and restores profile tabs after remounting", async () => {
+        const f = fixture();
+        const key = "sql-tabs-test";
+        const storage = new Map<string, string>();
+        vi.stubGlobal("localStorage", {
+            getItem: (name: string) => storage.get(name) ?? null,
+            setItem: (name: string, sql: string) => storage.set(name, sql),
+            removeItem: (name: string) => storage.delete(name),
+        });
+        const root = render(<DatabaseExplorer client={f.client} initialSql="select 1" draftStorageKey={key} />);
+        await screen.findByRole("button", { name: "Order Events" });
+        f.hold.add("query.fetch");
+        fireEvent.click(screen.getByRole("button", { name: "Run statement" }));
+        await waitFor(() => {
+            expect(f.pending.has("query.fetch")).toBe(true);
+        });
+        fireEvent.click(screen.getByRole("button", { name: "New SQL tab" }));
+        expect(screen.getByRole("tab", { name: "SQL 2", selected: true })).toBe(document.activeElement);
+        fireEvent.click(screen.getByRole("button", { name: "Order Events" }));
+        expect(screen.getByRole("button", { name: "Run all" }).hasAttribute("disabled")).toBe(true);
+        f.pending.get("query.fetch")?.();
+        await waitFor(() => {
+            expect(screen.getByRole("button", { name: "Run all" }).hasAttribute("disabled")).toBe(false);
+        });
+        expect(screen.queryByRole("grid")).toBeNull();
+        fireEvent.keyDown(screen.getByRole("tab", { name: "SQL 2" }), { key: "Home" });
+        expect(screen.getByRole("textbox").textContent).toBe("select 1");
+        expect(screen.getByRole("grid")).toBeTruthy();
+        root.unmount();
+        f.client.dispose();
+        const second = fixture();
+        render(<DatabaseExplorer client={second.client} draftStorageKey={key} />);
+        await screen.findByRole("button", { name: "Order Events" });
+        expect(screen.getByRole("tab", { selected: true }).textContent).toBe("SQL 1");
+        fireEvent.click(screen.getByRole("tab", { name: "SQL 2" }));
+        expect(screen.getByRole("textbox").textContent).toContain('"sales"."Order Events"');
+        fireEvent.click(screen.getByRole("button", { name: "Close SQL 2" }));
+        expect(screen.getByRole("tab", { name: "SQL 1", selected: true })).toBe(document.activeElement);
+        expect(screen.queryByRole("tab", { name: "SQL 2" })).toBeNull();
+        second.client.dispose();
+        vi.unstubAllGlobals();
+    });
     it("formats a whole draft in one undo step and flushes changes on pagehide and close", async () => {
         const f = fixture();
         const onSqlChange = vi.fn();
@@ -310,11 +352,12 @@ describe("DatabaseExplorer", () => {
                 ctrlKey: true,
                 shiftKey: true,
             });
-        const tabs = await screen.findAllByRole("tab");
+        const resultTabs = within(await screen.findByRole("tablist", { name: "Results" }));
+        const tabs = resultTabs.getAllByRole("tab");
         expect(tabs.map((t) => t.textContent)).toEqual(["2 · SELECT 1", "3 · SELECT 1"]);
         expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toContain("UPDATE · 1 row");
         expect(screen.getByRole("gridcell", { name: "first" })).toBeTruthy();
-        fireEvent.keyDown(screen.getByRole("tab", { selected: true }), { key: "ArrowRight" });
+        fireEvent.keyDown(resultTabs.getByRole("tab", { selected: true }), { key: "ArrowRight" });
         expect(screen.getByRole("gridcell", { name: "second" })).toBeTruthy();
         expect(f.calls.filter((c) => c.method === "query.execute").map((c) => c.params)).toEqual([
             expect.objectContaining({ sql: initialSql, script: true }),

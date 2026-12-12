@@ -5,6 +5,7 @@ export { statementRanges } from "../sql.js";
 import {
     defaultKeymap,
     history,
+    historyField,
     isolateHistory,
     historyKeymap,
     indentLess,
@@ -98,17 +99,49 @@ const highlightTarget = StateField.define({
     provide: (field) => EditorView.decorations.from(field),
 });
 
-export function SqlEditor({ explorer }: { explorer: Explorer }) {
+function rememberEditor(state: EditorState) {
+    return { doc: state.doc, selection: state.selection, history: state.field(historyField) };
+}
+type EditorCache = Map<number, ReturnType<typeof rememberEditor>>;
+
+export function SqlEditor({ explorer, fillHeight = false }: { explorer: Explorer; fillHeight?: boolean }) {
     const profile = useStore(explorer.store, (s) => s.profile);
+    const tab = useStore(explorer.store, (s) => s.activeTab);
+    const tabs = useStore(explorer.store, (s) => s.tabs);
     const firstProfile = useRef("");
     if (!firstProfile.current) firstProfile.current = profile;
-    return <ProfileEditor key={profile === firstProfile.current ? "" : profile} explorer={explorer} />;
+    const profileKey = profile === firstProfile.current ? "" : profile;
+    const cache = useMemo<EditorCache>(() => new Map(), [explorer, profileKey]);
+    useEffect(() => {
+        for (const key of cache.keys()) if (!tabs.includes(key)) cache.delete(key);
+    }, [cache, tabs]);
+    return (
+        <ProfileEditor
+            key={JSON.stringify([profileKey, tab])}
+            explorer={explorer}
+            cache={cache}
+            tab={tab}
+            fillHeight={fillHeight}
+        />
+    );
 }
 
-function ProfileEditor({ explorer }: { explorer: Explorer }) {
+function ProfileEditor({
+    explorer,
+    cache,
+    tab,
+    fillHeight,
+}: {
+    explorer: Explorer;
+    cache: EditorCache;
+    tab: number;
+    fillHeight: boolean;
+}) {
     const draft = useStore(explorer.store, (s) => s.draft);
     const enabled = useStore(explorer.store, (s) => !!s.connection?.capabilities.execute);
+    const runningElsewhere = useStore(explorer.store, (s) => (s.runningTab !== s.activeTab ? s.runningTab : null));
     const catalogBusy = useStore(explorer.store, (s) => s.catalogBusy);
+    const connectionBusy = catalogBusy || runningElsewhere !== null;
     const [formatProblem, setFormatProblem] = useState(false);
     const scripts = useStore(explorer.store, (s) => !!s.connection?.capabilities.scripts);
     const phase = useStore(explorer.store, (s) => s.phase);
@@ -117,7 +150,7 @@ function ProfileEditor({ explorer }: { explorer: Explorer }) {
     const container = useRef<HTMLDivElement>(null);
     const view = useRef<EditorView | null>(null);
     const access = useMemo(() => new Compartment(), []);
-    const [selection, select] = useState({ from: 0, to: 0, head: 0 });
+    const [selection, select] = useState(() => cache.get(tab)?.selection.main ?? { from: 0, to: 0, head: 0 });
     const ranges = useMemo(() => statementRanges(draft), [draft]);
     const selectionText = draft.slice(selection.from, selection.to);
     const selected = !!selectionText.trim();
@@ -130,7 +163,7 @@ function ProfileEditor({ explorer }: { explorer: Explorer }) {
     const mac = /Mac|iPhone|iPad/.test(navigator.userAgent);
     const shortcut = mac ? "⌘Enter" : "Ctrl+Enter";
     const run = (all: boolean) => {
-        if (!enabled || busy || catalogBusy || (all ? !allAllowed : !currentAllowed)) return;
+        if (!enabled || busy || connectionBusy || (all ? !allAllowed : !currentAllowed)) return;
         const start = all ? 0 : selected ? selection.from : (part?.from ?? 0);
         void explorer.run(
             all ? draft : target,
@@ -145,15 +178,19 @@ function ProfileEditor({ explorer }: { explorer: Explorer }) {
         if (!parent) return;
         const language = new Compartment();
         const state = explorer.store.getState();
+        const cached = cache.get(tab);
+        const restore = cached?.doc.toString() === state.draft ? cached : undefined;
         let escapeUntil = 0;
         const editor = new EditorView({
             parent,
             state: EditorState.create({
                 doc: state.draft,
+                ...(restore && { selection: restore.selection }),
                 extensions: [
                     editorTheme,
                     lineNumbers(),
                     history(),
+                    ...(restore ? [historyField.init(() => restore.history)] : []),
                     statementList,
                     highlightTarget,
                     language.of(postgresSupport(state.catalog, state.builtIns)),
@@ -232,6 +269,7 @@ function ProfileEditor({ explorer }: { explorer: Explorer }) {
         });
         view.current = editor;
         const off = explorer.store.subscribe((s, previous) => {
+            if (s.activeTab !== state.activeTab) return;
             if (s.catalog !== previous.catalog || s.builtIns !== previous.builtIns)
                 editor.dispatch({ effects: language.reconfigure(postgresSupport(s.catalog, s.builtIns)) });
             if (s.draft !== editor.state.doc.toString())
@@ -244,10 +282,11 @@ function ProfileEditor({ explorer }: { explorer: Explorer }) {
         });
         return () => {
             off();
+            cache.set(tab, rememberEditor(editor.state));
             editor.destroy();
             view.current = null;
         };
-    }, [access, explorer, instructions]);
+    }, [access, explorer, instructions, cache, tab]);
     useEffect(() => {
         view.current?.dispatch({
             effects: access.reconfigure([
@@ -295,7 +334,10 @@ function ProfileEditor({ explorer }: { explorer: Explorer }) {
         }
     }
     return (
-        <div data-component="SqlEditor">
+        <div
+            data-component="SqlEditor"
+            className={`uidex:flex uidex:flex-col ${fillHeight ? "uidex:flex-1 uidex:min-h-0" : "uidex:h-[max(15rem,calc(100cqh_-_22rem))]"}`}
+        >
             <span className="uidex:sr-only" id={instructions}>
                 Suggestions show while typing. Control+Space opens suggestions, arrows pick one, and Tab takes it. Enter
                 starts a new line. Command or Control and Enter runs the selection or the statement at the cursor.
@@ -304,10 +346,10 @@ function ProfileEditor({ explorer }: { explorer: Explorer }) {
             </span>
             <div
                 data-disabled={!enabled || undefined}
-                className="uidex:data-disabled:opacity-60 uidex:data-disabled:cursor-not-allowed uidex:data-disabled:[&_.cm-content]:cursor-not-allowed uidex:h-[max(10rem,calc(100cqh_-_25rem))] uidex:overflow-hidden uidex:bg-[#fcfdfd] uidex:border uidex:border-solid uidex:border-line"
+                className="uidex:data-disabled:opacity-60 uidex:data-disabled:cursor-not-allowed uidex:data-disabled:[&_.cm-content]:cursor-not-allowed uidex:[contain:size] uidex:min-h-[3rem] uidex:flex-1 uidex:overflow-hidden uidex:bg-[#fcfdfd]"
                 ref={container}
             />
-            <div className="uidex:flex uidex:flex-wrap uidex:items-center uidex:gap-[8px] uidex:my-[12px]">
+            <div className="uidex:flex uidex:flex-wrap uidex:items-center uidex:flex-none uidex:gap-[6px] uidex:px-[8px] uidex:pt-[6px] uidex:bg-soft uidex:[border-top:1px_solid_var(--uidex-color-line)]">
                 {busy ? (
                     <button
                         className={button}
@@ -324,7 +366,7 @@ function ProfileEditor({ explorer }: { explorer: Explorer }) {
                         <button
                             className={`${buttonBase} uidex:bg-accent uidex:text-white uidex:border uidex:border-solid uidex:border-accent uidex:enabled:hover:bg-[#104b40]`}
                             type="button"
-                            disabled={!enabled || catalogBusy || !currentAllowed}
+                            disabled={!enabled || connectionBusy || !currentAllowed}
                             title={`Runs ${selected ? "the selected SQL" : "the statement at the cursor"} (${shortcut})`}
                             onClick={() => {
                                 run(false);
@@ -336,7 +378,7 @@ function ProfileEditor({ explorer }: { explorer: Explorer }) {
                         <button
                             className={button}
                             type="button"
-                            disabled={!enabled || catalogBusy || !allAllowed}
+                            disabled={!enabled || connectionBusy || !allAllowed}
                             title={`Runs all the SQL, as one transaction (${mac ? "⌘⇧Enter" : "Ctrl+Shift+Enter"})`}
                             onClick={() => {
                                 run(true);
@@ -372,6 +414,9 @@ function ProfileEditor({ explorer }: { explorer: Explorer }) {
                     <span role="alert" className="uidex:text-[#912f28]">
                         Couldn't format the SQL: it doesn't parse. Fix it and try again.
                     </span>
+                )}
+                {runningElsewhere !== null && (
+                    <small role="status">SQL {runningElsewhere} is using this connection.</small>
                 )}
                 <QueryTimer explorer={explorer} />
             </div>

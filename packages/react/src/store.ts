@@ -10,6 +10,9 @@ interface Page {
     data: QueryPage;
 }
 interface State {
+    tabs: number[];
+    activeTab: number;
+    runningTab: number | null;
     profiles: Reply<"profiles.list">;
     connecting: boolean;
     disconnected: boolean;
@@ -34,6 +37,7 @@ interface State {
 }
 
 interface Execution {
+    tab: number;
     connection: Connection;
     offset: number;
     handle: Params<"query.close"> | null;
@@ -54,10 +58,17 @@ const initialQuery = {
     statements: null,
 } as const;
 
+type QueryState = Pick<State, keyof typeof initialQuery | "draft">;
+function freshQuery(draft: string): QueryState {
+    return { ...initialQuery, pages: [], draft };
+}
+
 export function createExplorer(client: DatabaseClient, initialSql: string, draftOptions: DraftOptions = {}) {
     const initial = (): State => ({
-        ...initialQuery,
-        pages: [],
+        ...freshQuery(initialSql),
+        tabs: [1],
+        activeTab: 1,
+        runningTab: null,
         profiles: [],
         connecting: true,
         disconnected: false,
@@ -79,16 +90,62 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
     let catalogRequest = 0;
     let active: Execution | null = null;
 
+    // The public store presents the selected worksheet to existing host components.
+    const background = new Map<number, QueryState>();
+    let nextTab = 2;
+    function backgroundQuery(tab: number) {
+        const state = background.get(tab);
+        if (!state) throw new Error("Missing SQL tab " + String(tab));
+        return state;
+    }
+    function query(tab: number): QueryState {
+        if (tab !== get().activeTab) return backgroundQuery(tab);
+        const { draft, executedSql, runCount, phase, started, elapsed, pages, page, problem, statements } = get();
+        return { draft, executedSql, runCount, phase, started, elapsed, pages, page, problem, statements };
+    }
+    function updateQuery(tab: number, patch: Partial<QueryState>) {
+        if (tab === get().activeTab) set(patch);
+        else background.set(tab, { ...query(tab), ...patch });
+    }
+    function activateTab(tab: number, tabs: number[]) {
+        if (tab === get().activeTab || !tabs.includes(tab)) return;
+        drafts.flush();
+        background.set(get().activeTab, query(get().activeTab));
+        const target = backgroundQuery(tab);
+        background.delete(tab);
+        set({ ...target, tabs, activeTab: tab });
+    }
+    function selectTab(tab: number) {
+        activateTab(tab, get().tabs);
+    }
+    function addTab() {
+        const tab = nextTab++;
+        background.set(tab, freshQuery(""));
+        activateTab(tab, [...get().tabs, tab]);
+        return tab;
+    }
+    function closeTab(tab: number) {
+        const { tabs, activeTab, runningTab } = get();
+        if (tab === runningTab || tabs.length < 2 || !tabs.includes(tab)) return;
+        const remaining = tabs.filter((id) => id !== tab);
+        const next = remaining[tabs.indexOf(tab)] ?? remaining.at(-1);
+        if (tab === activeTab && next !== undefined) activateTab(next, remaining);
+        else set({ tabs: remaining });
+        background.delete(tab);
+    }
+
     function finish(phase: "done" | "failed" | "stopped", problem: RpcError | null = null) {
         const execution = active;
         active = null;
         if (execution && problem?.position) problem = { ...problem, position: execution.offset + problem.position };
-        set({
+        const tab = execution?.tab ?? get().activeTab;
+        updateQuery(tab, {
             phase,
             problem,
-            runCount: get().runCount + (execution ? 1 : 0),
-            elapsed: performance.now() - (get().started ?? performance.now()),
+            runCount: query(tab).runCount + (execution ? 1 : 0),
+            elapsed: performance.now() - (query(tab).started ?? performance.now()),
         });
+        set({ runningTab: null });
     }
 
     async function refresh() {
@@ -114,11 +171,20 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
         const sameProfile = get().profile === profile;
         if (!sameProfile) drafts.flush();
         active = null;
+        const saved = sameProfile
+            ? { activeTab: get().activeTab, tabs: get().tabs.map((id) => ({ id, sql: query(id).draft })) }
+            : drafts.loadTabs(profile);
+        background.clear();
+        for (const { id, sql } of saved.tabs) background.set(id, freshQuery(sql));
+        nextTab = saved.tabs.reduce((max, t) => Math.max(max, t.id + 1), 2);
+        const current = backgroundQuery(saved.activeTab);
+        background.delete(saved.activeTab);
         set({
-            ...initialQuery,
-            pages: [],
+            ...current,
+            activeTab: saved.activeTab,
+            tabs: saved.tabs.map((t) => t.id),
+            runningTab: null,
             profile,
-            draft: sameProfile ? get().draft : drafts.load(profile),
             connecting: true,
             connection: null,
             builtIns: [],
@@ -152,10 +218,30 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
 
     function start() {
         const version = ++generation;
+        background.clear();
+        nextTab = 2;
         set(initial());
         const offDraft = store.subscribe((state, previous) => {
-            if (state.profile && state.profile === previous.profile && state.draft !== previous.draft)
-                drafts.change(state.profile, state.draft);
+            if (
+                state.profile &&
+                state.profile === previous.profile &&
+                !state.connecting &&
+                (state.tabs !== previous.tabs ||
+                    state.activeTab !== previous.activeTab ||
+                    state.draft !== previous.draft)
+            ) {
+                drafts.change(
+                    state.profile,
+                    state.draft,
+                    state.tabs.length === 1 && state.activeTab === 1
+                        ? state.draft
+                        : {
+                              activeTab: state.activeTab,
+                              tabs: state.tabs.map((id) => ({ id, sql: query(id).draft })),
+                          },
+                    state.activeTab === previous.activeTab && state.draft !== previous.draft,
+                );
+            }
         });
         if (typeof window !== "undefined") window.addEventListener("pagehide", drafts.flush);
         const offNotice = client.subscribe(({ params }) => {
@@ -164,7 +250,7 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
         const offDisconnect = client.onDisconnect(() => {
             ++generation;
             const unknown =
-                get().problem?.kind === "outcomeUnknown" ||
+                query(active?.tab ?? get().activeTab).problem?.kind === "outcomeUnknown" ||
                 (active?.fetching && active.connection.mode === "readWrite");
             finish(
                 "failed",
@@ -207,7 +293,7 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
         const run = active;
         if (!run?.handle || run.fetching || run.stopping) return;
         run.fetching = true;
-        set({ phase: "fetching" });
+        updateQuery(run.tab, { phase: "fetching" });
         const result = await client.request("query.fetch", { ...run.handle, limit: 100 });
         if (active !== run) return;
         run.fetching = false;
@@ -217,25 +303,25 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
             else finish("failed", result.error);
             return;
         }
-        const last = get().pages.at(-1);
+        const last = query(run.tab).pages.at(-1);
         const page: Page = {
             number: (last?.number ?? 0) + 1,
             offset: (last?.offset ?? 0) + (last?.data.rows.length ?? 0),
             data: result.value,
         };
-        set({ pages: [...get().pages.slice(-3), page], page: page.number });
+        updateQuery(run.tab, { pages: [...query(run.tab).pages.slice(-3), page], page: page.number });
         if (page.data.done) {
             finish("done");
             void refresh();
         } else if (run.cancelled) finish("stopped");
-        else if (get().phase !== "stopping") set({ phase: "more" });
+        else if (query(run.tab).phase !== "stopping") updateQuery(run.tab, { phase: "more" });
     }
 
     async function stop() {
         const run = active;
         if (!run || run.stopping) return;
         run.stopping = true;
-        set({ phase: "stopping" });
+        updateQuery(run.tab, { phase: "stopping" });
         if (!run.handle) return;
         const result = await client.request("query.cancel", run.handle);
         if (active !== run) return;
@@ -244,7 +330,8 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
             run.cancelled = result.isOk();
             if (result.isErr()) {
                 run.stopping = false;
-                set({ phase: "fetching", notice: result.error.message });
+                updateQuery(run.tab, { phase: "fetching" });
+                set({ notice: result.error.message });
             }
             return;
         }
@@ -263,6 +350,7 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
         )
             return;
         const execution: Execution = {
+            tab: get().activeTab,
             connection,
             offset,
             handle: null,
@@ -275,6 +363,7 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
             ...initialQuery,
             runCount: get().runCount,
             pages: [],
+            runningTab: execution.tab,
             executedSql: sql,
             phase: "executing",
             started: performance.now(),
@@ -298,7 +387,7 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
             await stop();
         } else if (script) {
             execution.fetching = true;
-            set({ phase: "fetching" });
+            updateQuery(execution.tab, { phase: "fetching" });
             const result = await client.request("query.scriptResult", execution.handle);
             if (execution !== active) return;
             if (result.isErr()) {
@@ -306,7 +395,7 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
                 if (result.error.kind === "cancellation") finish("stopped");
                 else finish("failed", result.error);
             } else {
-                set({ statements: result.value });
+                updateQuery(execution.tab, { statements: result.value });
                 finish("done");
                 void refresh();
             }
@@ -317,6 +406,6 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
         if (get().page < (get().pages.at(-1)?.number ?? 0)) set({ page: get().page + 1 });
         else if (get().phase === "more") void fetchPage();
     }
-    return { store, start, connect, refresh, run, stop, next };
+    return { store, start, connect, refresh, run, stop, next, addTab, selectTab, closeTab };
 }
 export type Explorer = ReturnType<typeof createExplorer>;

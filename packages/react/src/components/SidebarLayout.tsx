@@ -177,7 +177,7 @@ export function SidebarLayout({
                     onLostPointerCapture={endDrag}
                 />
             </div>
-            <SqlWorkspace sidebarDocked={visible && !narrow} sidebarFloating={floating}>
+            <SqlWorkspace explorer={explorer} sidebarDocked={visible && !narrow} sidebarFloating={floating}>
                 {children}
             </SqlWorkspace>
         </div>

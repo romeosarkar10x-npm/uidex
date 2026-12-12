@@ -4,25 +4,62 @@ export interface DraftOptions {
     onSqlChange?: (databaseId: string, global: false, sql: string) => void;
 }
 
+export interface TabDrafts {
+    activeTab: number;
+    tabs: { id: number; sql: string }[];
+}
+type SavedDraft = string | TabDrafts;
+function isTabDrafts(value: unknown): value is TabDrafts {
+    if (
+        !value ||
+        typeof value !== "object" ||
+        !("tabs" in value) ||
+        !Array.isArray(value.tabs) ||
+        !("activeTab" in value)
+    )
+        return false;
+    const ids = new Set<number>();
+    return (
+        value.tabs.every((tab: unknown) => {
+            if (
+                !tab ||
+                typeof tab !== "object" ||
+                !("id" in tab) ||
+                typeof tab.id !== "number" ||
+                !Number.isSafeInteger(tab.id) ||
+                tab.id < 1 ||
+                ids.has(tab.id) ||
+                !("sql" in tab) ||
+                typeof tab.sql !== "string"
+            )
+                return false;
+            ids.add(tab.id);
+            return true;
+        }) &&
+        typeof value.activeTab === "number" &&
+        ids.has(value.activeTab)
+    );
+}
 export function createDrafts(initialSql: string, options: DraftOptions) {
-    const memory = new Map<string, string>();
-    let pending: { profile: string; sql: string } | undefined;
+    const memory = new Map<string, SavedDraft>();
+    let pending: { profile: string; sql: string | undefined; saved: SavedDraft } | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
     function read() {
-        const drafts = new Map<string, string>();
+        const drafts = new Map<string, SavedDraft>();
         if (options.draftStorageKey) {
             try {
                 const value: unknown = JSON.parse(window.localStorage.getItem(options.draftStorageKey) ?? "{}");
                 if (value && typeof value === "object" && !Array.isArray(value))
-                    for (const [key, sql] of Object.entries(value)) if (typeof sql === "string") drafts.set(key, sql);
+                    for (const [key, sql] of Object.entries(value))
+                        if (typeof sql === "string" || isTabDrafts(sql)) drafts.set(key, sql);
             } catch {
                 /* Storage may be unavailable in embedded browsers. */
             }
         }
         return drafts;
     }
-    function write(drafts: Map<string, string>) {
+    function write(drafts: Map<string, SavedDraft>) {
         if (!options.draftStorageKey) return;
         try {
             if (drafts.size)
@@ -35,27 +72,34 @@ export function createDrafts(initialSql: string, options: DraftOptions) {
     function flush() {
         clearTimeout(timer);
         if (!pending) return;
-        const { profile, sql } = pending;
+        const { profile, sql, saved } = pending;
         pending = undefined;
         if (options.draftStorageKey) {
             const drafts = read();
-            if ((drafts.get(profile) ?? "") !== sql) {
-                if (sql) drafts.set(profile, sql);
+            if ((drafts.get(profile) ?? "") !== saved) {
+                if (saved) drafts.set(profile, saved);
                 else drafts.delete(profile);
                 write(drafts);
             }
         }
-        options.onSqlChange?.(profile, false, sql);
+        if (sql !== undefined) options.onSqlChange?.(profile, false, sql);
     }
     return {
         flush,
         load(profile: string) {
-            return memory.get(profile) ?? read().get(profile) ?? initialSql;
+            const saved = memory.get(profile) ?? read().get(profile);
+            return typeof saved === "string"
+                ? saved
+                : (saved?.tabs.find((t) => t.id === saved.activeTab)?.sql ?? initialSql);
         },
-        change(profile: string, sql: string) {
-            memory.set(profile, sql);
+        loadTabs(profile: string) {
+            const saved = memory.get(profile) ?? read().get(profile);
+            return typeof saved === "object" ? saved : { activeTab: 1, tabs: [{ id: 1, sql: saved ?? initialSql }] };
+        },
+        change(profile: string, sql: string, saved: SavedDraft = sql, edited = true) {
+            memory.set(profile, saved);
             clearTimeout(timer);
-            pending = { profile, sql };
+            pending = { profile, sql: edited ? sql : pending?.sql, saved };
             timer = setTimeout(flush, 500);
         },
         prune(profiles: readonly { name: string }[]) {
