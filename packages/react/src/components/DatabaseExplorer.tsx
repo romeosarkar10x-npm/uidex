@@ -1,4 +1,4 @@
-import { surface, panelHeader } from "./styles.js";
+import { surface } from "./styles.js";
 import { StatusNote } from "./StatusNote.js";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useStore } from "zustand";
@@ -45,22 +45,14 @@ export function DatabaseExplorer({
             <ConnectionBar explorer={explorer} />
             {notice && <StatusNote>{notice}</StatusNote>}
             <SidebarLayout explorer={explorer} {...sidebar}>
-                <header className={panelHeader}>
-                    <h2 className="uidex:m-0 uidex:text-[1.15rem] uidex:font-[650] uidex:tracking-[-0.02em]">SQL</h2>
-                </header>
-                <section
-                    className="uidex:p-[16px] uidex:@max-[481px]:p-[8px] uidex:overflow-auto uidex:flex-1 uidex:min-h-0 uidex:[container-type:size]"
-                    aria-label="SQL"
-                >
-                    {children ? (
-                        children(explorer)
-                    ) : (
-                        <>
-                            <SqlEditor explorer={explorer} />
-                            <Results explorer={explorer} />
-                        </>
-                    )}
-                </section>
+                {children ? (
+                    children(explorer)
+                ) : (
+                    <>
+                        <SqlEditor explorer={explorer} />
+                        <Results explorer={explorer} />
+                    </>
+                )}
             </SidebarLayout>
         </div>
     );

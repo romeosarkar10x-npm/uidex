@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
 import type { Explorer } from "../store.js";
 import { PanelLeftCloseIcon, PanelLeftOpenIcon } from "../icons.js";
+import { SqlWorkspace } from "./SqlWorkspace.js";
 import { TableList } from "./TableList.js";
 export interface SidebarState {
     open: boolean;
@@ -176,17 +177,9 @@ export function SidebarLayout({
                     onLostPointerCapture={endDrag}
                 />
             </div>
-            <div
-                className={
-                    "uidex:flex uidex:min-w-0 uidex:flex-col uidex:flex-1" +
-                    (visible && !narrow ? "" : " uidex:[&>header]:pl-[52px]")
-                }
-                ref={(node) => {
-                    if (node) node.inert = floating;
-                }}
-            >
+            <SqlWorkspace sidebarDocked={visible && !narrow} sidebarFloating={floating}>
                 {children}
-            </div>
+            </SqlWorkspace>
         </div>
     );
 }
