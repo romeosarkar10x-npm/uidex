@@ -147,3 +147,21 @@ test("SQL autocomplete offers PostgreSQL keywords and catalog identifiers", asyn
     await page.getByRole("option", { name: "region", exact: true }).click();
     await expect(editor).toHaveText("SELECT * FROM sales.customers.region");
 });
+
+test("FROM and JOIN complete table names across schemas", async ({ page }) => {
+    await openStory(page, "sql-editor--blank");
+    const editor = page.getByRole("textbox");
+    await expect(editor).toHaveAttribute("contenteditable", "true");
+    await editor.pressSequentially("SELECT * FROM ");
+    await expect(page.getByRole("option").filter({ hasText: "customers" })).toContainText("sales");
+    await editor.pressSequentially("cust");
+    await expect(page.getByRole("option").filter({ hasText: "customers" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator(".cm-tooltip-autocomplete")).not.toHaveClass(/cm-tooltip-autocomplete-disabled/);
+    await editor.press("Tab");
+    await expect(editor).toHaveText('SELECT * FROM "sales"."customers"');
+    await editor.pressSequentially(" JOIN ship");
+    await expect(page.getByRole("option").filter({ hasText: "shipments" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator(".cm-tooltip-autocomplete")).not.toHaveClass(/cm-tooltip-autocomplete-disabled/);
+    await editor.press("Tab");
+    await expect(editor).toHaveText('SELECT * FROM "sales"."customers" JOIN "sales"."shipments"');
+});

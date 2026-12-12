@@ -1,9 +1,16 @@
 import { button, buttonBase } from "./styles.js";
-import { acceptCompletion, autocompletion, closeCompletion, completionKeymap } from "@codemirror/autocomplete";
+import {
+    acceptCompletion,
+    autocompletion,
+    closeCompletion,
+    completionKeymap,
+    type Completion,
+    type CompletionContext,
+} from "@codemirror/autocomplete";
 import type { CatalogColumn } from "@uidex-kit/protocol";
 import { defaultKeymap, history, historyKeymap, indentLess, indentMore, insertTab } from "@codemirror/commands";
 import { PostgreSQL, sql } from "@codemirror/lang-sql";
-import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
+import { HighlightStyle, syntaxHighlighting, syntaxTree } from "@codemirror/language";
 import { Compartment, EditorState, Prec } from "@codemirror/state";
 import { EditorView, keymap, lineNumbers, placeholder } from "@codemirror/view";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
@@ -45,19 +52,44 @@ const sqlHighlight = HighlightStyle.define([
 
 function postgresSupport(catalog: readonly CatalogColumn[]) {
     const tables = new Map<string, string[]>();
+    const tableOptions: Completion[] = [];
+    const quote = (name: string) => '"' + name.replaceAll('"', '""') + '"';
     for (const { schema, table, column } of catalog) {
         // CodeMirror treats unescaped dots in a namespace key as path separators.
         const path = [schema, table].map((name) => name.replaceAll(".", "\\.")).join(".");
         const columns = tables.get(path);
         if (columns) columns.push(column);
-        else tables.set(path, [column]);
+        else {
+            tables.set(path, [column]);
+            tableOptions.push({
+                label: table,
+                detail: schema,
+                type: "type",
+                apply: quote(schema) + "." + quote(table),
+                boost: 10,
+            });
+        }
     }
-    return sql({
-        dialect: PostgreSQL,
-        schema: Object.fromEntries(tables),
-        defaultSchema: catalog.some((column) => column.schema === "public") ? "public" : "",
-        upperCaseKeywords: true,
-    });
+    function completeTable(context: CompletionContext) {
+        const prefix = context.matchBefore(/[\p{L}\p{N}_$]*$/u);
+        const from = prefix?.from ?? context.pos;
+        const before = context.state.sliceDoc(Math.max(0, from - 512), from);
+        const clause = /\b(?:FROM|JOIN|UPDATE|INTO)\s+$/i.exec(before);
+        if (!clause) return null;
+        const keywordStart = from - clause[0].length;
+        const token = syntaxTree(context.state).resolveInner(keywordStart, 1);
+        if (token.name !== "Keyword" || token.from !== keywordStart) return null;
+        return { from, options: tableOptions, validFor: /^[\p{L}\p{N}_$]*$/u };
+    }
+    return [
+        sql({
+            dialect: PostgreSQL,
+            schema: Object.fromEntries(tables),
+            defaultSchema: catalog.some((column) => column.schema === "public") ? "public" : "",
+            upperCaseKeywords: true,
+        }),
+        PostgreSQL.language.data.of({ autocomplete: completeTable }),
+    ];
 }
 
 export function statementRanges(sql: string) {
