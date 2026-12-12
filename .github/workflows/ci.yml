@@ -20,6 +20,8 @@ jobs:
             - run: pnpm typecheck
             - run: pnpm test
             - run: pnpm test:postgres
+            - run: pnpm --filter @uidex-kit/playground exec playwright install --with-deps --only-shell chromium
+            - run: pnpm test:browser
 
     visual:
         runs-on: ubuntu-24.04

@@ -200,6 +200,42 @@ importers:
         specifier: ^4.0.12
         version: 4.1.12(@types/node@26.6.12)(jsdom@27.4.0(supports-color@7.2.0))(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0))
 
+  apps/playground:
+    devDependencies:
+      '@playwright/test':
+        specifier: 1.66.0
+        version: 1.66.0
+      '@types/react':
+        specifier: ^19.0.0
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: ^19.0.0
+        version: 19.3.0(@types/react@19.3.3)
+      '@uidex-kit/client':
+        specifier: workspace:*
+        version: link:../../packages/client
+      '@uidex-kit/driver-postgres':
+        specifier: workspace:*
+        version: link:../../packages/driver-postgres
+      '@uidex-kit/react':
+        specifier: workspace:*
+        version: link:../../packages/react
+      '@uidex-kit/server':
+        specifier: workspace:*
+        version: link:../../packages/server
+      '@uidex-kit/transport-ws':
+        specifier: workspace:*
+        version: link:../../packages/transport-ws
+      react:
+        specifier: ^19.0.0
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.0.0
+        version: 19.3.1(react@19.3.1)
+      vite:
+        specifier: 8.4.2
+        version: 8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)
+
   apps/storybook:
     devDependencies:
       '@fontsource-variable/work-sans':
@@ -379,6 +415,31 @@ importers:
       '@uidex-kit/server':
         specifier: workspace:^
         version: link:../server
+
+  packages/transport-ws:
+    dependencies:
+      '@uidex-kit/protocol':
+        specifier: workspace:^
+        version: link:../protocol
+      '@uidex-kit/server':
+        specifier: workspace:^
+        version: link:../server
+      neverthrow:
+        specifier: ^8.2.0
+        version: 8.2.0
+      ws:
+        specifier: ^8.23.2
+        version: 8.23.2
+    devDependencies:
+      '@types/ws':
+        specifier: ^8.18.1
+        version: 8.18.2
+      '@uidex-kit/client':
+        specifier: workspace:^
+        version: link:../client
+      '@uidex-kit/driver-postgres':
+        specifier: workspace:^
+        version: link:../driver-postgres
 
 packages:
 
@@ -1342,6 +1403,9 @@ packages:
 
   '@types/resolve@1.20.6':
     resolution: {integrity: sha512-A4STmOXPhMUtHH+S6ymgE2GiBSMqf4oTvcQZMcHzokuTLVYzXTB8ttjcgxOVaAp2lGwEdzZ0J+cRbbeevQj1UQ==}
+
+  '@types/ws@8.18.2':
+    resolution: {integrity: sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w==}
 
   '@typescript-eslint/eslint-plugin@8.75.0':
     resolution: {integrity: sha512-v5P+L8ewNJEfnuJ7wxiSeBGsMc+iExY2nqAk5Yc57VPWBtZTh6PpNvnUlZ+KqqeWGPKjOe6S+aHkZVePCzrA/Q==}
@@ -3364,6 +3428,10 @@ snapshots:
       csstype: 3.2.4
 
   '@types/resolve@1.20.6': {}
+
+  '@types/ws@8.18.2':
+    dependencies:
+      '@types/node': 26.6.12
 
   '@typescript-eslint/eslint-plugin@8.75.0(@typescript-eslint/parser@8.75.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@5.9.3))(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@5.9.3)':
     dependencies:

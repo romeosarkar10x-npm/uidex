@@ -13,7 +13,10 @@
         "test:postgres": "vitest run --config vitest.postgres.config.ts",
         "storybook": "pnpm --filter @uidex-kit/storybook^... run build && pnpm --filter @uidex-kit/storybook run dev",
         "build:storybook": "pnpm --filter @uidex-kit/storybook... run build",
-        "test:visual": "pnpm build:storybook && pnpm --filter @uidex-kit/storybook run visual"
+        "test:visual": "pnpm build:storybook && pnpm --filter @uidex-kit/storybook run visual",
+        "playground": "pnpm --filter @uidex-kit/playground^... run build && pnpm --filter @uidex-kit/playground dev",
+        "playground:host": "pnpm --filter @uidex-kit/playground^... run build && pnpm --filter @uidex-kit/playground host",
+        "test:browser": "pnpm --filter @uidex-kit/playground... run build && pnpm --filter @uidex-kit/playground journeys"
     },
     "devDependencies": {
         "@eslint/js": "^10.0.0",
