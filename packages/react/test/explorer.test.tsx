@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { EditorView } from "@codemirror/view";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { DatabaseClient } from "@uidex-kit/client";
@@ -105,7 +106,7 @@ describe("DatabaseExplorer", () => {
         const root = render(
             <DatabaseExplorer client={f.client} initialSql="select id,name from t" onSqlChange={onSqlChange} />,
         );
-        const format = await screen.findByRole("button", { name: "Format" });
+        const format = await screen.findByRole("button", { name: "Format all" });
         await waitFor(() => {
             expect(format.hasAttribute("disabled")).toBe(false);
         });
@@ -122,12 +123,38 @@ describe("DatabaseExplorer", () => {
         f.client.dispose();
     });
 
+    it("formats only the statement at the selection head and preserves surrounding SQL and whitespace", async () => {
+        const f = fixture();
+        const draft = "  select 'one;two',1;  \n\n  select 2,3  \n  ";
+        render(<DatabaseExplorer client={f.client} initialSql={draft} />);
+        await screen.findByRole("button", { name: "Order Events" });
+        const textbox = screen.getByRole("textbox");
+        const editor = EditorView.findFromDOM(textbox);
+        if (!editor) throw new Error("Expected a mounted SQL editor");
+        const format = screen.getByRole("button", { name: "Format statement" });
+        expect(format.hasAttribute("disabled")).toBe(true);
+        act(() => {
+            editor.dispatch({ selection: { anchor: draft.length, head: draft.indexOf(";") } });
+        });
+        fireEvent.click(format);
+        expect(editor.state.doc.toString()).toBe(draft.replace("select 'one;two',1", "SELECT 'one;two', 1"));
+        fireEvent.keyDown(textbox, { key: "z", keyCode: 90, ctrlKey: true });
+        expect(editor.state.doc.toString()).toBe(draft);
+        act(() => {
+            editor.dispatch({ selection: { anchor: draft.length } });
+        });
+        fireEvent.click(format);
+        expect(editor.state.doc.toString()).toBe(draft.replace("select 2,3", "SELECT 2, 3"));
+        expect(f.calls.some((call) => call.method === "query.execute")).toBe(false);
+        f.client.dispose();
+    });
+
     it("saves before switching profiles and keeps undo inside the current database", async () => {
         const f = fixture(["first", "second"]);
         const onSqlChange = vi.fn();
         const root = render(<DatabaseExplorer client={f.client} initialSql="select 1" onSqlChange={onSqlChange} />);
         await screen.findByRole("button", { name: "Order Events" });
-        fireEvent.click(screen.getByRole("button", { name: "Format" }));
+        fireEvent.click(screen.getByRole("button", { name: "Format all" }));
         const choice = screen.getByRole("combobox");
         await userEvent.selectOptions(choice, "2");
         await waitFor(() => {
@@ -150,7 +177,7 @@ describe("DatabaseExplorer", () => {
         const f = fixture();
         render(<DatabaseExplorer client={f.client} initialSql="SELEC FROM (" />);
         const table = await screen.findByRole("button", { name: "Order Events" });
-        fireEvent.click(screen.getByRole("button", { name: "Format" }));
+        fireEvent.click(screen.getByRole("button", { name: "Format all" }));
         expect(screen.getByRole("alert").textContent).toContain("Couldn't format");
         expect(screen.getByRole("textbox").textContent).toBe("SELEC FROM (");
         fireEvent.click(table);

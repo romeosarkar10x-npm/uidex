@@ -107,7 +107,7 @@ test("reopening a database restores the formatted draft and maps errors into it"
     await connect(page, "reader");
     const editor = page.getByRole("textbox", { name: "SQL to run against the database" });
     await editor.fill("select '😀'; select missing_column;");
-    await page.getByRole("button", { name: "Format", exact: true }).click();
+    await page.getByRole("button", { name: "Format all", exact: true }).click();
     const lines = ["SELECT '😀';", "", "SELECT missing_column;"];
     await expect(editor.locator(".cm-line")).toHaveText(lines);
     // Reconnect immediately so the pending edit has to survive pagehide.

@@ -68,6 +68,8 @@ test("empty schema, editing and unavailable modal", async ({ page }) => {
     await openStory(page, "sql-editor--blank");
     const editor = page.getByRole("textbox");
     await expect(editor).toHaveAttribute("contenteditable", "true");
+    await expect(page.getByRole("button", { name: "Format statement" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Format all" })).toBeDisabled();
     await editor.fill("SELECT 1;");
     await editor.press("Control+Enter");
     await expect(page.getByRole("columnheader", { name: "?column?" })).toBeVisible();
@@ -76,6 +78,7 @@ test("empty schema, editing and unavailable modal", async ({ page }) => {
 });
 test("query states and stop", async ({ page }) => {
     await openStory(page, "results--loading");
+    await expect(page.getByRole("button", { name: /^Format / })).toHaveCount(0);
     await page.getByRole("button", { name: "Stop", exact: true }).click();
     await expect(page.getByRole("status")).toContainText("Stopped");
     for (const [id, message] of [
@@ -103,6 +106,25 @@ test("sidebar and editor stories expose their featured interactions", async ({ p
     await openStory(page, "sql-editor--multiple-statements");
     await page.getByRole("button", { name: "Run all" }).click();
     await expect(page.getByRole("tab")).toHaveCount(2);
+});
+
+test("formats the statement at the caret or the whole draft", async ({ page }) => {
+    await openStory(page, "sql-editor--formatting");
+    const editor = page.getByRole("textbox");
+    const lines = editor.locator(".cm-line");
+    const first = "select id,name from sales.customers;";
+    const initial = [first, "", "select region,orders from sales.regions;"];
+    await expect(lines).toHaveText(initial);
+    await editor.press("Control+End");
+    await page.getByRole("button", { name: "Format statement" }).click();
+    await expect(lines).toHaveText([first, "", "SELECT region, orders FROM sales.regions;"]);
+    await editor.press("Control+z");
+    await expect(lines).toHaveText(initial);
+    await page.getByRole("button", { name: "Format all" }).click();
+    await expect(lines.first()).toHaveText("SELECT id, name FROM sales.customers;");
+    await expect(lines.last()).toHaveText("SELECT region, orders FROM sales.regions;");
+    await editor.press("Control+z");
+    await expect(lines).toHaveText(initial);
 });
 
 test("focused editor shows the statement that will run", async ({ page }) => {

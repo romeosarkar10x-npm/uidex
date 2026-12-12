@@ -117,11 +117,12 @@ function ProfileEditor({ explorer }: { explorer: Explorer }) {
     const container = useRef<HTMLDivElement>(null);
     const view = useRef<EditorView | null>(null);
     const access = useMemo(() => new Compartment(), []);
-    const [selection, select] = useState({ from: 0, to: 0 });
+    const [selection, select] = useState({ from: 0, to: 0, head: 0 });
     const ranges = useMemo(() => statementRanges(draft), [draft]);
     const selectionText = draft.slice(selection.from, selection.to);
     const selected = !!selectionText.trim();
     const part = statementAt(ranges, selection.to);
+    const formatPart = selection.head === selection.to ? part : statementAt(ranges, selection.head);
     const target = selected ? selectionText : part ? draft.slice(part.from, part.to) : "";
     const multiSelection = selected && statementRanges(selectionText).length !== 1;
     const currentAllowed = !!target && (!multiSelection || scripts);
@@ -222,8 +223,8 @@ function ProfileEditor({ explorer }: { explorer: Explorer }) {
                             if (explorer.store.getState().draft !== text) explorer.store.setState({ draft: text });
                         }
                         if (update.docChanged || update.selectionSet) {
-                            const { from, to } = update.state.selection.main;
-                            select({ from, to });
+                            const { from, to, head } = update.state.selection.main;
+                            select({ from, to, head });
                         }
                     }),
                 ],
@@ -272,12 +273,23 @@ function ProfileEditor({ explorer }: { explorer: Explorer }) {
             ]),
         });
     }, [access, enabled, explorer]);
-    function format() {
+    function format(scope: "statement" | "all") {
+        const editor = view.current;
+        if (!editor || !enabled || busy || (scope === "statement" && !formatPart)) return;
+        const from = scope === "statement" && formatPart ? formatPart.from : 0;
+        const source = scope === "statement" && formatPart ? draft.slice(from, formatPart.to).trimEnd() : draft;
+        if (!source.trim()) return;
         try {
-            const text = formatSql(draft);
-            if (text !== draft) explorer.store.setState({ draft: text });
+            const text = formatSql(source);
+            if (text !== source) {
+                editor.dispatch({
+                    changes: { from, to: from + source.length, insert: text },
+                    ...(scope === "all" && { selection: { anchor: text.length } }),
+                    annotations: isolateHistory.of("full"),
+                });
+            }
             setFormatProblem(false);
-            view.current?.focus();
+            editor.focus();
         } catch {
             setFormatProblem(true);
         }
@@ -335,11 +347,24 @@ function ProfileEditor({ explorer }: { explorer: Explorer }) {
                         <button
                             className={button}
                             type="button"
-                            disabled={!enabled || !draft.trim()}
-                            onClick={format}
-                            title={`Lays out the SQL with upper-case keywords: a statement on one line when it fits, else a clause per line (undo with ${mac ? "⌘Z" : "Ctrl+Z"})`}
+                            disabled={!enabled || !formatPart}
+                            onClick={() => {
+                                format("statement");
+                            }}
+                            title={`Formats the statement at the cursor (undo with ${mac ? "⌘Z" : "Ctrl+Z"})`}
                         >
-                            <FormatIcon /> Format
+                            <FormatIcon /> Format statement
+                        </button>
+                        <button
+                            className={button}
+                            type="button"
+                            disabled={!enabled || !draft.trim()}
+                            onClick={() => {
+                                format("all");
+                            }}
+                            title={`Formats all the SQL in the editor (undo with ${mac ? "⌘Z" : "Ctrl+Z"})`}
+                        >
+                            Format all
                         </button>
                     </>
                 )}

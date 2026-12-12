@@ -13,8 +13,8 @@ PostgreSQL exploration with read-only and authorized writes, atomic Run all, the
 interactive Storybook stories with Playwright baselines, and the authenticated browser playground.
 The result grid supports sorting, spreadsheet-style selection, drag scrolling, and copying selected values as TSV,
 CSV, JSON, or SQL INSERT. The standalone grid stories exercise these interactions at desktop and narrow widths.
-The SQL editor highlights the statement at the caret, formats the draft in one undoable edit, and accepts a PostgreSQL
-completion with Tab. Enter inserts a newline. The playground saves drafts per endpoint and profile. Embedders can
+The SQL editor highlights the statement at the caret. Format statement and Format all each produce a single undoable
+edit. Tab accepts a PostgreSQL completion. Enter inserts a newline. The playground saves drafts per endpoint and profile. Embedders can
 supply a stable `draftStorageKey` for local storage or receive saves through `onSqlChange`.
 Task 8 (Electron) is paused with partial local changes. Task 9 (packaging and release) is pending.
 
