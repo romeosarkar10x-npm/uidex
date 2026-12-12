@@ -1,9 +1,12 @@
-import type { AccessMode, CatalogColumn, Reply, RpcError } from "@uidex-kit/protocol";
+import type { AccessMode, CatalogColumn, QueryId, QueryPage, Reply, RpcError } from "@uidex-kit/protocol";
 import type { ResultAsync } from "neverthrow";
 
 export interface DriverConnection {
     capabilities: Reply<"connection.open">["capabilities"];
     catalog(): ResultAsync<CatalogColumn[], RpcError>;
+    execute(sql: string): ResultAsync<Reply<"query.execute">, RpcError>;
+    fetch(id: QueryId, limit: number): ResultAsync<QueryPage, RpcError>;
+    closeQuery(id: QueryId, cancel: boolean): ResultAsync<null, RpcError>;
     close(): Promise<void>;
 }
 

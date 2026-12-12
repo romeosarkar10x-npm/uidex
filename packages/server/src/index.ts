@@ -77,6 +77,14 @@ export function attachDispatcher(
         );
     };
 
+    function withConnection<T>(
+        id: ConnectionId,
+        run: (driver: DriverConnection) => ResultAsync<T, RpcError>,
+    ): ResultAsync<T, RpcError> {
+        const connection = lookup(id);
+        return connection.isOk() ? run(connection.value) : errAsync(connection.error);
+    }
+
     const handlers = {
         initialize: bind(methods.initialize.params, ({ versions }): ResultAsync<Reply<"initialize">, RpcError> => {
             if (!versions.includes(PROTOCOL_VERSION))
@@ -93,6 +101,18 @@ export function attachDispatcher(
             ),
         ),
         "connection.open": bind(methods["connection.open"].params, open),
+        "query.execute": bind(methods["query.execute"].params, ({ connectionId, sql }) =>
+            withConnection(connectionId, (driver) => driver.execute(sql)),
+        ),
+        "query.fetch": bind(methods["query.fetch"].params, ({ connectionId, queryId, limit }) =>
+            withConnection(connectionId, (driver) => driver.fetch(queryId, limit ?? 100)),
+        ),
+        "query.close": bind(methods["query.close"].params, ({ connectionId, queryId }) =>
+            withConnection(connectionId, (driver) => driver.closeQuery(queryId, false)),
+        ),
+        "query.cancel": bind(methods["query.cancel"].params, ({ connectionId, queryId }) =>
+            withConnection(connectionId, (driver) => driver.closeQuery(queryId, true)),
+        ),
         "catalog.list": bind(methods["catalog.list"].params, ({ connectionId }) => {
             const connection = lookup(connectionId);
             return connection.isOk() ? connection.value.catalog() : errAsync(connection.error);

@@ -19,6 +19,26 @@ export const catalogColumnSchema = z.object({
 export type CatalogColumn = z.infer<typeof catalogColumnSchema>;
 const connectionParams = z.strictObject({ connectionId: connectionIdSchema });
 
+const queryParams = connectionParams.extend({ queryId: queryIdSchema });
+export type QueryId = z.infer<typeof queryIdSchema>;
+export const MAX_PAGE_BYTES = 1_048_576;
+export const MAX_PAGE_ROWS = 500;
+const cellSchema = z.union([
+    z.null(),
+    z.string(),
+    z.number(),
+    z.boolean(),
+    z.object({ type: z.enum(["bigint", "decimal", "timestamp", "binary"]), value: z.string() }),
+]);
+export type Cell = z.infer<typeof cellSchema>;
+const pageSchema = z.object({
+    columns: z.array(z.object({ name: z.string(), typeId: z.int() })),
+    rows: z.array(z.array(cellSchema)),
+    done: z.boolean(),
+    affectedRows: z.int().nullable(),
+});
+export type QueryPage = z.infer<typeof pageSchema>;
+
 export const methods = {
     initialize: {
         params: z.strictObject({ versions: z.array(z.int().positive()).min(1) }),
@@ -36,6 +56,16 @@ export const methods = {
             capabilities: z.object({ catalog: z.boolean(), execute: z.boolean() }),
         }),
     },
+    "query.execute": {
+        params: connectionParams.extend({ sql: z.string().min(1).max(256_000) }),
+        result: z.object({ queryId: queryIdSchema }),
+    },
+    "query.fetch": {
+        params: queryParams.extend({ limit: z.int().min(1).max(MAX_PAGE_ROWS).optional() }),
+        result: pageSchema,
+    },
+    "query.cancel": { params: queryParams, result: z.null() },
+    "query.close": { params: queryParams, result: z.null() },
     "connection.close": { params: connectionParams, result: z.null() },
     "catalog.list": { params: connectionParams, result: z.array(catalogColumnSchema) },
 };
@@ -54,6 +84,7 @@ export const requestSchema = z.strictObject({
 export const notificationEnvelopeSchema = requestSchema.omit({ id: true });
 
 export const errorKinds = z.enum([
+    "outcomeUnknown",
     "invalidRequest",
     "unknownMethod",
     "invalidParams",
@@ -73,6 +104,7 @@ export interface RpcError {
 }
 
 const errorCodes = {
+    outcomeUnknown: -32008,
     invalidRequest: -32600,
     unknownMethod: -32601,
     invalidParams: -32602,

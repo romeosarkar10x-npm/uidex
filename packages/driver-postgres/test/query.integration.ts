@@ -1,0 +1,111 @@
+import { expect, test } from "vitest";
+import { DatabaseClient } from "@uidex-kit/client";
+import { attachDispatcher } from "@uidex-kit/server";
+import { createMemoryTransport } from "@uidex-kit/transport-memory";
+import { postgresDriver } from "../src/index.js";
+import { startPostgres } from "./fixture.js";
+
+test("executes, pages, cancels and releases queries over the public RPC contract", async ({ onTestFinished }) => {
+    const db = await startPostgres();
+    onTestFinished(() => db.close());
+    const [channel, server] = createMemoryTransport();
+    attachDispatcher(
+        server,
+        new Map([["demo", { readOnly: postgresDriver(db.reader), readWrite: postgresDriver(db.writer) }]]),
+    );
+    const client = new DatabaseClient(channel);
+    onTestFinished(() => {
+        client.dispose();
+    });
+    (await client.initialize())._unsafeUnwrap();
+    let { connectionId } = (await client.request("connection.open", { profile: "demo" }))._unsafeUnwrap();
+    async function execute(sql: string) {
+        return (await client.request("query.execute", { connectionId, sql }))._unsafeUnwrap();
+    }
+    async function fetch(sql: string) {
+        return client.request("query.fetch", { connectionId, ...(await execute(sql)) });
+    }
+    const select = "SELECT id, title FROM demo.books ORDER BY id";
+    expect((await fetch(select))._unsafeUnwrap().rows).toHaveLength(2);
+    expect(
+        (
+            await client.request("query.execute", { connectionId, sql: "UPDATE demo.books SET title='forbidden'" })
+        )._unsafeUnwrapErr().kind,
+    ).toBe("permission");
+    expect(
+        (await fetch("WITH changed AS (DELETE FROM demo.books RETURNING *) SELECT * FROM changed"))._unsafeUnwrapErr()
+            .kind,
+    ).toBe("permission");
+    expect(
+        (await client.request("query.execute", { connectionId, sql: "SET TRANSACTION READ WRITE" }))._unsafeUnwrapErr()
+            .kind,
+    ).toBe("permission");
+    expect(
+        (await client.request("query.execute", { connectionId, sql: "SELECT 1; SELECT 2" }))._unsafeUnwrapErr().kind,
+    ).toBe("invalidParams");
+    expect(
+        (
+            await client.request("query.execute", { connectionId, sql: "CREATE TABLE demo.forbidden(id int)" })
+        )._unsafeUnwrapErr().kind,
+    ).toBe("permission");
+    expect((await db.pool.query("SELECT title FROM demo.books WHERE id=1")).rows).toEqual([
+        { title: "A Wizard of Earthsea" },
+    ]);
+    const id = await execute("SELECT i AS x,i AS x FROM generate_series(1,3) i");
+    const first = (await client.request("query.fetch", { connectionId, ...id, limit: 2 }))._unsafeUnwrap();
+    expect(first.columns.map((c) => c.name)).toEqual(["x", "x"]);
+    expect(first.rows).toEqual([
+        [1, 1],
+        [2, 2],
+    ]);
+    expect((await client.request("query.fetch", { connectionId, ...id, limit: 2 }))._unsafeUnwrap()).toMatchObject({
+        rows: [[3, 3]],
+        done: true,
+    });
+    expect(
+        (
+            await fetch(
+                "SELECT 9007199254740993::bigint, 9007199254740993.100::numeric, '2024-01-01 00:00:00.123456'::timestamp, decode('abcd','hex'), NULL, 'NULL'",
+            )
+        )._unsafeUnwrap().rows[0],
+    ).toEqual([
+        { type: "bigint", value: "9007199254740993" },
+        { type: "decimal", value: "9007199254740993.100" },
+        { type: "timestamp", value: "2024-01-01 00:00:00.123456" },
+        { type: "binary", value: "\\xabcd" },
+        null,
+        "NULL",
+    ]);
+    expect((await fetch("SELECT id FROM demo.books WHERE false"))._unsafeUnwrap()).toMatchObject({
+        rows: [],
+        done: true,
+        columns: [{ name: "id" }],
+    });
+    expect((await fetch("SELECT repeat('x',1100000)"))._unsafeUnwrapErr().kind).toBe("database");
+    const long = await execute("SELECT pg_sleep(30)");
+    const fetching = client.request("query.fetch", { connectionId, ...long });
+    expect((await client.request("query.cancel", { connectionId, ...long })).isOk()).toBe(true);
+    expect((await fetching)._unsafeUnwrapErr().kind).toBe("cancellation");
+    ({ connectionId } = (
+        await client.request("connection.open", { profile: "demo", mode: "readWrite" })
+    )._unsafeUnwrap());
+    expect((await fetch(select))._unsafeUnwrap().rows).toHaveLength(2);
+    expect((await fetch("UPDATE demo.books SET title=title || '!' WHERE id=1"))._unsafeUnwrap()).toMatchObject({
+        affectedRows: 1,
+        done: true,
+        rows: [],
+    });
+    expect(
+        (await fetch("UPDATE demo.books SET title=title || '!' WHERE id=1 RETURNING title"))._unsafeUnwrap(),
+    ).toMatchObject({ affectedRows: 1, done: true, rows: [["A Wizard of Earthsea!!"]] });
+    expect((await db.pool.query("SELECT title FROM demo.books WHERE id=1")).rows).toEqual([
+        { title: "A Wizard of Earthsea!!" },
+    ]);
+    const open = await execute("SELECT * FROM generate_series(1,10000)");
+    (await client.request("query.close", { connectionId, ...open }))._unsafeUnwrap();
+    await execute("SELECT pg_sleep(30)");
+    client.dispose();
+    await expect
+        .poll(async () => (await db.pool.query("SELECT 1 FROM pg_stat_activity WHERE usename LIKE 'uidex_%'")).rowCount)
+        .toBe(0);
+}, 90_000);

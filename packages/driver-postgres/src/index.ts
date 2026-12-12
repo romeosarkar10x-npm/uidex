@@ -3,6 +3,8 @@ import type { DatabaseDriver, DriverConnection } from "@uidex-kit/server";
 import { ResultAsync } from "neverthrow";
 import pg from "pg";
 
+import { queryOperations } from "./queries.js";
+
 const catalogSql = `
     SELECT table_schema AS schema, table_name AS table, column_name AS column, data_type AS "dataType",
            is_nullable = 'YES' AS nullable
@@ -13,13 +15,14 @@ const catalogSql = `
     ORDER BY table_schema, table_name, ordinal_position
 `;
 
-export function postgresDriver(config: pg.ClientConfig): DatabaseDriver {
+export function postgresDriver(config: pg.ClientConfig, options: { queryIdleMs?: number } = {}): DatabaseDriver {
     return {
         connect(mode: AccessMode) {
             const client = new pg.Client(config);
+            const queries = queryOperations(config, mode, client, options.queryIdleMs ?? 60_000);
             let closing: Promise<void> | undefined;
             function close() {
-                closing ??= client.end();
+                closing ??= queries.close().finally(() => client.end());
                 return closing;
             }
             client.on("error", () => {
@@ -34,7 +37,8 @@ export function postgresDriver(config: pg.ClientConfig): DatabaseDriver {
                     throw cause;
                 }
                 return {
-                    capabilities: { catalog: true, execute: false },
+                    ...queries.operations,
+                    capabilities: { catalog: true, execute: true },
                     catalog() {
                         return ResultAsync.fromPromise(
                             client.query(catalogSql).then(({ rows }) => catalogColumnSchema.array().parse(rows)),

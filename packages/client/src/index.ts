@@ -5,6 +5,7 @@ import {
     notificationSchema,
     responseSchema,
     wireErrorDataSchema,
+    type ConnectionId,
     type Method,
     type Notification,
     type Params,
@@ -25,6 +26,10 @@ function decoder<T>(schema: { safeParse(value: unknown): { success: true; data: 
 
 const decode: { [M in Method]: (value: unknown) => Result<Reply<M>, RpcError> } = {
     initialize: decoder(methods.initialize.result),
+    "query.execute": decoder(methods["query.execute"].result),
+    "query.fetch": decoder(methods["query.fetch"].result),
+    "query.cancel": decoder(methods["query.cancel"].result),
+    "query.close": decoder(methods["query.close"].result),
     "profiles.list": decoder(methods["profiles.list"].result),
     "connection.open": decoder(methods["connection.open"].result),
     "connection.close": decoder(methods["connection.close"].result),
@@ -33,6 +38,7 @@ const decode: { [M in Method]: (value: unknown) => Result<Reply<M>, RpcError> } 
 
 export class DatabaseClient {
     private nextId = 0;
+    private writableConnection: ConnectionId | undefined;
     private closed = false;
     private readonly pending = new Map<number, Pending>();
     private readonly listeners = new Set<(notice: Notification) => void>();
@@ -64,6 +70,10 @@ export class DatabaseClient {
         if (this.closed) return errAsync({ kind: "disconnect", message: "Client is disconnected" });
         const parsed = methods[method].params.safeParse(params);
         if (!parsed.success) return errAsync({ kind: "invalidParams", message: "Invalid method parameters" });
+        const mayCommit =
+            method === "query.fetch" &&
+            "connectionId" in parsed.data &&
+            parsed.data.connectionId === this.writableConnection;
         const id = ++this.nextId;
         const response = new Promise<Result<unknown, RpcError>>((resolve) => {
             const finish: Pending = (result) => {
@@ -78,7 +88,26 @@ export class DatabaseClient {
             const sent = this.transport.send({ jsonrpc: "2.0", id, method, params: parsed.data });
             if (sent.isErr()) finish(err(sent.error));
         });
-        return new ResultAsync(response).andThen(decode[method]);
+        return new ResultAsync(response)
+            .andThen(decode[method])
+            .map((value) => {
+                if (method === "connection.open" && value && "connectionId" in value) {
+                    this.writableConnection = value.mode === "readWrite" ? value.connectionId : undefined;
+                }
+                return value;
+            })
+            .mapErr((error) => {
+                if (
+                    mayCommit &&
+                    (error.kind === "disconnect" || error.kind === "timeout" || error.kind === "invalidResponse")
+                ) {
+                    return {
+                        kind: "outcomeUnknown",
+                        message: "Write acknowledgement unavailable. Inspect the database before retrying.",
+                    } satisfies RpcError;
+                }
+                return error;
+            });
     }
 
     subscribe(listener: (notice: Notification) => void): () => void {
