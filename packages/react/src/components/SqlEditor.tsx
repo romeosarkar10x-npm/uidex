@@ -41,7 +41,7 @@ const editorTheme = EditorView.theme({
         border: "1px solid #4b6070",
     },
     ".cm-tooltip-autocomplete ul li[aria-selected]": { backgroundColor: "#145c50", color: "white" },
-    "&.cm-focused .uidex-statement": { backgroundColor: "#187c6514" },
+    ".uidex-statement": { backgroundColor: "#187c6514" },
     ".cm-lineWrapping": { overflowWrap: "anywhere" },
     ".cm-completionDetail": { marginLeft: "auto", paddingLeft: "1rem", opacity: "0.85" },
     ".cm-tooltip-autocomplete li": { display: "flex" },
@@ -74,20 +74,17 @@ function statementAt(ranges: ReturnType<typeof statementRanges>, position: numbe
 }
 
 function statementHighlight(state: EditorState) {
-    const { from, to } = state.selection.main;
+    const range = statementAt(state.field(statementList), state.selection.main.head);
     const result = new RangeSetBuilder<Decoration>();
-    if (!state.sliceDoc(from, to).trim()) {
-        const range = statementAt(state.field(statementList), to);
-        if (range) {
-            const lastLine = state.doc.lineAt(range.to).number;
-            for (let n = state.doc.lineAt(range.from).number; n <= lastLine; n++) {
-                const line = state.doc.line(n);
-                const start = Math.max(line.from, range.from),
-                    end = Math.min(line.to, range.to);
-                if (!state.sliceDoc(line.from, start).trim() && !state.sliceDoc(end, line.to).trim())
-                    result.add(line.from, line.from, Decoration.line({ class: "uidex-statement" }));
-                else if (end > start) result.add(start, end, Decoration.mark({ class: "uidex-statement" }));
-            }
+    if (range) {
+        const lastLine = state.doc.lineAt(range.to).number;
+        for (let n = state.doc.lineAt(range.from).number; n <= lastLine; n++) {
+            const line = state.doc.line(n);
+            const start = Math.max(line.from, range.from),
+                end = Math.min(line.to, range.to);
+            if (!state.sliceDoc(line.from, start).trim() && !state.sliceDoc(end, line.to).trim())
+                result.add(line.from, line.from, Decoration.line({ class: "uidex-statement" }));
+            else if (end > start) result.add(start, end, Decoration.mark({ class: "uidex-statement" }));
         }
     }
     return result.finish();

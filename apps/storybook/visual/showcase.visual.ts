@@ -172,6 +172,40 @@ test("focused editor shows the statement that will run", async ({ page }) => {
     await capture(page, "editor-statement.png");
 });
 
+test("statement highlight follows the caret through menu focus, selection and blur", async ({ page }) => {
+    await openStory(page, "sql-editor--formatting");
+    const editor = page.getByRole("textbox");
+    const marked = editor.locator(".uidex-statement");
+    const first = "select id,name from sales.customers;";
+    const last = "select region,orders from sales.regions;";
+    const menuItem = page.getByRole("menuitem", { name: "Copy current SQL" });
+    await editor.press("Control+Home");
+    await expect(marked).toHaveText(first);
+    const highlight = await marked.evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(highlight).not.toBe("rgba(0, 0, 0, 0)");
+
+    await editor
+        .locator(".cm-line")
+        .last()
+        .click({ button: "right", position: { x: 12, y: 10 } });
+    await expect(menuItem).toBeFocused();
+    await expect(marked).toHaveText(last);
+    await expect(marked).toHaveCSS("background-color", highlight);
+    await menuItem.press("Escape");
+    await expect(editor).toBeFocused();
+
+    await editor.press("Control+End");
+    await editor.press("Control+Shift+Home");
+    await expect(page.getByRole("button", { name: "Run selection" })).toBeEnabled();
+    await editor.press("Shift+F10");
+    await expect(menuItem).toBeFocused();
+    await expect(marked).toHaveText(first);
+    await expect(marked).toHaveCSS("background-color", highlight);
+    await menuItem.press("Escape");
+    await page.getByRole("button", { name: "Run selection" }).focus();
+    await expect(marked).toHaveCSS("background-color", highlight);
+});
+
 test("public grid renders independently and leaves surrounding elements unreset", async ({ page }) => {
     await page.goto("/iframe.html?viewMode=story&id=results-standalone-grid--orders");
     const grid = page.locator('[data-component="ResultGrid"]');
