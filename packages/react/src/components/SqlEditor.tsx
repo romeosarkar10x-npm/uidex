@@ -1,6 +1,8 @@
 import { button, buttonBase } from "./styles.js";
+import { autocompletion, closeCompletion } from "@codemirror/autocomplete";
+import type { CatalogColumn } from "@uidex-kit/protocol";
 import { defaultKeymap, history, historyKeymap, indentLess, indentMore, insertTab } from "@codemirror/commands";
-import { PostgreSQL } from "@codemirror/lang-sql";
+import { PostgreSQL, sql } from "@codemirror/lang-sql";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView, keymap, lineNumbers, placeholder } from "@codemirror/view";
@@ -19,6 +21,14 @@ const editorTheme = EditorView.theme({
         overflow: "auto",
         font: '14px/1.6 var(--ux-font-mono, "IBM Plex Mono", ui-monospace, monospace)',
     },
+    ".cm-tooltip.cm-tooltip-autocomplete > ul": {
+        fontFamily: 'var(--ux-font-mono, "IBM Plex Mono", ui-monospace, monospace)',
+    },
+    ".cm-tooltip.cm-tooltip-autocomplete": {
+        backgroundColor: "#fcfdfd",
+        border: "1px solid #4b6070",
+    },
+    ".cm-tooltip-autocomplete ul li[aria-selected]": { backgroundColor: "#145c50", color: "white" },
     ".cm-content": { padding: "12px 0" },
     ".cm-gutters": { color: "#4b6070", background: "#f2f6f7", borderRight: "1px solid #cbd5db" },
 });
@@ -32,6 +42,23 @@ const sqlHighlight = HighlightStyle.define([
     { tag: [tags.operator, tags.punctuation], color: "#455666" },
     { tag: tags.special(tags.string), color: "#172f42" },
 ]);
+
+function postgresSupport(catalog: readonly CatalogColumn[]) {
+    const tables = new Map<string, string[]>();
+    for (const { schema, table, column } of catalog) {
+        // CodeMirror treats unescaped dots in a namespace key as path separators.
+        const path = [schema, table].map((name) => name.replaceAll(".", "\\.")).join(".");
+        const columns = tables.get(path);
+        if (columns) columns.push(column);
+        else tables.set(path, [column]);
+    }
+    return sql({
+        dialect: PostgreSQL,
+        schema: Object.fromEntries(tables),
+        defaultSchema: catalog.some((column) => column.schema === "public") ? "public" : "",
+        upperCaseKeywords: true,
+    });
+}
 
 export function statementRanges(sql: string) {
     const ranges: { from: number; to: number }[] = [];
@@ -72,6 +99,7 @@ export function SqlEditor({ explorer }: { explorer: Explorer }) {
     useEffect(() => {
         const parent = container.current;
         if (!parent) return;
+        const language = new Compartment();
         let escapeUntil = 0;
         const editor = new EditorView({
             parent,
@@ -81,7 +109,7 @@ export function SqlEditor({ explorer }: { explorer: Explorer }) {
                     editorTheme,
                     lineNumbers(),
                     history(),
-                    PostgreSQL,
+                    language.of(postgresSupport(explorer.store.getState().catalog)),
                     syntaxHighlighting(sqlHighlight),
                     EditorView.lineWrapping,
                     placeholder("SELECT …"),
@@ -94,6 +122,11 @@ export function SqlEditor({ explorer }: { explorer: Explorer }) {
                     EditorView.domEventHandlers({
                         keydown(event, view) {
                             if (event.key === "Escape") {
+                                if (closeCompletion(view)) {
+                                    event.preventDefault();
+                                    event.stopPropagation();
+                                    return true;
+                                }
                                 if (performance.now() < escapeUntil) {
                                     escapeUntil = 0;
                                     return false;
@@ -147,7 +180,9 @@ export function SqlEditor({ explorer }: { explorer: Explorer }) {
             }),
         });
         view.current = editor;
-        const off = explorer.store.subscribe((s) => {
+        const off = explorer.store.subscribe((s, previous) => {
+            if (s.catalog !== previous.catalog)
+                editor.dispatch({ effects: language.reconfigure(postgresSupport(s.catalog)) });
             if (s.draft !== editor.state.doc.toString())
                 editor.dispatch({
                     changes: { from: 0, to: editor.state.doc.length, insert: s.draft },
@@ -163,6 +198,7 @@ export function SqlEditor({ explorer }: { explorer: Explorer }) {
     useEffect(() => {
         view.current?.dispatch({
             effects: access.reconfigure([
+                enabled ? autocompletion() : [],
                 EditorState.readOnly.of(!enabled),
                 EditorView.editable.of(enabled),
                 EditorView.contentAttributes.of({ "aria-disabled": String(!enabled), tabindex: enabled ? "0" : "-1" }),
@@ -173,7 +209,8 @@ export function SqlEditor({ explorer }: { explorer: Explorer }) {
         <div data-component="SqlEditor">
             <span className="uidex:sr-only" id={instructions}>
                 Command or Control and Enter runs the selection or the statement at the cursor. With Shift, it runs the
-                whole editor as one transaction. Tab indents. To move focus out of the editor, press Escape, then Tab.
+                whole editor as one transaction. Control+Space opens SQL suggestions. Use arrow keys to choose, Enter to
+                insert, and Escape to dismiss. Tab indents. To move focus out of the editor, press Escape, then Tab.
             </span>
             <div
                 className="uidex:h-[max(10rem,calc(100cqh_-_25rem))] uidex:overflow-hidden uidex:bg-[#fcfdfd] uidex:border uidex:border-solid uidex:border-line"

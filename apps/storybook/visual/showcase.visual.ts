@@ -119,3 +119,24 @@ test("public grid renders independently and leaves surrounding elements unreset"
     });
     expect(hostMargin).toBeGreaterThan(0);
 });
+
+test("SQL autocomplete offers PostgreSQL keywords and catalog identifiers", async ({ page }) => {
+    await openStory(page, "sql-editor--blank");
+    const editor = page.getByRole("textbox");
+    await expect(editor).toHaveAttribute("contenteditable", "true");
+    await editor.pressSequentially("SEL");
+    await expect(page.getByRole("option", { name: "SELECT", exact: true })).toBeVisible();
+    await expect(page.getByRole("listbox")).toHaveCSS("font-family", /^"Space Mono"/);
+    await editor.press("Escape");
+    await expect(page.getByRole("listbox")).toBeHidden();
+    await editor.press("Control+Space");
+    await page.getByRole("option", { name: "SELECT", exact: true }).click();
+    await expect(editor).toHaveText("SELECT");
+    await editor.pressSequentially(" * FROM sal");
+    await page.getByRole("option", { name: "sales", exact: true }).click();
+    await editor.pressSequentially(".cust");
+    await page.getByRole("option", { name: "customers", exact: true }).click();
+    await editor.pressSequentially(".reg");
+    await page.getByRole("option", { name: "region", exact: true }).click();
+    await expect(editor).toHaveText("SELECT * FROM sales.customers.region");
+});
