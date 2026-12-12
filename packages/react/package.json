@@ -30,6 +30,7 @@
         "@uidex-kit/client": "workspace:^",
         "@uidex-kit/protocol": "workspace:^",
         "lucide-react": "^0.577.0",
+        "react-icons": "^5.7.0",
         "zustand": "^5.0.0"
     },
     "devDependencies": {

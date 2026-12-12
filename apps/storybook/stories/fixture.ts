@@ -70,6 +70,10 @@ const catalog: CatalogColumn[] = Object.entries(datasets).flatMap(([table, page]
         schema: "sales",
         table,
         column: name,
+        primaryKey:
+            (table === "customers" && name === "id") ||
+            (table === "shipments" && name === "shipment_id") ||
+            (table === "regions" && name === "region"),
         dataType: typeId === 23 ? "integer" : "text",
         nullable: page.rows.some((row) => row[i] === null),
     })),

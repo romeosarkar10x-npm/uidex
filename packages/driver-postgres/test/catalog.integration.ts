@@ -31,8 +31,8 @@ test("lists grants, opens both database roles, isolates peers and releases conne
         const first = (await client.request("connection.open", { profile: "books" }))._unsafeUnwrap();
         expect(first.mode).toBe("readOnly");
         expect((await client.request("catalog.list", { connectionId: first.connectionId }))._unsafeUnwrap()).toEqual([
-            { schema: "demo", table: "books", column: "id", dataType: "integer", nullable: false },
-            { schema: "demo", table: "books", column: "title", dataType: "text", nullable: false },
+            { schema: "demo", table: "books", column: "id", dataType: "integer", nullable: false, primaryKey: true },
+            { schema: "demo", table: "books", column: "title", dataType: "text", nullable: false, primaryKey: false },
         ]);
         expect(
             (await restricted.request("catalog.list", { connectionId: first.connectionId }))._unsafeUnwrapErr().kind,

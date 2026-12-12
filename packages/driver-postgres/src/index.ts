@@ -7,8 +7,17 @@ import { queryOperations } from "./queries.js";
 
 const catalogSql = `
     SELECT table_schema AS schema, table_name AS table, column_name AS column, data_type AS "dataType",
-           is_nullable = 'YES' AS nullable
-    FROM information_schema.columns
+           is_nullable = 'YES' AS nullable,
+           EXISTS (
+               SELECT 1
+               FROM pg_catalog.pg_constraint pk
+               JOIN pg_catalog.pg_class rel ON rel.oid = pk.conrelid
+               JOIN pg_catalog.pg_namespace ns ON ns.oid = rel.relnamespace
+               JOIN pg_catalog.pg_attribute attr ON attr.attrelid = rel.oid AND attr.attnum = ANY(pk.conkey)
+               WHERE pk.contype = 'p' AND ns.nspname = cols.table_schema
+                 AND rel.relname = cols.table_name AND attr.attname = cols.column_name
+           ) AS "primaryKey"
+    FROM information_schema.columns AS cols
     WHERE table_schema NOT IN ('pg_catalog', 'information_schema')
       AND table_schema NOT LIKE 'pg\\_%'
       AND has_schema_privilege(table_schema, 'USAGE')

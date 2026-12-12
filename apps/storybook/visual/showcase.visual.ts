@@ -4,7 +4,11 @@ async function openStory(page: Page, id: string) {
     await page.goto("/iframe.html?viewMode=story&id=" + id);
     await expect(page.getByRole("main")).toBeVisible();
     await page.evaluate(async () => {
-        await document.fonts.load('14px "Work Sans"');
+        await Promise.all([
+            document.fonts.load('14px "Space Grotesk"'),
+            document.fonts.load('14px "Space Mono"'),
+            document.fonts.load('bold 14px "Space Mono"'),
+        ]);
         await document.fonts.ready;
     });
 }
@@ -24,6 +28,9 @@ test("inline explorer and schema navigation", async ({ page }, info) => {
     if (info.project.name === "narrow") await page.getByRole("button", { name: "Show tables" }).click();
     await page.getByRole("button", { name: "Show the columns of customers" }).click();
     await expect(page.getByRole("list", { name: "Columns of customers" })).toBeVisible();
+    await expect(
+        page.getByRole("list", { name: "Columns of customers" }).getByRole("img", { name: "Primary key" }),
+    ).toBeVisible();
     await capture(page, "expanded-schema.png");
     await page.getByRole("button", { name: "customers", exact: true }).click();
     await expect(page.getByRole("textbox")).toContainText('"sales"."customers"');

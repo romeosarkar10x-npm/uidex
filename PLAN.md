@@ -6,6 +6,13 @@ The first release gives a host application one entry point, `<DatabaseExplorer c
 
 **Confirmed scope:** PostgreSQL first, SQL writes in the first release, and a read-only mode. The proposed default is to open connections read-only. An authorized user can choose a write-enabled connection when they need one. The first visualization is a result grid. Charts and relationship diagrams follow the first release.
 
+## Implementation status (December 13, 2026)
+
+Tasks 1–7 are committed through `7a14e75`. The workspace includes the typed RPC client and dispatcher,
+PostgreSQL exploration with read-only and authorized writes, atomic Run all, the inline and modal React explorer,
+15 interactive Storybook stories with Playwright baselines, and the authenticated browser playground.
+Task 8 (Electron) is paused with partial local changes. Task 9 (packaging and release) is pending.
+
 ## Workspace and package boundaries
 
 Name the private pnpm workspace root `uidex-kit` because the package name `uidex` was already taken. Use Node with `packages/*`, `apps/*`, one committed lockfile and pinned Node and pnpm versions. Create packages as their milestones land. Use `workspace:^` for internal library dependencies and publish the libraries independently. Choose and verify the npm scope for the public libraries before the first release. [pnpm workspaces](https://pnpm.io/workspaces)

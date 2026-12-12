@@ -15,4 +15,4 @@ docker run --rm --ipc=host --user "$(id -u):$(id -g)" -e HOME=/tmp \
   node node_modules/@playwright/test/cli.js test
 ```
 
-The tests capture a 1280 × 800 desktop and a 375 × 740 embed. Work Sans is bundled locally. The browser image supplies the fallback fonts. Screenshot comparisons hide elapsed time and the editor caret. To review an intentional UI change, append `--update-snapshots` to the Docker command, inspect the changed PNGs under `visual/baselines`, and rerun without the flag. CI retains the report, traces, and expected, actual and diff images on failure.
+The tests capture a 1280 × 800 desktop and a 375 × 740 embed. Space Grotesk is bundled locally for controls and headings, and Space Mono for SQL, schema identifiers and result values. The browser image supplies the fallback fonts. Screenshot comparisons hide elapsed time and the editor caret. To review an intentional UI change, append `--update-snapshots` to the Docker command, inspect the changed PNGs under `visual/baselines`, and rerun without the flag. CI retains the report, traces, and expected, actual and diff images on failure.

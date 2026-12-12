@@ -15,6 +15,7 @@ export const catalogColumnSchema = z.object({
     column: z.string(),
     dataType: z.string(),
     nullable: z.boolean(),
+    primaryKey: z.boolean().optional(),
 });
 export type CatalogColumn = z.infer<typeof catalogColumnSchema>;
 const connectionParams = z.strictObject({ connectionId: connectionIdSchema });

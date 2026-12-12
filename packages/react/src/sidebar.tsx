@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
+import { LuKeyRound } from "react-icons/lu";
 import { ChevronDown, ChevronRight, PanelLeftClose, PanelLeftOpen, RefreshCw } from "lucide-react";
 import type { CatalogColumn } from "@uidex-kit/protocol";
 import type { Explorer } from "./store.js";
@@ -128,10 +129,21 @@ function Tables({ explorer, onPick }: { explorer: Explorer; onPick: () => void }
                                                                 c.column,
                                                                 c.dataType,
                                                                 c.nullable ? "nullable" : "not null",
+                                                                ...(c.primaryKey ? ["primary key"] : []),
                                                             ].join(" · ")}
                                                         >
                                                             <span>{c.column}</span>
-                                                            {!c.nullable && <abbr title="NOT NULL">NN</abbr>}
+                                                            {c.primaryKey && (
+                                                                <LuKeyRound
+                                                                    className="ux-primary-key"
+                                                                    role="img"
+                                                                    aria-label="Primary key"
+                                                                    title="Primary key"
+                                                                />
+                                                            )}
+                                                            {!c.nullable && !c.primaryKey && (
+                                                                <abbr title="NOT NULL">NN</abbr>
+                                                            )}
                                                             <small>{c.dataType}</small>
                                                         </li>
                                                     ))}

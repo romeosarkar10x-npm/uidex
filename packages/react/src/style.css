@@ -8,10 +8,7 @@
     --ux-accent: #176151;
     color: var(--ux-ink);
     background: var(--ux-surface);
-    font:
-        14px/1.5 "Work Sans",
-        system-ui,
-        sans-serif;
+    font: 14px/1.5 var(--ux-font-sans, "Work Sans", system-ui, sans-serif);
     color-scheme: light;
 }
 .ux-explorer,
@@ -205,10 +202,7 @@
 }
 .ux-editor .cm-scroller {
     overflow: auto;
-    font:
-        14px/1.6 "IBM Plex Mono",
-        ui-monospace,
-        monospace;
+    font: 14px/1.6 var(--ux-font-mono, "IBM Plex Mono", ui-monospace, monospace);
 }
 .ux-editor .cm-content {
     padding: 12px 0;
@@ -290,7 +284,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-family: ui-monospace, monospace;
+    font-family: var(--ux-font-mono, ui-monospace, monospace);
 }
 .ux-table-list ul {
     list-style: none;
@@ -300,9 +294,7 @@
     display: flex;
     gap: 4px;
     padding: 3px 0;
-    font:
-        12px/1.5 ui-monospace,
-        monospace;
+    font: 13px/1.5 var(--ux-font-mono, ui-monospace, monospace);
 }
 .ux-table-list li span,
 .ux-table-list li small {
@@ -310,13 +302,21 @@
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+.ux-table-list .ux-primary-key {
+    align-self: center;
+    flex: none;
+    width: 16px;
+    height: 16px;
+    color: #865714;
+}
 .ux-table-list li small {
+    font-size: 12px;
     margin-left: auto;
     max-width: 50%;
     color: var(--ux-muted);
 }
 .ux-table-list abbr {
-    font: 10px/1.5 system-ui;
+    font: 10px/1.5 var(--ux-font-sans, system-ui, sans-serif);
     color: var(--ux-muted);
 }
 .ux-sidebar footer {
@@ -345,7 +345,7 @@
     border-radius: 4px;
     max-height: 8rem;
     overflow: auto;
-    font-family: ui-monospace, monospace;
+    font-family: var(--ux-font-mono, ui-monospace, monospace);
 }
 .ux-grid {
     overflow: auto;
@@ -354,10 +354,7 @@
     margin-top: 8px;
 }
 .ux-grid table {
-    font:
-        13px/20px "IBM Plex Mono",
-        ui-monospace,
-        monospace;
+    font: 13px/20px var(--ux-font-mono, "IBM Plex Mono", ui-monospace, monospace);
     border-spacing: 0;
     min-width: 100%;
 }

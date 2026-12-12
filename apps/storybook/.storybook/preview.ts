@@ -5,7 +5,11 @@ import "../stories/showcase.css";
 export default {
     loaders: [
         async () => {
-            await document.fonts.load('14px "Work Sans"');
+            await Promise.all([
+                document.fonts.load('14px "Space Grotesk"'),
+                document.fonts.load('14px "Space Mono"'),
+                document.fonts.load('bold 14px "Space Mono"'),
+            ]);
             return {};
         },
     ],

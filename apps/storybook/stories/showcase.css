@@ -1,18 +1,21 @@
+@import "@fontsource/space-mono/latin-400.css";
+@import "@fontsource/space-mono/latin-700.css";
+
 @font-face {
-    font-family: "Work Sans";
-    src: url("@fontsource-variable/work-sans/files/work-sans-latin-wght-normal.woff2") format("woff2");
+    font-family: "Space Grotesk";
+    src: url("@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2") format("woff2");
+    font-weight: 300 700;
     font-style: normal;
-    font-weight: 100 900;
     font-display: swap;
 }
 
 body.sb-show-main {
+    --ux-font-sans: "Space Grotesk", system-ui, sans-serif;
+    --ux-font-mono: "Space Mono", ui-monospace, monospace;
     margin: 0;
     background: #f2f6f7;
     color: #172f42;
-    font:
-        14px/1.5 "Work Sans",
-        sans-serif;
+    font: 14px/1.5 var(--ux-font-sans);
 }
 
 .showcase {
