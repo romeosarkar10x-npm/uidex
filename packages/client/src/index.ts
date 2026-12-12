@@ -42,6 +42,7 @@ export class DatabaseClient {
     private closed = false;
     private readonly pending = new Map<number, Pending>();
     private readonly listeners = new Set<(notice: Notification) => void>();
+    private readonly disconnectListeners = new Set<() => void>();
     private readonly offMessage: () => void;
     private readonly offClose: () => void;
     constructor(
@@ -115,6 +116,12 @@ export class DatabaseClient {
         return () => this.listeners.delete(listener);
     }
 
+    onDisconnect(listener: () => void): () => void {
+        if (this.closed) listener();
+        else this.disconnectListeners.add(listener);
+        return () => this.disconnectListeners.delete(listener);
+    }
+
     dispose(): void {
         this.disconnect();
         this.offMessage();
@@ -126,6 +133,8 @@ export class DatabaseClient {
         this.closed = true;
         for (const finish of this.pending.values()) finish(err({ kind: "disconnect", message: "Client disconnected" }));
         this.listeners.clear();
+        for (const listener of this.disconnectListeners) listener();
+        this.disconnectListeners.clear();
     }
 
     private receive(message: unknown): void {

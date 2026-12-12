@@ -1,0 +1,465 @@
+.ux-explorer,
+.ux-dialog {
+    --ux-ink: #172f42;
+    --ux-muted: #4b6070;
+    --ux-line: #cbd5db;
+    --ux-soft: #f2f6f7;
+    --ux-surface: #fff;
+    --ux-accent: #176151;
+    color: var(--ux-ink);
+    background: var(--ux-surface);
+    font:
+        14px/1.5 "Work Sans",
+        system-ui,
+        sans-serif;
+    color-scheme: light;
+}
+.ux-explorer,
+.ux-explorer *,
+.ux-dialog {
+    box-sizing: border-box;
+}
+.ux-explorer {
+    width: 100%;
+    min-width: 0;
+    border: 1px solid var(--ux-line);
+    border-radius: 8px;
+    overflow: hidden;
+    container-type: inline-size;
+}
+.ux-explorer :is(h2, h3, h4, p, ol, ul),
+.ux-dialog h1 {
+    margin: 0;
+}
+.ux-explorer :is(button, input, select),
+.ux-dialog > header button {
+    font: inherit;
+    color: inherit;
+    border: 1px solid var(--ux-line);
+    background: var(--ux-surface);
+    border-radius: 5px;
+    min-height: 34px;
+}
+.ux-explorer button,
+.ux-dialog > header button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    padding: 4px 10px;
+}
+.ux-explorer button:enabled:hover,
+.ux-dialog > header button:hover {
+    background: var(--ux-soft);
+}
+.ux-explorer button:disabled,
+.ux-explorer select:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+.ux-explorer :focus-visible,
+.ux-dialog :focus-visible {
+    outline: 2px solid #1266ad;
+    outline-offset: -2px;
+}
+.ux-explorer .cm-focused {
+    outline: 2px solid #1266ad;
+    outline-offset: -2px;
+}
+.ux-explorer svg,
+.ux-dialog > header svg {
+    width: 16px;
+    height: 16px;
+    flex: none;
+}
+.ux-explorer .ux-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+.ux-connection {
+    background: var(--ux-soft);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--ux-line);
+}
+.ux-connection label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    min-width: 0;
+    font-weight: 600;
+}
+.ux-connection select {
+    padding: 4px 8px;
+    max-width: 100%;
+}
+.ux-layout {
+    display: flex;
+    position: relative;
+    min-width: 0;
+    height: clamp(25rem, 68vh, 48rem);
+    overflow: hidden;
+}
+.ux-sidebar {
+    max-width: 50%;
+    flex: none;
+    background: var(--ux-soft);
+    position: relative;
+    border-right: 1px solid var(--ux-line);
+}
+
+.ux-sidebar-spacer {
+    flex: none;
+    max-width: 50%;
+    transition: width 180ms ease-out;
+}
+.ux-layout .ux-sidebar {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 3;
+    transition: transform 180ms ease-out;
+}
+.ux-layout .ux-sidebar[aria-hidden="true"] {
+    transform: translateX(calc(-100% - 8px));
+    pointer-events: none;
+}
+.ux-dragging :is(.ux-sidebar, .ux-sidebar-spacer) {
+    transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+    .ux-layout :is(.ux-sidebar, .ux-sidebar-spacer) {
+        transition: none;
+    }
+}
+
+.ux-sidebar aside {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-width: 0;
+}
+.ux-sidebar header,
+.ux-console > header {
+    height: 54px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+    padding: 0 14px;
+    border-bottom: 1px solid var(--ux-line);
+}
+.ux-sidebar header,
+.ux-offset > header {
+    padding-left: 52px;
+}
+.ux-sidebar header input {
+    width: 100%;
+    min-width: 0;
+    padding: 5px;
+}
+.ux-sidebar header button {
+    margin-left: auto;
+}
+.ux-explorer .ux-toggle {
+    position: absolute;
+    z-index: 4;
+    top: 10px;
+    left: 10px;
+}
+.ux-console {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    flex-direction: column;
+}
+.ux-console h2,
+.ux-dialog h1 {
+    font-size: 1.15rem;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+}
+.ux-panel {
+    padding: 16px;
+    overflow: auto;
+    flex: 1;
+    min-height: 0;
+    container-type: size;
+}
+.ux-editor {
+    height: max(10rem, calc(100cqh - 25rem));
+    border: 1px solid var(--ux-line);
+    border-radius: 5px;
+    overflow: hidden;
+    background: #fcfdfd;
+}
+.ux-editor .cm-editor {
+    height: 100%;
+}
+.ux-editor .cm-scroller {
+    overflow: auto;
+    font:
+        14px/1.6 "IBM Plex Mono",
+        ui-monospace,
+        monospace;
+}
+.ux-editor .cm-content {
+    padding: 12px 0;
+}
+.ux-editor .cm-gutters {
+    color: var(--ux-muted);
+    background: var(--ux-soft);
+    border-right: 1px solid var(--ux-line);
+}
+.ux-actions,
+.ux-pager {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 12px 0;
+}
+.ux-actions small {
+    margin-left: auto;
+    color: var(--ux-muted);
+}
+.ux-explorer button.ux-primary {
+    background: var(--ux-accent);
+    color: white;
+    border-color: var(--ux-accent);
+}
+.ux-explorer button.ux-primary:enabled:hover {
+    background: #104b40;
+}
+.ux-explorer .ux-note,
+.ux-explorer .ux-problem {
+    background: #fff7e7;
+    border-left: 3px solid #966820;
+    padding: 8px 12px;
+    margin: 8px 0;
+}
+.ux-explorer .ux-problem {
+    border-color: #ac3737;
+    background: #fff3f2;
+    color: #742821;
+    white-space: pre-wrap;
+    overflow: auto;
+    max-height: 15rem;
+    overflow-wrap: anywhere;
+}
+.ux-table-list {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 12px 8px;
+}
+.ux-table-list h3 {
+    padding: 4px 6px;
+    overflow-wrap: anywhere;
+}
+.ux-table-list h4 {
+    text-transform: uppercase;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    color: var(--ux-muted);
+    padding: 8px;
+}
+.ux-table-list h4 span {
+    margin-left: 4px;
+}
+.ux-table-row {
+    display: flex;
+}
+.ux-table-row button {
+    background: transparent;
+    border: 0;
+    min-width: 0;
+    justify-content: flex-start;
+}
+.ux-table-row button:last-child {
+    display: block;
+    flex: 1;
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: ui-monospace, monospace;
+}
+.ux-table-list ul {
+    list-style: none;
+    padding: 0 4px 0 22px;
+}
+.ux-table-list li {
+    display: flex;
+    gap: 4px;
+    padding: 3px 0;
+    font:
+        12px/1.5 ui-monospace,
+        monospace;
+}
+.ux-table-list li span,
+.ux-table-list li small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.ux-table-list li small {
+    margin-left: auto;
+    max-width: 50%;
+    color: var(--ux-muted);
+}
+.ux-table-list abbr {
+    font: 10px/1.5 system-ui;
+    color: var(--ux-muted);
+}
+.ux-sidebar footer {
+    border-top: 1px solid var(--ux-line);
+    padding: 8px 12px;
+    color: var(--ux-muted);
+}
+.ux-resizer {
+    position: absolute;
+    right: -4px;
+    top: 0;
+    bottom: 0;
+    width: 8px;
+    cursor: col-resize;
+    touch-action: none;
+    z-index: 3;
+}
+.ux-resizer:hover,
+.ux-resizer:focus-visible {
+    background: #17615140;
+}
+.ux-results ol {
+    padding: 8px 8px 8px 36px;
+    background: var(--ux-soft);
+    border: 1px solid var(--ux-line);
+    border-radius: 4px;
+    max-height: 8rem;
+    overflow: auto;
+    font-family: ui-monospace, monospace;
+}
+.ux-grid {
+    overflow: auto;
+    max-height: 256px;
+    border: 1px solid var(--ux-line);
+    margin-top: 8px;
+}
+.ux-grid table {
+    font:
+        13px/20px "IBM Plex Mono",
+        ui-monospace,
+        monospace;
+    border-spacing: 0;
+    min-width: 100%;
+}
+.ux-grid :is(th, td) {
+    box-sizing: border-box;
+    height: 32px;
+    padding: 5px 10px;
+    white-space: nowrap;
+    text-align: left;
+    border-right: 1px solid var(--ux-line);
+    border-bottom: 1px solid var(--ux-line);
+}
+.ux-grid th {
+    background: var(--ux-soft);
+}
+.ux-grid thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+.ux-grid tr th:first-child {
+    position: sticky;
+    left: 0;
+    text-align: right;
+    width: 1%;
+    color: var(--ux-muted);
+}
+.ux-grid thead th:first-child {
+    z-index: 2;
+}
+.ux-grid i {
+    color: var(--ux-muted);
+}
+.ux-pager {
+    justify-content: flex-end;
+}
+.ux-narrow .ux-sidebar {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 3;
+    max-width: calc(100% - 38px);
+    box-shadow: 4px 0 12px #14232c22;
+}
+.ux-explorer .ux-shade {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    border: 0;
+    border-radius: 0;
+    background: #172f4255;
+}
+.ux-explorer .ux-shade:enabled:hover {
+    background: #172f4255;
+}
+.ux-dialog {
+    padding: 0;
+    border: 1px solid var(--ux-line);
+    border-radius: 8px;
+    width: min(72rem, calc(100% - 2rem));
+    max-height: 90dvh;
+}
+.ux-dialog::backdrop {
+    background: #10222f88;
+}
+.ux-dialog > header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--ux-line);
+}
+.ux-dialog > header h1 {
+    margin-right: auto;
+}
+.ux-dialog > p {
+    padding: 0 16px;
+}
+.ux-dialog.ux-supported[open] {
+    height: 85dvh;
+    display: flex;
+    flex-direction: column;
+}
+.ux-dialog .ux-explorer {
+    flex: 1;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+    display: flex;
+    flex-direction: column;
+}
+.ux-dialog .ux-layout {
+    flex: 1;
+    min-height: 0;
+}
+@container (max-width:480px) {
+    .ux-panel {
+        padding: 8px;
+    }
+    .ux-connection {
+        padding: 8px;
+    }
+    .ux-actions small {
+        margin-left: 0;
+    }
+}
