@@ -1,4 +1,8 @@
 import {
+    ArrowDown,
+    ArrowUp,
+    ArrowUpDown,
+    Keyboard,
     Database,
     X,
     ChevronLeft,
@@ -39,3 +43,7 @@ export const PanelLeftOpenIcon = icon("PanelLeftOpenIcon", PanelLeftOpen);
 export const PlayIcon = icon("PlayIcon", Play);
 export const StopIcon = icon("StopIcon", Square);
 export const PrimaryKeyIcon = icon("PrimaryKeyIcon", LuKeyRound);
+export const ArrowDownIcon = icon("ArrowDownIcon", ArrowDown);
+export const ArrowUpIcon = icon("ArrowUpIcon", ArrowUp);
+export const ArrowUpDownIcon = icon("ArrowUpDownIcon", ArrowUpDown);
+export const KeyboardIcon = icon("KeyboardIcon", Keyboard);

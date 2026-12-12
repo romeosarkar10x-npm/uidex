@@ -20,6 +20,7 @@ interface State {
     notice: string;
     problem: RpcError | null;
     draft: string;
+    executedSql: string;
     phase: "idle" | "executing" | "fetching" | "more" | "stopping" | "done" | "stopped" | "failed";
     started: number | null;
     elapsed: number | null;
@@ -37,6 +38,7 @@ interface Execution {
 }
 
 const initialQuery = {
+    executedSql: "",
     phase: "idle",
     started: null,
     elapsed: null,
@@ -216,7 +218,7 @@ export function createExplorer(client: DatabaseClient, initialSql: string) {
             return;
         const execution: Execution = { connection, handle: null, fetching: false, stopping: false, cancelled: false };
         active = execution;
-        set({ ...initialQuery, pages: [], phase: "executing", started: performance.now() });
+        set({ ...initialQuery, pages: [], executedSql: sql, phase: "executing", started: performance.now() });
         const result = await client.request("query.execute", {
             connectionId: connection.connectionId,
             sql,

@@ -10,7 +10,9 @@ The first release gives a host application one entry point, `<DatabaseExplorer c
 
 Tasks 1–7 are committed through `7a14e75`. The workspace includes the typed RPC client and dispatcher,
 PostgreSQL exploration with read-only and authorized writes, atomic Run all, the inline and modal React explorer,
-15 interactive Storybook stories with Playwright baselines, and the authenticated browser playground.
+interactive Storybook stories with Playwright baselines, and the authenticated browser playground.
+The result grid supports sorting, spreadsheet-style selection, drag scrolling, and copying selected values as TSV,
+CSV, JSON, or SQL INSERT. The standalone grid stories exercise these interactions at desktop and narrow widths.
 Task 8 (Electron) is paused with partial local changes. Task 9 (packaging and release) is pending.
 
 ## Workspace and package boundaries

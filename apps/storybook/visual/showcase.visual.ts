@@ -54,12 +54,12 @@ test("Run all exposes keyboard-selectable result sets", async ({ page }) => {
     await expect(tabs.last()).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("columnheader", { name: "orders" })).toBeVisible();
     await expect(page.getByRole("columnheader", { name: "orders" })).toHaveCSS("font-family", /^"Space Mono"/);
-    await expect(page.getByRole("cell", { name: "East", exact: true })).toHaveCSS("font-family", /^"Space Mono"/);
+    await expect(page.getByRole("gridcell", { name: "East", exact: true })).toHaveCSS("font-family", /^"Space Mono"/);
     await capture(page, "run-all.png");
 });
 test("wide rows stay inside the scrollable grid", async ({ page }) => {
     await openStory(page, "results--wide-rows");
-    await expect(page.getByRole("cell", { name: "S-3041" })).toBeVisible();
+    await expect(page.getByRole("gridcell", { name: "S-3041" })).toBeVisible();
     await capture(page, "wide-rows.png");
 });
 test("empty schema, editing and unavailable modal", async ({ page }) => {
@@ -90,7 +90,7 @@ test("query states and stop", async ({ page }) => {
     await openStory(page, "results--command-success");
     await expect(page.getByText("1 row affected")).toBeVisible();
     await openStory(page, "results--populated-with-null");
-    await expect(page.getByRole("cell", { name: "null", exact: true })).toBeVisible();
+    await expect(page.getByRole("gridcell", { name: "null", exact: true })).toBeVisible();
 });
 
 test("sidebar and editor stories expose their featured interactions", async ({ page }) => {
@@ -107,7 +107,7 @@ test("sidebar and editor stories expose their featured interactions", async ({ p
 test("public grid renders independently and leaves surrounding elements unreset", async ({ page }) => {
     await page.goto("/iframe.html?viewMode=story&id=results-standalone-grid--orders");
     const grid = page.locator('[data-component="ResultGrid"]');
-    await expect(grid.getByRole("table", { name: "Orders" })).toBeVisible();
+    await expect(grid.getByRole("grid", { name: "Orders" })).toBeVisible();
     await expect(grid.locator('[data-component="ResultCell"]').first()).toHaveText("East");
     await expect(grid).toHaveCSS("border-top-left-radius", "0px");
     const hostMargin = await page.evaluate(() => {
@@ -164,4 +164,111 @@ test("FROM and JOIN complete table names across schemas", async ({ page }) => {
     await expect(page.locator(".cm-tooltip-autocomplete")).not.toHaveClass(/cm-tooltip-autocomplete-disabled/);
     await editor.press("Tab");
     await expect(editor).toHaveText('SELECT * FROM "sales"."customers" JOIN "sales"."shipments"');
+});
+
+test("sort cycles, preserves row numbers and clears selection", async ({ page }) => {
+    await page.goto("/iframe.html?viewMode=story&id=results-standalone-grid--orders");
+    const grid = page.getByRole("grid");
+    const header = grid.getByRole("columnheader", { name: "orders", exact: true });
+    await grid.getByRole("gridcell", { name: "East" }).click();
+    await header.click();
+    await expect(header).toHaveAttribute("aria-sort", "descending");
+    await expect(grid.getByRole("rowheader")).toHaveText(["2", "1", "3"]);
+    await expect(grid.getByRole("gridcell", { selected: true })).toHaveCount(0);
+    await header.click();
+    await expect(header).toHaveAttribute("aria-sort", "ascending");
+    await expect(grid.getByRole("rowheader")).toHaveText(["1", "2", "3"]);
+    await header.click();
+    await expect(header).not.toHaveAttribute("aria-sort");
+    await grid.getByRole("rowheader", { name: "1", exact: true }).click();
+    await grid.getByRole("rowheader", { name: "2", exact: true }).click({ modifiers: ["Shift"] });
+    await expect(grid.getByRole("gridcell", { selected: true })).toHaveCount(4);
+    await grid.press("Escape");
+    await header.click({ modifiers: ["Control"] });
+    await expect(grid.getByRole("gridcell", { selected: true })).toHaveCount(3);
+    await expect(grid).toBeFocused();
+    await expect(header).not.toHaveAttribute("aria-sort");
+});
+
+test("sparse selection copies through the keyboard and context menu", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto("/iframe.html?viewMode=story&id=results-standalone-grid--orders");
+    const grid = page.getByRole("grid");
+    const east = grid.getByRole("gridcell", { name: "East" });
+    await east.click();
+    await grid.getByRole("gridcell", { name: "24", exact: true }).click({ modifiers: ["Control"] });
+    await grid.press("Control+c");
+    await expect(page.getByRole("status")).toHaveText("Copied 2 cells");
+    const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+    expect(await clipboard()).toBe("East\t\n\t24");
+    await grid.press("Shift+F10");
+    const menu = page.getByRole("menu", { name: "Copy the selected cells" });
+    await expect(menu.getByRole("menuitem")).toHaveCount(8);
+    await expect(menu).toHaveScreenshot("result-copy-menu.png");
+    await expect(menu.getByRole("menuitem", { name: "Copy as SQL INSERT" })).toHaveAttribute(
+        "title",
+        /Into table_name/,
+    );
+    await menu.getByRole("menuitem", { name: "Copy as JSON" }).click();
+    await expect(grid).toBeFocused();
+    await expect(page.getByRole("status")).toHaveText("Copied 2 rows as JSON");
+    expect(JSON.parse(await clipboard())).toEqual([{ region: "East" }, { orders: 24 }]);
+    await grid.getByRole("columnheader", { name: "orders", exact: true }).click({ button: "right" });
+    await expect(grid.getByRole("gridcell", { selected: true })).toHaveCount(3);
+    await menu.getByRole("menuitem", { name: "Copy column", exact: true }).click();
+    await expect(page.getByRole("status")).toHaveText("Copied 1 column");
+    expect(await clipboard()).toBe("18\n24\n");
+    await expect(page.getByRole("status")).toBeEmpty({ timeout: 3500 });
+});
+
+test("drag autoscroll and keyboard selection reach virtualized rows", async ({ page }) => {
+    await page.goto("/iframe.html?viewMode=story&id=results-standalone-grid--truncated");
+    const grid = page.getByRole("grid");
+    const region = page.getByRole("region", { name: "Scrollable result rows" });
+    await grid.getByRole("button", { name: "orders" }).click();
+    await expect(page.getByText("Sorted only the first 80 of 2,400 rows.", { exact: false })).toBeVisible();
+    const first = grid.getByRole("gridcell").first();
+    await first.hover();
+    const bounds = await region.boundingBox();
+    if (!bounds) throw new Error("Grid has no scroll viewport");
+    await page.mouse.down();
+    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height + 40);
+    await expect.poll(() => region.evaluate((el) => el.scrollTop)).toBeGreaterThan(400);
+    await page.mouse.up();
+    await expect(grid.getByRole("gridcell", { selected: true }).first()).toBeVisible();
+    await grid.press("Control+ArrowDown");
+    const active = await grid.getAttribute("aria-activedescendant");
+    if (!active) throw new Error("Grid lost its active cell");
+    await expect(grid.locator('[id="' + active + '"]')).toBeInViewport();
+    await expect(grid.getByRole("row").last()).toHaveAttribute("aria-rowindex", "81");
+});
+
+test("modal keeps the executed SQL target and dismisses menu, selection, then dialog", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await openStory(page, "modal--workbench");
+    await page.getByRole("button", { name: "Run statement" }).click();
+    const grid = page.getByRole("grid");
+    await expect(grid).toBeVisible();
+    await page.getByRole("textbox").fill("SELECT * FROM a_different_table");
+    await grid.getByRole("gridcell", { name: "Aster Studio" }).click({ button: "right" });
+    const menu = page.getByRole("menu");
+    await expect(menu.getByRole("menuitem", { name: "Copy as SQL INSERT" })).toHaveAttribute(
+        "title",
+        "Into sales.customers",
+    );
+    await menu.getByRole("menuitem").first().press("End");
+    await page.keyboard.press("Enter");
+    await expect
+        .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+        .toBe("INSERT INTO sales.customers (name) VALUES ('Aster Studio');");
+    await grid.press("Shift+F10");
+    await expect(menu).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(grid).toBeFocused();
+    await grid.press("Escape");
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(grid.getByRole("gridcell", { selected: true })).toHaveCount(0);
+    await grid.press("Escape");
+    await expect(page.getByRole("dialog")).toBeHidden();
 });

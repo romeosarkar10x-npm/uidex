@@ -1,3 +1,5 @@
+import { useMemo } from "react";
+import { resultTargets } from "./resultTargets.js";
 import { statementLog } from "./styles.js";
 import { StatusNote } from "./StatusNote.js";
 import { IconButton } from "./IconButton.js";
@@ -8,6 +10,9 @@ import { ScriptResults } from "./ScriptResults.js";
 import { ResultGrid } from "./ResultGrid.js";
 export function Results({ explorer }: { explorer: Explorer }) {
     const statements = useStore(explorer.store, (s) => s.statements);
+    const executedSql = useStore(explorer.store, (s) => s.executedSql);
+    const count = statements?.length ?? 1;
+    const targets = useMemo(() => resultTargets(executedSql, count), [executedSql, count]);
     const pages = useStore(explorer.store, (s) => s.pages);
     const current = useStore(explorer.store, (s) => s.page);
     const phase = useStore(explorer.store, (s) => s.phase);
@@ -37,7 +42,7 @@ export function Results({ explorer }: { explorer: Explorer }) {
     return (
         <div data-component="Results" className="uidex:font-interface">
             {status && <StatusNote>{status}</StatusNote>}
-            {statements && <ScriptResults statements={statements} />}
+            {statements && <ScriptResults statements={statements} targets={targets} />}
             {last && page && (
                 <div>
                     <ol className={statementLog} aria-label="Statements">
@@ -54,7 +59,12 @@ export function Results({ explorer }: { explorer: Explorer }) {
                         </li>
                     </ol>
                     {!!page.data.columns.length && (
-                        <ResultGrid key={page.number} data={page.data} offset={page.offset} />
+                        <ResultGrid
+                            key={page.number}
+                            data={page.data}
+                            target={targets[0] ?? null}
+                            offset={page.offset}
+                        />
                     )}
                     {(pages.length > 1 || !last.data.done) && (
                         <div className="uidex:flex uidex:flex-wrap uidex:items-center uidex:gap-[8px] uidex:my-[12px] uidex:justify-end">

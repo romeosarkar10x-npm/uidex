@@ -113,7 +113,7 @@ describe("DatabaseExplorer", () => {
         );
         await screen.findByRole("button", { name: "Order Events" });
         await userEvent.click(screen.getByRole("button", { name: "Preview rows" }));
-        const table = await screen.findByRole("table", { name: "Result" });
+        const table = await screen.findByRole("grid", { name: "Result" });
         expect(table.closest("[data-component]")?.getAttribute("data-component")).toBe("ResultGrid");
         expect(screen.queryByRole("button", { name: "Run statement" })).toBeNull();
     });
@@ -133,7 +133,7 @@ describe("DatabaseExplorer", () => {
         expect(within(renderB.container).getByRole("textbox").textContent).toContain("select 2");
         editor.focus();
         fireEvent.keyDown(editor, { key: "Enter", code: "Enter", keyCode: 13, ctrlKey: true });
-        const result = await ui.findByRole("table", { name: "Result" });
+        const result = await ui.findByRole("grid", { name: "Result" });
         expect(within(result).getAllByRole("columnheader", { name: "id" })).toHaveLength(2);
         expect(within(result).getAllByRole("row").length).toBeLessThan(25);
         expect(within(result).getByText("null").tagName).toBe("I");
@@ -198,9 +198,9 @@ describe("DatabaseExplorer", () => {
         const tabs = await screen.findAllByRole("tab");
         expect(tabs.map((t) => t.textContent)).toEqual(["2 · SELECT 1", "3 · SELECT 1"]);
         expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toContain("UPDATE · 1 row");
-        expect(screen.getByRole("cell", { name: "first" })).toBeTruthy();
+        expect(screen.getByRole("gridcell", { name: "first" })).toBeTruthy();
         fireEvent.keyDown(screen.getByRole("tab", { selected: true }), { key: "ArrowRight" });
-        expect(screen.getByRole("cell", { name: "second" })).toBeTruthy();
+        expect(screen.getByRole("gridcell", { name: "second" })).toBeTruthy();
         expect(f.calls.filter((c) => c.method === "query.execute").map((c) => c.params)).toEqual([
             expect.objectContaining({ sql: initialSql, script: true }),
         ]);

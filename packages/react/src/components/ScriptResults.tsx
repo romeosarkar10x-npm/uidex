@@ -2,7 +2,7 @@ import { button, statementLog } from "./styles.js";
 import { useState, useRef, useId } from "react";
 import type { StatementResult } from "@uidex-kit/protocol";
 import { ResultGrid } from "./ResultGrid.js";
-export function ScriptResults({ statements }: { statements: StatementResult[] }) {
+export function ScriptResults({ statements, targets }: { statements: StatementResult[]; targets: (string | null)[] }) {
     const sets = statements
         .map((statement, index) => ({ statement, index }))
         .filter(({ statement }) => statement.columns.length);
@@ -72,7 +72,13 @@ export function ScriptResults({ statements }: { statements: StatementResult[] })
                     id={`${id}-panel`}
                     aria-labelledby={sets.length > 1 ? `${id}-tab-${String(selected)}` : undefined}
                 >
-                    <ResultGrid key={selected} data={current.statement} offset={0} label={current.statement.command} />
+                    <ResultGrid
+                        key={selected}
+                        data={current.statement}
+                        target={targets[current.index] ?? null}
+                        offset={0}
+                        label={current.statement.command}
+                    />
                 </div>
             )}
         </div>

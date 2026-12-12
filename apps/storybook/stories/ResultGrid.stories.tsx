@@ -21,3 +21,15 @@ const meta = {
 } satisfies Meta<typeof ResultGrid>;
 export default meta;
 export const Orders: StoryObj<typeof meta> = {};
+
+export const Truncated: StoryObj<typeof meta> = {
+    args: {
+        data: {
+            columns: meta.args.data.columns,
+            rows: Array.from({ length: 80 }, (_, i) => ["Region " + String(i + 1), i % 7]),
+            rowCount: 2400,
+            truncated: true,
+        },
+        target: "sales.regions",
+    },
+};
