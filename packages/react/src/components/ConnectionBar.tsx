@@ -1,3 +1,4 @@
+import { field } from "./styles.js";
 import { useStore } from "zustand";
 import { DatabaseIcon } from "../icons.js";
 import type { Explorer } from "../store.js";
@@ -13,11 +14,15 @@ export function ConnectionBar({ explorer }: { explorer: Explorer }) {
     const mode = (value: string) => (value === "readWrite" ? "Read/write" : "Read-only");
     const busyWrite = connection?.mode === "readWrite" && ["executing", "fetching", "more", "stopping"].includes(phase);
     return (
-        <div data-component="ConnectionBar" className="ux-connection">
+        <div
+            data-component="ConnectionBar"
+            className="uidex:bg-soft uidex:flex uidex:items-center uidex:gap-[10px] uidex:py-[10px] uidex:px-[16px] uidex:@max-[481px]:p-[8px] uidex:[border-bottom:1px_solid_var(--uidex-color-line)]"
+        >
             <DatabaseIcon aria-hidden="true" />
-            <label>
+            <label className="uidex:flex uidex:items-center uidex:gap-[10px] uidex:flex-wrap uidex:min-w-0 uidex:font-semibold">
                 Connection{" "}
                 <select
+                    className={`${field} uidex:px-[8px] uidex:py-[4px] uidex:max-w-full`}
                     value={choice}
                     disabled={connecting || disconnected || busyWrite || !options.length}
                     onChange={(e) => {

@@ -7,6 +7,11 @@ import "./style.css";
 
 const DatabaseExplorer = lazy(async () => ({ default: (await import("@uidex-kit/react")).DatabaseExplorer }));
 
+const button =
+    "demo:[font:inherit] demo:min-h-[2.75rem] demo:rounded-none demo:box-border demo:py-2 demo:px-3 demo:focus-visible:outline-3 demo:focus-visible:outline-solid demo:focus-visible:outline-[#286ca6] demo:focus-visible:outline-offset-3 demo:cursor-pointer demo:bg-[#184471] demo:hover:bg-[#103659] demo:text-white demo:border-0 demo:font-semibold! demo:disabled:cursor-wait";
+const input =
+    "demo:[font:inherit] demo:min-h-[2.75rem] demo:rounded-none demo:box-border demo:py-2 demo:px-3 demo:focus-visible:outline-3 demo:focus-visible:outline-solid demo:focus-visible:outline-[#286ca6] demo:focus-visible:outline-offset-3 demo:w-full demo:border demo:border-solid demo:border-[#758393]";
+
 function Playground() {
     const [endpoint, setEndpoint] = useState("ws://127.0.0.1:8787/rpc");
     const [client, setClient] = useState<DatabaseClient>();
@@ -31,11 +36,14 @@ function Playground() {
         setClient(new DatabaseClient(connected.value));
     }
     return (
-        <main data-component="Playground" className="playground">
-            <header className="page-heading">
-                <h1>Database playground</h1>
+        <main data-component="Playground" className="demo:max-w-[88rem] demo:m-auto demo:p-[clamp(1rem,4vw,3rem)]">
+            <header className="demo:flex demo:items-center demo:justify-between demo:gap-4 demo:flex-wrap demo:mb-6">
+                <h1 className="demo:m-0 demo:text-[clamp(1.6rem,4vw,2.4rem)] demo:tracking-[-0.04em]">
+                    Database playground
+                </h1>
                 {client && (
                     <button
+                        className={button}
                         type="button"
                         onClick={() => {
                             setClient(undefined);
@@ -50,11 +58,15 @@ function Playground() {
                     <DatabaseExplorer client={client} />
                 </Suspense>
             ) : (
-                <form className="endpoint" onSubmit={(event) => void connect(event)}>
-                    <h2>Connect to a host</h2>
-                    <label>
+                <form
+                    className="demo:grid demo:gap-5 demo:max-w-[26rem] demo:p-[clamp(1rem,4vw,2rem)] demo:bg-white demo:border demo:border-solid demo:border-[#ccd4dd] demo:rounded-none"
+                    onSubmit={(event) => void connect(event)}
+                >
+                    <h2 className="demo:m-0 demo:text-[1.2rem]">Connect to a host</h2>
+                    <label className="demo:grid demo:gap-[0.4rem] demo:font-[550]">
                         WebSocket endpoint
                         <input
+                            className={input}
                             type="url"
                             required
                             value={endpoint}
@@ -63,12 +75,24 @@ function Playground() {
                             }}
                         />
                     </label>
-                    <label>
+                    <label className="demo:grid demo:gap-[0.4rem] demo:font-[550]">
                         Access token
-                        <input type="password" autoComplete="current-password" required ref={tokenInput} />
+                        <input
+                            className={input}
+                            type="password"
+                            autoComplete="current-password"
+                            required
+                            ref={tokenInput}
+                        />
                     </label>
-                    {error && <p role="alert">{error}</p>}
-                    <button disabled={busy}>{busy ? "Connecting…" : "Connect"}</button>
+                    {error && (
+                        <p className="demo:m-0 demo:text-[#962a24]" role="alert">
+                            {error}
+                        </p>
+                    )}
+                    <button className={button} disabled={busy}>
+                        {busy ? "Connecting…" : "Connect"}
+                    </button>
                 </form>
             )}
         </main>

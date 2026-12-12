@@ -26,11 +26,12 @@ export function Showcase({
         };
     }, [emptySchema]);
     return (
-        <main data-component="Showcase" className="showcase">
+        <main data-component="Showcase" className="demo:p-[clamp(8px,2vw,24px)] demo:max-w-[88rem] demo:mx-auto">
             {client &&
                 (dialog ? (
                     <>
                         <button
+                            className="demo:[font:inherit] demo:text-inherit demo:py-[8px] demo:px-[16px] demo:bg-white demo:border demo:border-solid demo:border-[#8799a5] demo:rounded-none demo:focus-visible:outline-2 demo:focus-visible:outline-solid demo:focus-visible:outline-[#1266ad]"
                             type="button"
                             onClick={() => {
                                 setOpen(true);

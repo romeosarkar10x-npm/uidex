@@ -16,7 +16,14 @@ import type { ComponentType } from "react";
 
 function icon(name: string, Glyph: ComponentType<IconBaseProps>) {
     function Icon(props: IconBaseProps) {
-        return <Glyph aria-hidden={props["aria-label"] ? undefined : true} {...props} data-component={name} />;
+        return (
+            <Glyph
+                aria-hidden={props["aria-label"] ? undefined : true}
+                {...props}
+                className={["uidex:size-[16px] uidex:flex-none", props.className].filter(Boolean).join(" ")}
+                data-component={name}
+            />
+        );
     }
     Icon.displayName = name;
     return Icon;

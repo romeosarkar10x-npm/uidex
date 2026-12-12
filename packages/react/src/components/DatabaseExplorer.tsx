@@ -1,3 +1,4 @@
+import { surface, panelHeader } from "./styles.js";
 import { StatusNote } from "./StatusNote.js";
 import { useEffect, useMemo, type ReactNode } from "react";
 import { useStore } from "zustand";
@@ -20,14 +21,20 @@ export function DatabaseExplorer({ client, initialSql = "", children, ...sidebar
     useEffect(() => explorer.start(), [explorer]);
     const notice = useStore(explorer.store, (s) => s.notice);
     return (
-        <div data-component="DatabaseExplorer" className="ux-explorer">
+        <div
+            data-component="DatabaseExplorer"
+            className={`${surface} uidex:w-full uidex:min-w-0 uidex:overflow-hidden uidex:@container uidex:border uidex:border-solid uidex:border-line`}
+        >
             <ConnectionBar explorer={explorer} />
             {notice && <StatusNote>{notice}</StatusNote>}
             <SidebarLayout explorer={explorer} {...sidebar}>
-                <header>
-                    <h2>SQL</h2>
+                <header className={panelHeader}>
+                    <h2 className="uidex:m-0 uidex:text-[1.15rem] uidex:font-[650] uidex:tracking-[-0.02em]">SQL</h2>
                 </header>
-                <section className="ux-panel" aria-label="SQL">
+                <section
+                    className="uidex:p-[16px] uidex:@max-[481px]:p-[8px] uidex:overflow-auto uidex:flex-1 uidex:min-h-0 uidex:[container-type:size]"
+                    aria-label="SQL"
+                >
                     {children ? (
                         children(explorer)
                     ) : (

@@ -1,3 +1,4 @@
+import { button, statementLog } from "./styles.js";
 import { useState, useRef, useId } from "react";
 import type { StatementResult } from "@uidex-kit/protocol";
 import { ResultGrid } from "./ResultGrid.js";
@@ -9,10 +10,15 @@ export function ScriptResults({ statements }: { statements: StatementResult[] })
     const id = useId();
     const buttons = useRef<(HTMLButtonElement | null)[]>([]);
     const current = sets[selected];
-    if (!statements.length) return <p data-component="ScriptResults">The SQL has no statements to run.</p>;
+    if (!statements.length)
+        return (
+            <p className="uidex:m-0" data-component="ScriptResults">
+                The SQL has no statements to run.
+            </p>
+        );
     return (
-        <div data-component="ScriptResults" className="ux-results">
-            <ol aria-label="Statements">
+        <div data-component="ScriptResults">
+            <ol className={statementLog} aria-label="Statements">
                 {statements.map((s, i) => (
                     <li key={i}>
                         {s.command} · {s.rowCount.toLocaleString("en-US")} {s.rowCount === 1 ? "row" : "rows"}
@@ -21,9 +27,14 @@ export function ScriptResults({ statements }: { statements: StatementResult[] })
                 ))}
             </ol>
             {sets.length > 1 && (
-                <div role="tablist" aria-label="Results" className="ux-result-tabs">
+                <div
+                    role="tablist"
+                    aria-label="Results"
+                    className="uidex:flex uidex:gap-[4px] uidex:overflow-x-auto uidex:p-[3px]"
+                >
                     {sets.map(({ statement, index }, i) => (
                         <button
+                            className={`${button} uidex:whitespace-nowrap uidex:aria-selected:border-current uidex:aria-selected:font-bold`}
                             type="button"
                             role="tab"
                             key={index}

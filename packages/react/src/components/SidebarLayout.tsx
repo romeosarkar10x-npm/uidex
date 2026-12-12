@@ -1,3 +1,4 @@
+import { button } from "./styles.js";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
 import type { Explorer } from "../store.js";
@@ -64,7 +65,7 @@ export function SidebarLayout({
     return (
         <div
             data-component="SidebarLayout"
-            className={"ux-layout" + (narrow ? " ux-narrow" : "") + (dragging ? " ux-dragging" : "")}
+            className="uidex:flex uidex:relative uidex:min-w-0 uidex:overflow-hidden uidex:h-[clamp(25rem,68vh,48rem)]"
             ref={root}
             onKeyDown={(e) => {
                 if (floating && e.key === "Escape") {
@@ -77,7 +78,7 @@ export function SidebarLayout({
             <button
                 type="button"
                 ref={toggle}
-                className="ux-toggle"
+                className={`${button} uidex:absolute uidex:z-4 uidex:top-[10px] uidex:left-[10px]`}
                 aria-expanded={visible}
                 title={visible ? "Hide tables" : "Show tables"}
                 aria-label={visible ? "Hide tables" : "Show tables"}
@@ -94,15 +95,32 @@ export function SidebarLayout({
             {floating && (
                 <button
                     type="button"
-                    className="ux-shade"
+                    className="uidex:absolute uidex:inset-0 uidex:z-2 uidex:border-0 uidex:bg-[#172f4255] uidex:cursor-pointer"
                     aria-label="Dismiss tables"
                     tabIndex={-1}
                     onClick={dismiss}
                 />
             )}
-            <div className="ux-sidebar-spacer" aria-hidden="true" style={{ width: visible && !narrow ? width : 0 }} />
             <div
-                className="ux-sidebar"
+                className={
+                    "uidex:flex-none uidex:max-w-1/2" +
+                    " " +
+                    (dragging
+                        ? ""
+                        : "uidex:motion-safe:transition-[width] uidex:motion-safe:duration-[180ms] uidex:motion-safe:ease-out")
+                }
+                aria-hidden="true"
+                style={{ width: visible && !narrow ? width : 0 }}
+            />
+            <div
+                className={[
+                    "uidex:flex-none uidex:bg-soft uidex:absolute uidex:inset-y-0 uidex:left-0 uidex:z-3 uidex:aria-hidden:translate-x-[calc(-100%_-_8px)] uidex:aria-hidden:pointer-events-none uidex:[border-right:1px_solid_var(--uidex-color-line)]",
+                    narrow ? "uidex:max-w-[calc(100%_-_38px)] uidex:shadow-[4px_0_12px_#14232c22]" : "uidex:max-w-1/2",
+                    !dragging &&
+                        "uidex:motion-safe:transition-transform uidex:motion-safe:duration-[180ms] uidex:motion-safe:ease-out",
+                ]
+                    .filter(Boolean)
+                    .join(" ")}
                 aria-hidden={!visible}
                 ref={(node) => {
                     if (node) node.inert = !visible;
@@ -117,7 +135,7 @@ export function SidebarLayout({
                     }}
                 />
                 <div
-                    className="ux-resizer"
+                    className="uidex:absolute uidex:right-[-4px] uidex:inset-y-0 uidex:w-[8px] uidex:cursor-col-resize uidex:touch-none uidex:z-3 uidex:hover:bg-[#17615140] uidex:focus-visible:bg-[#17615140]"
                     role="separator"
                     tabIndex={0}
                     aria-label="Resize the tables"
@@ -159,7 +177,10 @@ export function SidebarLayout({
                 />
             </div>
             <div
-                className={"ux-console" + (visible && !narrow ? "" : " ux-offset")}
+                className={
+                    "uidex:flex uidex:min-w-0 uidex:flex-col uidex:flex-1" +
+                    (visible && !narrow ? "" : " uidex:[&>header]:pl-[52px]")
+                }
                 ref={(node) => {
                     if (node) node.inert = floating;
                 }}

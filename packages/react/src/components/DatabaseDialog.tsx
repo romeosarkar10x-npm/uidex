@@ -1,3 +1,4 @@
+import { surface } from "./styles.js";
 import { IconButton } from "./IconButton.js";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { CloseIcon } from "../icons.js";
@@ -35,7 +36,13 @@ export function DatabaseDialog({
         <dialog
             data-component="DatabaseDialog"
             ref={ref}
-            className={"ux-dialog" + (support.ok ? " ux-supported" : "")}
+            className={[
+                surface,
+                "uidex:p-0 uidex:w-[min(72rem,calc(100%_-_2rem))] uidex:max-h-[90dvh] uidex:backdrop:bg-[#10222f88] uidex:[&>[data-component=DatabaseExplorer]]:flex uidex:[&>[data-component=DatabaseExplorer]]:flex-col uidex:[&>[data-component=DatabaseExplorer]]:flex-1 uidex:[&>[data-component=DatabaseExplorer]]:min-h-0 uidex:[&>[data-component=DatabaseExplorer]]:border-0 uidex:[&_[data-component=SidebarLayout]]:flex-1 uidex:[&_[data-component=SidebarLayout]]:min-h-0 uidex:border uidex:border-solid uidex:border-line",
+                support.ok && "uidex:open:h-[85dvh] uidex:open:flex uidex:open:flex-col",
+            ]
+                .filter(Boolean)
+                .join(" ")}
             aria-labelledby={title}
             onCancel={(e) => {
                 e.preventDefault();
@@ -51,14 +58,25 @@ export function DatabaseDialog({
         >
             {open && (
                 <>
-                    <header>
-                        <h1 id={title}>Database</h1>
+                    <header className="uidex:flex uidex:items-center uidex:gap-[8px] uidex:py-[10px] uidex:px-[16px] uidex:[border-bottom:1px_solid_var(--uidex-color-line)]">
+                        <h1
+                            className="uidex:m-0 uidex:text-[1.15rem] uidex:font-[650] uidex:tracking-[-0.02em] uidex:mr-auto"
+                            id={title}
+                        >
+                            Database
+                        </h1>
                         {headerActions}
                         <IconButton label="Close" onClick={onClose}>
                             <CloseIcon />
                         </IconButton>
                     </header>
-                    {support.ok ? <DatabaseExplorer {...props} /> : <p role="alert">{support.reason}</p>}
+                    {support.ok ? (
+                        <DatabaseExplorer {...props} />
+                    ) : (
+                        <p className="uidex:px-[16px]" role="alert">
+                            {support.reason}
+                        </p>
+                    )}
                 </>
             )}
         </dialog>

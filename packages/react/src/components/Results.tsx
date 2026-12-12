@@ -1,3 +1,4 @@
+import { statementLog } from "./styles.js";
 import { StatusNote } from "./StatusNote.js";
 import { IconButton } from "./IconButton.js";
 import { useStore } from "zustand";
@@ -23,7 +24,11 @@ export function Results({ explorer }: { explorer: Explorer }) {
               : null;
     if (problem)
         return (
-            <pre data-component="Results" className="ux-problem" role="alert">
+            <pre
+                data-component="Results"
+                className="uidex:bg-[#fff3f2] uidex:text-[#742821] uidex:[border-left:3px_solid_#ac3737] uidex:whitespace-pre-wrap uidex:overflow-auto uidex:max-h-[15rem] uidex:wrap-anywhere uidex:py-[8px] uidex:px-[12px] uidex:mx-0 uidex:my-[8px]"
+                role="alert"
+            >
                 {problem.kind === "database" ? "ERROR: " : ""}
                 {problem.message}
                 {problem.rolledBack && problem.kind !== "outcomeUnknown" && "\nThe transaction was rolled back."}
@@ -34,8 +39,8 @@ export function Results({ explorer }: { explorer: Explorer }) {
             {status && <StatusNote>{status}</StatusNote>}
             {statements && <ScriptResults statements={statements} />}
             {last && page && (
-                <div className="ux-results">
-                    <ol aria-label="Statements">
+                <div>
+                    <ol className={statementLog} aria-label="Statements">
                         <li>
                             {affected != null
                                 ? affected.toLocaleString("en-US") +
@@ -52,7 +57,7 @@ export function Results({ explorer }: { explorer: Explorer }) {
                         <ResultGrid key={page.number} data={page.data} offset={page.offset} />
                     )}
                     {(pages.length > 1 || !last.data.done) && (
-                        <div className="ux-pager">
+                        <div className="uidex:flex uidex:flex-wrap uidex:items-center uidex:gap-[8px] uidex:my-[12px] uidex:justify-end">
                             <IconButton
                                 label="Previous page"
                                 disabled={current === (pages[0]?.number ?? 1)}

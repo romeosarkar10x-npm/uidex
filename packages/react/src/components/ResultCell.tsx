@@ -1,6 +1,11 @@
 import type { Cell } from "@uidex-kit/protocol";
 export function ResultCell({ cell }: { cell: Cell }) {
-    if (cell === null) return <i data-component="ResultCell">null</i>;
+    if (cell === null)
+        return (
+            <i className="uidex:text-muted" data-component="ResultCell">
+                null
+            </i>
+        );
     const text = typeof cell === "object" ? cell.value : String(cell);
     return (
         <span

@@ -24,7 +24,11 @@ export function QueryTimer({ explorer }: { explorer: Explorer }) {
     }, [started, elapsed]);
     if (started === null) return null;
     return (
-        <small data-component="QueryTimer" aria-live="off">
+        <small
+            className="uidex:ml-auto uidex:@max-[481px]:ml-0 uidex:text-muted"
+            data-component="QueryTimer"
+            aria-live="off"
+        >
             {elapsed === null ? "Running" : stopped ? "Stopped after" : "Took"}{" "}
             {duration(elapsed ?? Math.max(0, now - started))}
         </small>

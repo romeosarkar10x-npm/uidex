@@ -1,3 +1,7 @@
+@import "tailwindcss/theme.css" layer(theme) prefix(demo);
+@import "tailwindcss/utilities.css" prefix(demo) source(none);
+@source "./main.tsx";
+
 :root {
     font-family: "Work Sans", system-ui, sans-serif;
     color: #142336;
@@ -5,77 +9,4 @@
 }
 body {
     margin: 0;
-}
-.playground {
-    max-width: 88rem;
-    margin: auto;
-    padding: clamp(1rem, 4vw, 3rem);
-}
-.page-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    flex-wrap: wrap;
-    margin-bottom: 1.5rem;
-}
-.page-heading h1 {
-    margin: 0;
-    font-size: clamp(1.6rem, 4vw, 2.4rem);
-    letter-spacing: -0.04em;
-}
-.endpoint {
-    display: grid;
-    gap: 1.25rem;
-    max-width: 26rem;
-    padding: clamp(1rem, 4vw, 2rem);
-    background: white;
-    border: 1px solid #ccd4dd;
-    border-radius: 0;
-}
-.endpoint h2 {
-    margin: 0;
-    font-size: 1.2rem;
-}
-.endpoint label {
-    display: grid;
-    gap: 0.4rem;
-    font-weight: 550;
-}
-.endpoint input,
-.endpoint button,
-.page-heading button {
-    font: inherit;
-    min-height: 2.75rem;
-    border-radius: 0;
-    padding: 0.5rem 0.75rem;
-    box-sizing: border-box;
-}
-.endpoint input {
-    width: 100%;
-    border: 1px solid #758393;
-}
-.endpoint button,
-.page-heading button {
-    cursor: pointer;
-    background: #184471;
-    color: white;
-    border: 0;
-    font-weight: 600;
-}
-.endpoint button:hover,
-.page-heading button:hover {
-    background: #103659;
-}
-.endpoint button:disabled {
-    cursor: wait;
-}
-.endpoint p {
-    margin: 0;
-    color: #962a24;
-}
-.endpoint :focus-visible,
-.page-heading :focus-visible {
-    outline: 3px solid #286ca6;
-    outline-offset: 3px;
 }

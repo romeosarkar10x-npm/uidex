@@ -1,3 +1,4 @@
+import { field, panelHeader, tableAction } from "./styles.js";
 import { IconButton } from "./IconButton.js";
 import { useMemo, useState } from "react";
 import { useStore } from "zustand";
@@ -36,10 +37,15 @@ export function TableList({ explorer, onPick }: { explorer: Explorer; onPick: ()
         onPick();
     }
     return (
-        <aside data-component="TableList" aria-label="The database's tables">
-            <header>
+        <aside
+            className="uidex:flex uidex:flex-col uidex:h-full uidex:min-w-0"
+            data-component="TableList"
+            aria-label="The database's tables"
+        >
+            <header className={`${panelHeader} uidex:pl-[52px]`}>
                 {count > 0 ? (
                     <input
+                        className={`${field} uidex:w-full uidex:min-w-0 uidex:p-[5px]`}
                         type="search"
                         aria-label="Filter the tables by name"
                         placeholder="Filter tables"
@@ -52,6 +58,7 @@ export function TableList({ explorer, onPick }: { explorer: Explorer; onPick: ()
                     <strong>Tables</strong>
                 )}
                 <IconButton
+                    className="uidex:ml-auto"
                     label="Refresh the tables"
                     title="Refresh the tables"
                     disabled={!enabled || refreshing}
@@ -60,7 +67,7 @@ export function TableList({ explorer, onPick }: { explorer: Explorer; onPick: ()
                     <RefreshIcon />
                 </IconButton>
             </header>
-            <div className="ux-table-list">
+            <div className="uidex:flex-1 uidex:min-h-0 uidex:overflow-auto uidex:px-[8px] uidex:py-[12px] uidex:[&_p]:m-0">
                 {problem ? (
                     <p role="alert">{problem}</p>
                 ) : !enabled ? (
@@ -72,18 +79,23 @@ export function TableList({ explorer, onPick }: { explorer: Explorer; onPick: ()
                 ) : (
                     groups.map(({ schema, tables }) => (
                         <section key={schema} aria-label={"Schema " + schema}>
-                            {headings && <h3>{schema}</h3>}
+                            {headings && (
+                                <h3 className="uidex:m-0 uidex:py-[4px] uidex:px-[6px] uidex:wrap-anywhere">
+                                    {schema}
+                                </h3>
+                            )}
                             <section aria-label="Tables">
-                                <h4>
-                                    Tables <span>{tables.length}</span>
+                                <h4 className="uidex:m-0 uidex:uppercase uidex:text-[11px] uidex:tracking-[0.08em] uidex:text-muted uidex:p-[8px]">
+                                    Tables <span className="uidex:ml-[4px]">{tables.length}</span>
                                 </h4>
                                 {tables.map(([name, cols]) => {
                                     const id = JSON.stringify([schema, name]);
                                     const open = expanded.has(id);
                                     return (
                                         <div key={id}>
-                                            <div className="ux-table-row">
+                                            <div className="uidex:flex">
                                                 <IconButton
+                                                    variant="table"
                                                     label={(open ? "Hide" : "Show") + " the columns of " + name}
                                                     aria-expanded={open}
                                                     title={open ? "Hide the columns" : "Show the columns"}
@@ -99,6 +111,7 @@ export function TableList({ explorer, onPick }: { explorer: Explorer; onPick: ()
                                                     {open ? <ChevronDownIcon /> : <ChevronRightIcon />}
                                                 </IconButton>
                                                 <button
+                                                    className={`${tableAction} uidex:block! uidex:flex-1 uidex:text-left uidex:truncate uidex:font-code!`}
                                                     type="button"
                                                     title="Put a query of it in the SQL"
                                                     onClick={() => {
@@ -109,9 +122,13 @@ export function TableList({ explorer, onPick }: { explorer: Explorer; onPick: ()
                                                 </button>
                                             </div>
                                             {open && (
-                                                <ul aria-label={"Columns of " + name}>
+                                                <ul
+                                                    className="uidex:m-0 uidex:list-none uidex:pl-[22px] uidex:pr-[4px]"
+                                                    aria-label={"Columns of " + name}
+                                                >
                                                     {cols.map((c) => (
                                                         <li
+                                                            className="uidex:flex uidex:gap-[4px] uidex:py-[3px] uidex:font-code uidex:text-[13px] uidex:leading-[1.5]"
                                                             key={c.column}
                                                             title={[
                                                                 c.column,
@@ -120,19 +137,26 @@ export function TableList({ explorer, onPick }: { explorer: Explorer; onPick: ()
                                                                 ...(c.primaryKey ? ["primary key"] : []),
                                                             ].join(" · ")}
                                                         >
-                                                            <span>{c.column}</span>
+                                                            <span className="uidex:truncate">{c.column}</span>
                                                             {c.primaryKey && (
                                                                 <PrimaryKeyIcon
-                                                                    className="ux-primary-key"
+                                                                    className="uidex:self-center uidex:text-[#865714]"
                                                                     role="img"
                                                                     aria-label="Primary key"
                                                                     title="Primary key"
                                                                 />
                                                             )}
                                                             {!c.nullable && !c.primaryKey && (
-                                                                <abbr title="NOT NULL">NN</abbr>
+                                                                <abbr
+                                                                    className="uidex:font-interface uidex:text-[10px] uidex:text-muted"
+                                                                    title="NOT NULL"
+                                                                >
+                                                                    NN
+                                                                </abbr>
                                                             )}
-                                                            <small>{c.dataType}</small>
+                                                            <small className="uidex:truncate uidex:ml-auto uidex:max-w-1/2 uidex:text-[12px] uidex:text-muted">
+                                                                {c.dataType}
+                                                            </small>
                                                         </li>
                                                     ))}
                                                 </ul>
@@ -145,7 +169,7 @@ export function TableList({ explorer, onPick }: { explorer: Explorer; onPick: ()
                     ))
                 )}
             </div>
-            <footer>
+            <footer className="uidex:px-[12px] uidex:py-[8px] uidex:text-muted uidex:[border-top:1px_solid_var(--uidex-color-line)]">
                 {problem
                     ? "Can't be listed"
                     : refreshing && !count

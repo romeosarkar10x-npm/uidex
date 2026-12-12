@@ -53,7 +53,8 @@ on pull requests.
 Keep reusable UI in `packages/react/src/components/`. Give each rendered component root a
 `data-component` attribute matching its exported or local component name, including conditional root elements.
 Import icons from the shared `icons` module. Use square corners across UIDEX components and examples.
-Compile prefixed Tailwind utilities in the React package and leave Preflight disabled so host pages retain their styles.
+Apply prefixed Tailwind utilities through JSX className props. Share repeated utility strings across controls.
+Compile the React library’s stylesheet at build time with Preflight disabled so host pages retain their styles.
 
 ## Contracts and connection modes
 
