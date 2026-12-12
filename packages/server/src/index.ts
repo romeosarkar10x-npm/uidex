@@ -101,8 +101,20 @@ export function attachDispatcher(
             ),
         ),
         "connection.open": bind(methods["connection.open"].params, open),
-        "query.execute": bind(methods["query.execute"].params, ({ connectionId, sql }) =>
-            withConnection(connectionId, (driver) => driver.execute(sql)),
+        "query.execute": bind(methods["query.execute"].params, ({ connectionId, sql, script }) =>
+            withConnection(connectionId, (driver) =>
+                script && !driver.capabilities.scripts
+                    ? errAsync({ kind: "invalidRequest", message: "Scripts unavailable" })
+                    : driver.execute(sql, script),
+            ),
+        ),
+        "query.scriptResult": bind(methods["query.scriptResult"].params, ({ connectionId, queryId }) =>
+            withConnection(
+                connectionId,
+                (driver) =>
+                    driver.scriptResult?.(queryId) ??
+                    errAsync({ kind: "invalidRequest", message: "Scripts unavailable" }),
+            ),
         ),
         "query.fetch": bind(methods["query.fetch"].params, ({ connectionId, queryId, limit }) =>
             withConnection(connectionId, (driver) => driver.fetch(queryId, limit ?? 100)),
@@ -147,7 +159,8 @@ export function attachDispatcher(
         }
         try {
             const result = await handlers[method as Method](params);
-            if (result.isErr()) transport.send(errorResponse(id, result.error.kind, result.error.message));
+            if (result.isErr())
+                transport.send(errorResponse(id, result.error.kind, result.error.message, result.error.rolledBack));
             else transport.send({ jsonrpc: "2.0", id, result: result.value });
         } catch {
             transport.send(errorResponse(id, "internal", "Request failed"));

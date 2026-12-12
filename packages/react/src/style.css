@@ -463,3 +463,21 @@
         margin-left: 0;
     }
 }
+
+.ux-result-tabs {
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    padding: 3px;
+}
+.ux-result-tabs button {
+    white-space: nowrap;
+}
+.ux-result-tabs [aria-selected="true"] {
+    border-color: currentColor;
+    font-weight: bold;
+}
+.ux-results ol {
+    max-height: 8rem;
+    overflow: auto;
+}

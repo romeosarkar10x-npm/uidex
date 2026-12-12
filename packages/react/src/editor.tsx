@@ -61,6 +61,7 @@ function Timer({ explorer }: { explorer: Explorer }) {
 export function SqlEditor({ explorer }: { explorer: Explorer }) {
     const draft = useStore(explorer.store, (s) => s.draft);
     const enabled = useStore(explorer.store, (s) => !!s.connection?.capabilities.execute);
+    const scripts = useStore(explorer.store, (s) => !!s.connection?.capabilities.scripts);
     const phase = useStore(explorer.store, (s) => s.phase);
     const busy = ["executing", "fetching", "more", "stopping"].includes(phase);
     const instructions = useId();
@@ -73,10 +74,14 @@ export function SqlEditor({ explorer }: { explorer: Explorer }) {
     const selected = !!selectionText.trim();
     const part = ranges.filter((s) => s.from <= selection.to).at(-1);
     const target = selected ? selectionText : part ? draft.slice(part.from, part.to) : "";
-    const currentAllowed = selected ? statementRanges(selectionText).length === 1 : !!target;
+    const multiSelection = selected && statementRanges(selectionText).length !== 1;
+    const currentAllowed = !!target && (!multiSelection || scripts);
+    const allAllowed = !!draft.trim() && (scripts || ranges.length === 1);
+    const mac = /Mac|iPhone|iPad/.test(navigator.userAgent);
+    const shortcut = mac ? "⌘Enter" : "Ctrl+Enter";
     const run = (all: boolean) => {
-        if (!enabled || busy || (all ? ranges.length !== 1 : !currentAllowed)) return;
-        void explorer.run(all ? draft : target);
+        if (!enabled || busy || (all ? !allAllowed : !currentAllowed)) return;
+        void explorer.run(all ? draft : target, scripts && (all || multiSelection));
     };
     const trigger = useRef(run);
     trigger.current = run;
@@ -183,8 +188,7 @@ export function SqlEditor({ explorer }: { explorer: Explorer }) {
         <>
             <span className="ux-sr" id={instructions}>
                 Command or Control and Enter runs the selection or the statement at the cursor. With Shift, it runs the
-                whole editor when it contains one statement. Tab indents. To move focus out of the editor, press Escape,
-                then Tab.
+                whole editor as one transaction. Tab indents. To move focus out of the editor, press Escape, then Tab.
             </span>
             <div className="ux-editor" ref={container} />
             <div className="ux-actions">
@@ -199,6 +203,7 @@ export function SqlEditor({ explorer }: { explorer: Explorer }) {
                             className="ux-primary"
                             type="button"
                             disabled={!enabled || !currentAllowed}
+                            title={`Runs ${selected ? "the selected SQL" : "the statement at the cursor"} (${shortcut})`}
                             onClick={() => {
                                 run(false);
                             }}
@@ -208,8 +213,8 @@ export function SqlEditor({ explorer }: { explorer: Explorer }) {
                         </button>
                         <button
                             type="button"
-                            disabled={!enabled || ranges.length !== 1}
-                            title="Runs the whole editor when it contains one statement"
+                            disabled={!enabled || !allAllowed}
+                            title={`Runs all the SQL, as one transaction (${mac ? "⌘⇧Enter" : "Ctrl+Shift+Enter"})`}
                             onClick={() => {
                                 run(true);
                             }}
@@ -220,7 +225,9 @@ export function SqlEditor({ explorer }: { explorer: Explorer }) {
                 )}
                 <Timer explorer={explorer} />
             </div>
-            {ranges.length > 1 && <small>Run one statement at a time. Place the cursor in the statement to run.</small>}
+            {!scripts && ranges.length > 1 && (
+                <small>Run one statement at a time. Place the cursor in the statement to run.</small>
+            )}
         </>
     );
 }

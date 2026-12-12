@@ -38,7 +38,7 @@ export function postgresDriver(config: pg.ClientConfig, options: { queryIdleMs?:
                 }
                 return {
                     ...queries.operations,
-                    capabilities: { catalog: true, execute: true },
+                    capabilities: { catalog: true, execute: true, scripts: true },
                     catalog() {
                         return ResultAsync.fromPromise(
                             client.query(catalogSql).then(({ rows }) => catalogColumnSchema.array().parse(rows)),

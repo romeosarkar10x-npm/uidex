@@ -101,6 +101,69 @@ test("executes, pages, cancels and releases queries over the public RPC contract
     expect((await db.pool.query("SELECT title FROM demo.books WHERE id=1")).rows).toEqual([
         { title: "A Wizard of Earthsea!!" },
     ]);
+    async function script(sql: string) {
+        const handle = (await client.request("query.execute", { connectionId, sql, script: true }))._unsafeUnwrap();
+        return client.request("query.scriptResult", { connectionId, ...handle });
+    }
+    const before = async () => (await db.pool.query<{ title: string }>("SELECT title FROM demo.books WHERE id=1")).rows;
+    const original = await before();
+    const write = "UPDATE demo.books SET title='atomic' WHERE id=1";
+    const failure = (await script(write + "; SELECT 1/0"))._unsafeUnwrapErr();
+    expect(failure.kind).toBe("database");
+    expect(failure.message).toContain("Statement 2");
+    expect(failure.rolledBack).toBe(true);
+    expect(await before()).toEqual(original);
+    const cancel = (
+        await client.request("query.execute", { connectionId, sql: write + "; SELECT pg_sleep(30)", script: true })
+    )._unsafeUnwrap();
+    const waiting = client.request("query.scriptResult", { connectionId, ...cancel });
+    await expect
+        .poll(
+            async () =>
+                (
+                    await db.pool.query(
+                        "SELECT 1 FROM pg_stat_activity WHERE usename='uidex_writer' AND wait_event='PgSleep'",
+                    )
+                ).rowCount,
+        )
+        .toBe(1);
+    (await client.request("query.cancel", { connectionId, ...cancel }))._unsafeUnwrap();
+    expect((await waiting)._unsafeUnwrapErr().kind).toBe("cancellation");
+    expect(await before()).toEqual(original);
+    const result = (
+        await script(
+            "SELECT '😀;λ'; /* ; */ " +
+                write +
+                "; SELECT title FROM demo.books WHERE id=1; SELECT i FROM generate_series(1,2400) i;",
+        )
+    )._unsafeUnwrap();
+    expect(result.map((s) => [s.command, s.rowCount, s.truncated])).toEqual([
+        ["SELECT", 1, false],
+        ["UPDATE", 1, false],
+        ["SELECT", 1, false],
+        ["SELECT", 2400, true],
+    ]);
+    expect(result[0]?.rows).toEqual([["😀;λ"]]);
+    expect(result[2]?.rows).toEqual([["atomic"]]);
+    expect(result[3]?.rows).toHaveLength(500);
+    expect(await before()).toEqual([{ title: "atomic" }]);
+    expect((await script(" ; /* empty */ ;;"))._unsafeUnwrap()).toEqual([]);
+    expect(
+        (
+            await client.request("query.execute", { connectionId, script: true, sql: write + "; COMMIT" })
+        )._unsafeUnwrapErr().kind,
+    ).toBe("permission");
+    ({ connectionId } = (await client.request("connection.open", { profile: "demo" }))._unsafeUnwrap());
+    expect(
+        (
+            await client.request("query.execute", { connectionId, script: true, sql: "SELECT 1; " + write })
+        )._unsafeUnwrapErr().kind,
+    ).toBe("permission");
+    expect(
+        (
+            await script("SELECT 1; WITH changed AS (DELETE FROM demo.books RETURNING *) SELECT * FROM changed")
+        )._unsafeUnwrapErr().kind,
+    ).toBe("permission");
     const open = await execute("SELECT * FROM generate_series(1,10000)");
     (await client.request("query.close", { connectionId, ...open }))._unsafeUnwrap();
     await execute("SELECT pg_sleep(30)");

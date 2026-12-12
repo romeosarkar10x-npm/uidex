@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
 import {
     MAX_PAGE_BYTES,
+    MAX_PAGE_ROWS,
+    MAX_SCRIPT_STATEMENTS,
+    type StatementResult,
     queryIdSchema,
     type AccessMode,
     type Cell,
@@ -18,12 +21,14 @@ class QueryFailure extends Error {
     constructor(
         readonly kind: RpcError["kind"],
         message: string,
+        readonly rolledBack?: true,
     ) {
         super(message);
     }
 }
 function rpcError(cause: unknown): RpcError {
-    if (cause instanceof QueryFailure) return { kind: cause.kind, message: cause.message };
+    if (cause instanceof QueryFailure)
+        return { kind: cause.kind, message: cause.message, ...(cause.rolledBack && { rolledBack: true }) };
     if (cause instanceof pg.DatabaseError) {
         const kind =
             cause.code === "42501" || cause.code === "25006"
@@ -36,17 +41,22 @@ function rpcError(cause: unknown): RpcError {
     return { kind: "database", message: "PostgreSQL query failed" };
 }
 
-async function validate(sql: string, mode: AccessMode) {
-    const { stmts } = await parse(sql).catch(() => {
+async function statements(sql: string, mode: AccessMode, script: boolean) {
+    const { stmts = [] } = await parse(sql).catch(() => {
         throw new QueryFailure("invalidParams", "Invalid PostgreSQL statement");
     });
-    const node = stmts?.[0]?.stmt;
-    if (!node || stmts.length !== 1) throw new QueryFailure("invalidParams", "Execute one SQL statement at a time");
-    const allowed = ["SelectStmt", "InsertStmt", "UpdateStmt", "DeleteStmt", "MergeStmt"];
-    if (!allowed.some((key) => Object.hasOwn(node, key)))
-        throw new QueryFailure("permission", "Only queries and data changes are supported");
-    if (mode === "readOnly" && !Object.hasOwn(node, "SelectStmt"))
-        throw new QueryFailure("permission", "Connection is read-only");
+    if (!script && stmts.length !== 1) throw new QueryFailure("invalidParams", "Execute one SQL statement at a time");
+    if (stmts.length > MAX_SCRIPT_STATEMENTS)
+        throw new QueryFailure("invalidParams", `A run supports up to ${String(MAX_SCRIPT_STATEMENTS)} statements`);
+    const bytes = Buffer.from(sql);
+    return stmts.map(({ stmt, stmt_location = 0, stmt_len = 0 }) => {
+        const allowed = ["SelectStmt", "InsertStmt", "UpdateStmt", "DeleteStmt", "MergeStmt"];
+        if (!stmt || !allowed.some((key) => Object.hasOwn(stmt, key)))
+            throw new QueryFailure("permission", "Only queries and data changes are supported");
+        if (mode === "readOnly" && !Object.hasOwn(stmt, "SelectStmt"))
+            throw new QueryFailure("permission", "Connection is read-only");
+        return bytes.toString("utf8", stmt_location, stmt_len ? stmt_location + stmt_len : bytes.length);
+    });
 }
 
 function cell(value: string | null, typeId: number): Cell {
@@ -76,6 +86,7 @@ function read(cursor: Cursor<Row>, count: number) {
     return new Promise<{
         rows: Cell[][];
         columns: QueryPage["columns"];
+        command: string;
         complete: boolean;
         affectedRows: number | null;
     }>((resolve, reject) => {
@@ -88,6 +99,7 @@ function read(cursor: Cursor<Row>, count: number) {
             resolve({
                 columns,
                 rows: rows.map((row) => row.map((value, index) => cell(value, result.fields[index]?.dataTypeID ?? 0))),
+                command: result.command,
                 complete: Boolean(result.command),
                 affectedRows: result.command && result.command !== "SELECT" ? result.rowCount : null,
             });
@@ -117,8 +129,9 @@ export function queryOperations(config: pg.ClientConfig, mode: AccessMode, contr
         assertOpen() {
             if (this.ended) throw new QueryFailure("disconnect", "Connection closed");
         }
-        async start(sql: string) {
-            await validate(sql, mode);
+        script?: string[];
+        async start(sql: string, script: boolean) {
+            const parts = await statements(sql, mode, script);
             this.assertOpen();
             await this.client.connect();
             const pid = await this.client.query<{ pid: number }>("SELECT pg_backend_pid() AS pid");
@@ -126,13 +139,100 @@ export function queryOperations(config: pg.ClientConfig, mode: AccessMode, contr
             await this.client.query(mode === "readOnly" ? "BEGIN READ ONLY" : "BEGIN READ WRITE");
             this.assertOpen();
             // PostgreSQL sends text-format values, including exact decimal and timestamp representations.
-            this.cursor = this.client.query(
-                new Cursor<Row>(sql, [], { rowMode: "array", types: { getTypeParser: () => String } }),
-            );
-            this.batch = read(this.cursor, 1);
-            void this.batch.catch(() => undefined);
+            if (script) this.script = parts;
+            else {
+                this.cursor = this.openCursor(sql);
+                this.batch = read(this.cursor, 1);
+                void this.batch.catch(() => undefined);
+            }
             this.arm();
             return { queryId: this.id };
+        }
+        openCursor(sql: string) {
+            return this.client.query(
+                new Cursor<Row>(sql, [], { rowMode: "array", types: { getTypeParser: () => String } }),
+            );
+        }
+        async commit() {
+            this.assertOpen();
+            try {
+                await this.client.query("COMMIT");
+            } catch (cause) {
+                if (mode === "readWrite" && !(cause instanceof pg.DatabaseError && cause.severity === "ERROR"))
+                    throw new QueryFailure(
+                        "outcomeUnknown",
+                        "Connection lost during commit. Inspect the database before retrying.",
+                    );
+                throw cause;
+            }
+            this.pid = 0;
+            // The server has acknowledged the commit. Cleanup cannot change its outcome.
+            await this.stop().catch(() => undefined);
+        }
+        async collect() {
+            if (!this.script || this.fetching)
+                throw new QueryFailure("invalidRequest", "Script unavailable or already being collected");
+            this.fetching = true;
+            clearTimeout(this.timer);
+            const results: StatementResult[] = [];
+            let bytes = 2;
+            try {
+                for (const sql of this.script) {
+                    this.assertOpen();
+                    const cursor = this.openCursor(sql);
+                    let batch = await read(cursor, 16);
+                    const statement: StatementResult = {
+                        command: "",
+                        rowCount: 0,
+                        rows: [],
+                        columns: batch.columns,
+                        truncated: false,
+                    };
+                    // Reserve room for the command tag and final count before retaining any rows.
+                    bytes += Buffer.byteLength(JSON.stringify(statement)) + 64;
+                    if (bytes > MAX_PAGE_BYTES)
+                        throw new QueryFailure("database", "Script results exceed the size limit");
+                    for (;;) {
+                        for (const row of batch.rows) {
+                            statement.rowCount++;
+                            if (statement.truncated) continue;
+                            const size = Buffer.byteLength(JSON.stringify(row)) + 1;
+                            if (statement.rows.length === MAX_PAGE_ROWS || bytes + size > MAX_PAGE_BYTES)
+                                statement.truncated = true;
+                            else {
+                                bytes += size;
+                                statement.rows.push(row);
+                            }
+                        }
+                        if (batch.complete) break;
+                        this.assertOpen();
+                        batch = await read(cursor, 16);
+                    }
+                    statement.command = batch.command;
+                    if (!statement.columns.length) statement.rowCount = batch.affectedRows ?? 0;
+                    results.push(statement);
+                }
+                await this.commit();
+                return results;
+            } catch (error) {
+                const unknown = error instanceof QueryFailure && error.kind === "outcomeUnknown";
+                const rolledBack =
+                    !this.ended &&
+                    !unknown &&
+                    (await this.client.query("ROLLBACK").then(
+                        () => true,
+                        () => false,
+                    ));
+                const cancelled = this.ended;
+                await this.stop().catch(() => undefined);
+                if (cancelled && !unknown) throw new QueryFailure("cancellation", "Script cancelled");
+                const failure = rpcError(error);
+                const message =
+                    results.length < this.script.length
+                        ? `Statement ${String(results.length + 1)}: ${failure.message}`
+                        : failure.message;
+                throw new QueryFailure(failure.kind, message, rolledBack || undefined);
+            }
         }
         arm() {
             clearTimeout(this.timer);
@@ -181,26 +281,12 @@ export function queryOperations(config: pg.ClientConfig, mode: AccessMode, contr
                         this.delivered++;
                         batch.rows.shift();
                     } else if (batch.complete) {
-                        try {
-                            await this.client.query("COMMIT");
-                        } catch (cause) {
-                            if (
-                                mode === "readWrite" &&
-                                !(cause instanceof pg.DatabaseError && cause.severity === "ERROR")
-                            )
-                                throw new QueryFailure(
-                                    "outcomeUnknown",
-                                    "Connection lost during commit. Inspect the database before retrying.",
-                                );
-                            throw cause;
-                        }
+                        await this.commit();
                         page.done = true;
                         page.affectedRows =
                             batch.affectedRows === null || page.columns.length === 0
                                 ? batch.affectedRows
                                 : this.delivered;
-                        this.pid = 0;
-                        await this.stop();
                         break;
                     } else {
                         this.batch = read(this.cursor, Math.min(32, limit - page.rows.length));
@@ -220,19 +306,25 @@ export function queryOperations(config: pg.ClientConfig, mode: AccessMode, contr
             }
         }
     }
-    const operations: Pick<DriverConnection, "execute" | "fetch" | "closeQuery"> = {
-        execute(sql) {
+    const operations: Pick<DriverConnection, "execute" | "scriptResult" | "fetch" | "closeQuery"> = {
+        execute(sql, script = false) {
             if (closed || queries.size >= 4)
                 return errAsync({ kind: "invalidRequest", message: "Connection closed or query limit reached" });
             const query = new Execution();
             queries.set(query.id, query);
             return ResultAsync.fromPromise(
-                query.start(sql).catch(async (cause: unknown) => {
+                query.start(sql, script).catch(async (cause: unknown) => {
                     await query.stop().catch(() => undefined);
                     throw cause;
                 }),
                 rpcError,
             );
+        },
+        scriptResult(id) {
+            const query = queries.get(id);
+            return query
+                ? ResultAsync.fromPromise(query.collect(), rpcError)
+                : errAsync({ kind: "permission", message: "Query is unavailable" });
         },
         fetch(id, limit) {
             const query = queries.get(id);

@@ -3,7 +3,14 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { DatabaseClient } from "@uidex-kit/client";
-import { PROTOCOL_VERSION, requestSchema, type Method, type QueryPage } from "@uidex-kit/protocol";
+import {
+    PROTOCOL_VERSION,
+    errorResponse,
+    requestSchema,
+    type RpcError,
+    type Method,
+    type QueryPage,
+} from "@uidex-kit/protocol";
 import { createMemoryTransport } from "@uidex-kit/transport-memory";
 import { DatabaseDialog, DatabaseExplorer } from "../src/index.js";
 import { createExplorer } from "../src/store.js";
@@ -26,6 +33,7 @@ function fixture() {
     const client = new DatabaseClient(transport);
     const calls: { method: string; params: unknown }[] = [];
     const pages: QueryPage[] = [];
+    const failures = new Map<string, RpcError>();
     const pending = new Map<string, () => void>();
     const hold = new Set<Method>();
     const page = (n: number, done = true): QueryPage => ({
@@ -42,18 +50,33 @@ function fixture() {
         const { method, params, id } = request;
         calls.push({ method, params });
         function reply() {
+            const failure = failures.get(method);
+            if (failure) {
+                server.send(errorResponse(id, failure.kind, failure.message, failure.rolledBack));
+                return;
+            }
             const results: Record<Method, () => unknown> = {
                 initialize: () => ({ version: PROTOCOL_VERSION, sessionId: crypto.randomUUID() }),
                 "profiles.list": () => [{ name: "local", modes: ["readOnly", "readWrite"] }],
                 "connection.open": () => ({
                     connectionId: crypto.randomUUID(),
                     mode: typeof params === "object" && params && "mode" in params ? params.mode : "readOnly",
-                    capabilities: { catalog: true, execute: true },
+                    capabilities: { catalog: true, execute: true, scripts: true },
                 }),
                 "catalog.list": () => [
                     { schema: "sales", table: "Order Events", column: "id", dataType: "integer", nullable: false },
                 ],
                 "query.execute": () => ({ queryId: crypto.randomUUID() }),
+                "query.scriptResult": () => [
+                    { command: "UPDATE", rowCount: 1, rows: [], columns: [], truncated: false },
+                    ...["first", "second"].map((value) => ({
+                        command: "SELECT",
+                        rowCount: 1,
+                        rows: [[value]],
+                        columns: [{ name: "label", typeId: 25 }],
+                        truncated: false,
+                    })),
+                ],
                 "query.fetch": () => pages.shift() ?? page(0),
                 "query.close": () => null,
                 "query.cancel": () => null,
@@ -64,7 +87,7 @@ function fixture() {
         if (hold.delete(method as Method)) pending.set(method, reply);
         else reply();
     });
-    return { client, server, calls, page, pages, hold, pending };
+    return { client, server, calls, page, pages, hold, pending, failures };
 }
 async function started(f: ReturnType<typeof fixture>) {
     const e = createExplorer(f.client, "select 1");
@@ -129,6 +152,71 @@ describe("DatabaseExplorer", () => {
         expect(f.calls.some((c) => c.method === "query.cancel")).toBe(true);
         root.unmount();
         f.client.dispose();
+    });
+    it.each(["inline", "modal"])("runs a whole script and navigates its statement results in %s", async (surface) => {
+        const f = fixture();
+        const initialSql = "UPDATE t SET n=1; SELECT 'first'; SELECT 'second';";
+        const props = { client: f.client, initialSql };
+        const root = render(
+            surface === "modal" ? (
+                <DatabaseDialog {...props} open onClose={() => {}} />
+            ) : (
+                <DatabaseExplorer {...props} />
+            ),
+        );
+        const runAll = await screen.findByRole("button", { name: "Run all" });
+        await waitFor(() => {
+            expect(runAll.hasAttribute("disabled")).toBe(false);
+        });
+        if (surface === "modal") fireEvent.click(runAll);
+        else
+            fireEvent.keyDown(screen.getByRole("textbox"), {
+                key: "Enter",
+                keyCode: 13,
+                ctrlKey: true,
+                shiftKey: true,
+            });
+        const tabs = await screen.findAllByRole("tab");
+        expect(tabs.map((t) => t.textContent)).toEqual(["2 · SELECT 1", "3 · SELECT 1"]);
+        expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toContain("UPDATE · 1 row");
+        expect(screen.getByRole("cell", { name: "first" })).toBeTruthy();
+        fireEvent.keyDown(screen.getByRole("tab", { selected: true }), { key: "ArrowRight" });
+        expect(screen.getByRole("cell", { name: "second" })).toBeTruthy();
+        expect(f.calls.filter((c) => c.method === "query.execute").map((c) => c.params)).toEqual([
+            expect.objectContaining({ sql: initialSql, script: true }),
+        ]);
+        root.unmount();
+        f.client.dispose();
+    });
+    it("reports confirmed rollback and preserves an unknown write outcome on disconnect", async () => {
+        const f = fixture();
+        const root = render(<DatabaseExplorer client={f.client} initialSql="UPDATE t SET n=1; SELECT 1/0;" />);
+        const choice = await screen.findByRole("combobox");
+        await waitFor(() => {
+            expect(choice.hasAttribute("disabled")).toBe(false);
+        });
+        fireEvent.change(choice, { target: { value: "1" } });
+        await waitFor(() => {
+            expect((choice as HTMLSelectElement).value).toBe("1");
+        });
+        f.failures.set("query.scriptResult", {
+            kind: "database",
+            message: "Statement 2: division by zero",
+            rolledBack: true,
+        });
+        fireEvent.click(screen.getByRole("button", { name: "Run all" }));
+        expect((await screen.findByRole("alert")).textContent).toContain("The transaction was rolled back.");
+        f.failures.clear();
+        f.hold.add("query.scriptResult");
+        fireEvent.click(screen.getByRole("button", { name: "Run all" }));
+        await waitFor(() => {
+            expect(f.pending.has("query.scriptResult")).toBe(true);
+        });
+        f.server.close();
+        const alert = await screen.findByRole("alert");
+        expect(alert.textContent).toContain("Inspect the database before retrying");
+        expect(alert.textContent).not.toContain("rolled back");
+        root.unmount();
     });
     it("discards an old connection's fetch response", async () => {
         const f = fixture();

@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import type { Cell, QueryPage } from "@uidex-kit/protocol";
+import type { Cell, QueryPage, StatementResult } from "@uidex-kit/protocol";
 import type { Explorer } from "./store.js";
 
 function Value({ cell }: { cell: Cell }) {
@@ -17,7 +17,15 @@ function Value({ cell }: { cell: Cell }) {
     );
 }
 
-function Grid({ data, offset }: { data: QueryPage; offset: number }) {
+function Grid({
+    data,
+    offset,
+    label = "Result",
+}: {
+    data: Pick<QueryPage, "columns" | "rows">;
+    offset: number;
+    label?: string;
+}) {
     const [first, setFirst] = useState(0);
     const rowHeight = 32;
     const start = Math.max(0, first - 3);
@@ -38,7 +46,7 @@ function Grid({ data, offset }: { data: QueryPage; offset: number }) {
                 setFirst(Math.floor(event.currentTarget.scrollTop / rowHeight));
             }}
         >
-            <table aria-label="Result" aria-rowcount={data.rows.length + 1}>
+            <table aria-label={label} aria-rowcount={data.rows.length + 1}>
                 <thead>
                     <tr>
                         <th scope="col">#</th>
@@ -73,7 +81,75 @@ function Grid({ data, offset }: { data: QueryPage; offset: number }) {
     );
 }
 
+function ScriptResults({ statements }: { statements: StatementResult[] }) {
+    const sets = statements
+        .map((statement, index) => ({ statement, index }))
+        .filter(({ statement }) => statement.columns.length);
+    const [selected, select] = useState(0);
+    const id = useId();
+    const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+    const current = sets[selected];
+    if (!statements.length) return <p>The SQL has no statements to run.</p>;
+    return (
+        <div className="ux-results">
+            <ol aria-label="Statements">
+                {statements.map((s, i) => (
+                    <li key={i}>
+                        {s.command} · {s.rowCount.toLocaleString("en-US")} {s.rowCount === 1 ? "row" : "rows"}
+                        {s.truncated && ` · the first ${s.rows.length.toLocaleString("en-US")} shown`}
+                    </li>
+                ))}
+            </ol>
+            {sets.length > 1 && (
+                <div role="tablist" aria-label="Results" className="ux-result-tabs">
+                    {sets.map(({ statement, index }, i) => (
+                        <button
+                            type="button"
+                            role="tab"
+                            key={index}
+                            id={`${id}-tab-${String(i)}`}
+                            aria-controls={`${id}-panel`}
+                            aria-selected={i === selected}
+                            tabIndex={i === selected ? 0 : -1}
+                            ref={(node) => {
+                                buttons.current[i] = node;
+                            }}
+                            onClick={() => {
+                                select(i);
+                            }}
+                            onKeyDown={(event) => {
+                                const target = {
+                                    ArrowRight: (i + 1) % sets.length,
+                                    ArrowLeft: (i + sets.length - 1) % sets.length,
+                                    Home: 0,
+                                    End: sets.length - 1,
+                                }[event.key];
+                                if (target === undefined) return;
+                                event.preventDefault();
+                                select(target);
+                                buttons.current[target]?.focus();
+                            }}
+                        >
+                            {index + 1} · {statement.command} <span>{statement.rowCount.toLocaleString("en-US")}</span>
+                        </button>
+                    ))}
+                </div>
+            )}
+            {current && (
+                <div
+                    role={sets.length > 1 ? "tabpanel" : undefined}
+                    id={`${id}-panel`}
+                    aria-labelledby={sets.length > 1 ? `${id}-tab-${String(selected)}` : undefined}
+                >
+                    <Grid key={selected} data={current.statement} offset={0} label={current.statement.command} />
+                </div>
+            )}
+        </div>
+    );
+}
+
 export function Results({ explorer }: { explorer: Explorer }) {
+    const statements = useStore(explorer.store, (s) => s.statements);
     const pages = useStore(explorer.store, (s) => s.pages);
     const current = useStore(explorer.store, (s) => s.page);
     const phase = useStore(explorer.store, (s) => s.phase);
@@ -93,6 +169,7 @@ export function Results({ explorer }: { explorer: Explorer }) {
             <pre className="ux-problem" role="alert">
                 {problem.kind === "database" ? "ERROR: " : ""}
                 {problem.message}
+                {problem.rolledBack && problem.kind !== "outcomeUnknown" && "\nThe transaction was rolled back."}
             </pre>
         );
     return (
@@ -102,6 +179,7 @@ export function Results({ explorer }: { explorer: Explorer }) {
                     {status}
                 </p>
             )}
+            {statements && <ScriptResults statements={statements} />}
             {last && page && (
                 <div className="ux-results">
                     <ol aria-label="Statements">

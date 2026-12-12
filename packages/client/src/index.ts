@@ -27,6 +27,7 @@ function decoder<T>(schema: { safeParse(value: unknown): { success: true; data: 
 const decode: { [M in Method]: (value: unknown) => Result<Reply<M>, RpcError> } = {
     initialize: decoder(methods.initialize.result),
     "query.execute": decoder(methods["query.execute"].result),
+    "query.scriptResult": decoder(methods["query.scriptResult"].result),
     "query.fetch": decoder(methods["query.fetch"].result),
     "query.cancel": decoder(methods["query.cancel"].result),
     "query.close": decoder(methods["query.close"].result),
@@ -72,7 +73,7 @@ export class DatabaseClient {
         const parsed = methods[method].params.safeParse(params);
         if (!parsed.success) return errAsync({ kind: "invalidParams", message: "Invalid method parameters" });
         const mayCommit =
-            method === "query.fetch" &&
+            (method === "query.fetch" || method === "query.scriptResult") &&
             "connectionId" in parsed.data &&
             parsed.data.connectionId === this.writableConnection;
         const id = ++this.nextId;
@@ -153,8 +154,14 @@ export class DatabaseClient {
             finish(ok(response.data.result));
         } else {
             const { data, message: errorMessage } = response.data.error;
-            const kind = wireErrorDataSchema.safeParse(data).data?.kind ?? "internal";
-            finish(err({ kind, message: errorMessage }));
+            const fields = wireErrorDataSchema.safeParse(data).data;
+            finish(
+                err({
+                    kind: fields?.kind ?? "internal",
+                    message: errorMessage,
+                    ...(fields?.rolledBack && { rolledBack: true }),
+                }),
+            );
         }
     }
 }

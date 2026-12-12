@@ -23,6 +23,7 @@ interface State {
     phase: "idle" | "executing" | "fetching" | "more" | "stopping" | "done" | "stopped" | "failed";
     started: number | null;
     elapsed: number | null;
+    statements: Reply<"query.scriptResult"> | null;
     pages: Page[];
     page: number;
 }
@@ -42,6 +43,7 @@ const initialQuery = {
     pages: [],
     page: 0,
     problem: null,
+    statements: null,
 } as const;
 
 export function createExplorer(client: DatabaseClient, initialSql: string) {
@@ -208,13 +210,18 @@ export function createExplorer(client: DatabaseClient, initialSql: string) {
         else finish("stopped");
     }
 
-    async function run(sql: string) {
+    async function run(sql: string, script = false) {
         const connection = get().connection;
-        if (!connection?.capabilities.execute || active || !sql.trim()) return;
+        if (!connection?.capabilities.execute || (script && !connection.capabilities.scripts) || active || !sql.trim())
+            return;
         const execution: Execution = { connection, handle: null, fetching: false, stopping: false, cancelled: false };
         active = execution;
         set({ ...initialQuery, pages: [], phase: "executing", started: performance.now() });
-        const result = await client.request("query.execute", { connectionId: connection.connectionId, sql });
+        const result = await client.request("query.execute", {
+            connectionId: connection.connectionId,
+            sql,
+            ...(script && { script: true as const }),
+        });
         if (result.isErr()) {
             if (active === execution) finish("failed", result.error);
             return;
@@ -227,6 +234,20 @@ export function createExplorer(client: DatabaseClient, initialSql: string) {
         if (execution.stopping) {
             execution.stopping = false;
             await stop();
+        } else if (script) {
+            execution.fetching = true;
+            set({ phase: "fetching" });
+            const result = await client.request("query.scriptResult", execution.handle);
+            if (execution !== active) return;
+            if (result.isErr()) {
+                void client.request("query.close", execution.handle);
+                if (result.error.kind === "cancellation") finish("stopped");
+                else finish("failed", result.error);
+            } else {
+                set({ statements: result.value });
+                finish("done");
+                void refresh();
+            }
         } else await fetchPage();
     }
 

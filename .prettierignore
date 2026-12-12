@@ -3,6 +3,7 @@
 .codex/
 CHAT.md
 PLAN.md
+specs/database-dialog/**/*.md
 pnpm-lock.yaml
 dist/
 coverage/

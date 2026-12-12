@@ -39,6 +39,14 @@ const pageSchema = z.object({
 });
 export type QueryPage = z.infer<typeof pageSchema>;
 
+export const MAX_SCRIPT_STATEMENTS = 128;
+const statementSchema = pageSchema.pick({ columns: true, rows: true }).extend({
+    command: z.string(),
+    rowCount: z.int().nonnegative(),
+    truncated: z.boolean(),
+});
+export type StatementResult = z.infer<typeof statementSchema>;
+
 export const methods = {
     initialize: {
         params: z.strictObject({ versions: z.array(z.int().positive()).min(1) }),
@@ -53,13 +61,14 @@ export const methods = {
         result: z.strictObject({
             connectionId: connectionIdSchema,
             mode: accessModeSchema,
-            capabilities: z.object({ catalog: z.boolean(), execute: z.boolean() }),
+            capabilities: z.object({ catalog: z.boolean(), execute: z.boolean(), scripts: z.boolean().optional() }),
         }),
     },
     "query.execute": {
-        params: connectionParams.extend({ sql: z.string().min(1).max(256_000) }),
+        params: connectionParams.extend({ sql: z.string().min(1).max(256_000), script: z.literal(true).optional() }),
         result: z.object({ queryId: queryIdSchema }),
     },
+    "query.scriptResult": { params: queryParams, result: z.array(statementSchema).max(MAX_SCRIPT_STATEMENTS) },
     "query.fetch": {
         params: queryParams.extend({ limit: z.int().min(1).max(MAX_PAGE_ROWS).optional() }),
         result: pageSchema,
@@ -101,6 +110,7 @@ export type ErrorKind = z.infer<typeof errorKinds>;
 export interface RpcError {
     kind: ErrorKind;
     message: string;
+    rolledBack?: true;
 }
 
 const errorCodes = {
@@ -118,8 +128,17 @@ const errorCodes = {
     disconnect: -32007,
 } satisfies Record<ErrorKind, number>;
 
-export function errorResponse(id: z.infer<typeof requestIdSchema> | null, kind: ErrorKind, message: string) {
-    return { jsonrpc: "2.0", id, error: { code: errorCodes[kind], message, data: { kind } } } as const;
+export function errorResponse(
+    id: z.infer<typeof requestIdSchema> | null,
+    kind: ErrorKind,
+    message: string,
+    rolledBack?: true,
+) {
+    return {
+        jsonrpc: "2.0",
+        id,
+        error: { code: errorCodes[kind], message, data: { kind, ...(rolledBack && { rolledBack }) } },
+    } as const;
 }
 
 export const responseSchema = z.union([
@@ -139,4 +158,4 @@ export const notificationSchema = z.strictObject({
 export type Notification = z.infer<typeof notificationSchema>;
 
 export const messageIdSchema = z.object({ id: requestIdSchema });
-export const wireErrorDataSchema = z.object({ kind: errorKinds });
+export const wireErrorDataSchema = z.object({ kind: errorKinds, rolledBack: z.literal(true).optional() });
