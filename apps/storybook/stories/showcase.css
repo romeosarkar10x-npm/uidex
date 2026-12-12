@@ -1,0 +1,35 @@
+@font-face {
+    font-family: "Work Sans";
+    src: url("@fontsource-variable/work-sans/files/work-sans-latin-wght-normal.woff2") format("woff2");
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+}
+
+body.sb-show-main {
+    margin: 0;
+    background: #f2f6f7;
+    color: #172f42;
+    font:
+        14px/1.5 "Work Sans",
+        sans-serif;
+}
+
+.showcase {
+    padding: clamp(8px, 2vw, 24px);
+    max-width: 88rem;
+    margin-inline: auto;
+}
+
+.showcase > button {
+    font: inherit;
+    color: inherit;
+    padding: 8px 16px;
+    background: white;
+    border: 1px solid #8799a5;
+    border-radius: 5px;
+}
+
+.showcase > button:focus-visible {
+    outline: 2px solid #1266ad;
+}

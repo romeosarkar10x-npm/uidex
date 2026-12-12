@@ -10,7 +10,10 @@
         "format": "prettier . --write",
         "format:check": "prettier . --check",
         "test": "vitest run",
-        "test:postgres": "vitest run --config vitest.postgres.config.ts"
+        "test:postgres": "vitest run --config vitest.postgres.config.ts",
+        "storybook": "pnpm --filter @uidex-kit/storybook^... run build && pnpm --filter @uidex-kit/storybook run dev",
+        "build:storybook": "pnpm --filter @uidex-kit/storybook... run build",
+        "test:visual": "pnpm build:storybook && pnpm --filter @uidex-kit/storybook run visual"
     },
     "devDependencies": {
         "@eslint/js": "^10.0.0",

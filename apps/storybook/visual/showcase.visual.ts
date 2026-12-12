@@ -1,0 +1,94 @@
+import { expect, test, type Page } from "@playwright/test";
+
+async function openStory(page: Page, id: string) {
+    await page.goto("/iframe.html?viewMode=story&id=" + id);
+    await expect(page.getByRole("main")).toBeVisible();
+    await page.evaluate(async () => {
+        await document.fonts.load('14px "Work Sans"');
+        await document.fonts.ready;
+    });
+}
+async function capture(page: Page, filename: string) {
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(page.viewportSize()?.width);
+    await expect(page).toHaveScreenshot(filename, {
+        animations: "disabled",
+        caret: "hide",
+        // Keep the live elapsed-time readout in layout while comparing the surrounding controls.
+        stylePath: import.meta.dirname + "/screenshot.css",
+    });
+}
+
+test("inline explorer and schema navigation", async ({ page }, info) => {
+    await openStory(page, "explorer--inline");
+    await expect(page.getByRole("button", { name: "Run statement" })).toBeEnabled();
+    if (info.project.name === "narrow") await page.getByRole("button", { name: "Show tables" }).click();
+    await page.getByRole("button", { name: "Show the columns of customers" }).click();
+    await expect(page.getByRole("list", { name: "Columns of customers" })).toBeVisible();
+    await capture(page, "expanded-schema.png");
+    await page.getByRole("button", { name: "customers", exact: true }).click();
+    await expect(page.getByRole("textbox")).toContainText('"sales"."customers"');
+});
+test("modal opens, closes and reopens", async ({ page }) => {
+    await openStory(page, "modal--workbench");
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Run statement" })).toBeEnabled();
+    await capture(page, "modal.png");
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await page.getByRole("button", { name: "Open database" }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+});
+test("Run all exposes keyboard-selectable result sets", async ({ page }) => {
+    await openStory(page, "results--run-all-result-tabs");
+    const tabs = page.getByRole("tab");
+    await tabs.first().focus();
+    await page.keyboard.press("End");
+    await expect(tabs.last()).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("columnheader", { name: "orders" })).toBeVisible();
+    await capture(page, "run-all.png");
+});
+test("wide rows stay inside the scrollable grid", async ({ page }) => {
+    await openStory(page, "results--wide-rows");
+    await expect(page.getByRole("cell", { name: "S-3041" })).toBeVisible();
+    await capture(page, "wide-rows.png");
+});
+test("empty schema, editing and unavailable modal", async ({ page }) => {
+    await openStory(page, "schema-sidebar--empty-schema");
+    await expect(page.getByText("No tables yet. Create one with SQL.")).toBeVisible();
+    await openStory(page, "sql-editor--blank");
+    const editor = page.getByRole("textbox");
+    await expect(editor).toHaveAttribute("contenteditable", "true");
+    await editor.fill("SELECT 1;");
+    await editor.press("Control+Enter");
+    await expect(page.getByRole("columnheader", { name: "?column?" })).toBeVisible();
+    await openStory(page, "modal--unsupported");
+    await expect(page.getByRole("alert")).toContainText("disabled database access");
+});
+test("query states and stop", async ({ page }) => {
+    await openStory(page, "results--loading");
+    await page.getByRole("button", { name: "Stop", exact: true }).click();
+    await expect(page.getByRole("status")).toContainText("Stopped");
+    for (const [id, message] of [
+        ["sql-error", 'column "missing_column" does not exist'],
+        ["read-only-denial", "The connection is read-only"],
+        ["run-all-rollback", "The transaction was rolled back"],
+    ] as const) {
+        await openStory(page, "results--" + id);
+        await expect(page.getByRole("alert")).toContainText(message);
+    }
+    await openStory(page, "results--command-success");
+    await expect(page.getByText("1 row affected")).toBeVisible();
+    await openStory(page, "results--populated-with-null");
+    await expect(page.getByRole("cell", { name: "null", exact: true })).toBeVisible();
+});
+
+test("sidebar and editor stories expose their featured interactions", async ({ page }) => {
+    await openStory(page, "schema-sidebar--browse-tables");
+    await expect(page.getByRole("list", { name: "Columns of customers" })).toBeVisible();
+    await page.getByRole("searchbox").fill("ship");
+    await expect(page.getByRole("button", { name: "shipments", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "customers", exact: true })).toBeHidden();
+    await openStory(page, "sql-editor--multiple-statements");
+    await page.getByRole("button", { name: "Run all" }).click();
+    await expect(page.getByRole("tab")).toHaveCount(2);
+});

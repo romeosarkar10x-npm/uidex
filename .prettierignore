@@ -7,3 +7,5 @@ specs/database-dialog/**/*.md
 pnpm-lock.yaml
 dist/
 coverage/
+test-results/
+playwright-report/
