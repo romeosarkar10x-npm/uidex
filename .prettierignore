@@ -1,0 +1,8 @@
+.agents/
+.aws/
+.codex/
+CHAT.md
+PLAN.md
+pnpm-lock.yaml
+dist/
+coverage/
