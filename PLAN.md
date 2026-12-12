@@ -22,7 +22,8 @@ Name the private pnpm workspace root `uidex-kit` because the package name `uidex
 
 ## Linting and formatting
 
-Share one ESLint configuration and one Prettier configuration across all packages and apps. Use type-aware ESLint
+Share `eslint.config.ts` and `prettier.config.ts` across all packages and apps. Use TypeScript configuration files
+for every tool that supports them, including Storybook, Vitest and Playwright when configured. Use type-aware ESLint
 rules to catch unsafe assignments and unhandled promises. Let Prettier handle formatting.
 
 ```json
