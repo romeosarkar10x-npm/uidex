@@ -13,9 +13,12 @@
     font-display: swap;
 }
 
-body.sb-show-main {
+:root {
     --ux-font-sans: "Space Grotesk", system-ui, sans-serif;
     --ux-font-mono: "Space Mono", ui-monospace, monospace;
+}
+
+body.sb-show-main {
     margin: 0;
     background: #f2f6f7;
     color: #172f42;

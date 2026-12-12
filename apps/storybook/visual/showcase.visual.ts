@@ -48,10 +48,13 @@ test("modal opens, closes and reopens", async ({ page }) => {
 test("Run all exposes keyboard-selectable result sets", async ({ page }) => {
     await openStory(page, "results--run-all-result-tabs");
     const tabs = page.getByRole("tab");
+    await expect(tabs.first()).toHaveCSS("font-family", /^"Space Grotesk"/);
     await tabs.first().focus();
     await page.keyboard.press("End");
     await expect(tabs.last()).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("columnheader", { name: "orders" })).toBeVisible();
+    await expect(page.getByRole("columnheader", { name: "orders" })).toHaveCSS("font-family", /^"Space Mono"/);
+    await expect(page.getByRole("cell", { name: "East", exact: true })).toHaveCSS("font-family", /^"Space Mono"/);
     await capture(page, "run-all.png");
 });
 test("wide rows stay inside the scrollable grid", async ({ page }) => {
@@ -82,6 +85,7 @@ test("query states and stop", async ({ page }) => {
     ] as const) {
         await openStory(page, "results--" + id);
         await expect(page.getByRole("alert")).toContainText(message);
+        await expect(page.getByRole("alert")).toHaveCSS("font-family", /^"Space Mono"/);
     }
     await openStory(page, "results--command-success");
     await expect(page.getByText("1 row affected")).toBeVisible();

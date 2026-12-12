@@ -26,7 +26,7 @@ export function Results({ explorer }: { explorer: Explorer }) {
         return (
             <pre
                 data-component="Results"
-                className="uidex:bg-[#fff3f2] uidex:text-[#742821] uidex:[border-left:3px_solid_#ac3737] uidex:whitespace-pre-wrap uidex:overflow-auto uidex:max-h-[15rem] uidex:wrap-anywhere uidex:py-[8px] uidex:px-[12px] uidex:mx-0 uidex:my-[8px]"
+                className="uidex:font-code uidex:bg-[#fff3f2] uidex:text-[#742821] uidex:[border-left:3px_solid_#ac3737] uidex:whitespace-pre-wrap uidex:overflow-auto uidex:max-h-[15rem] uidex:wrap-anywhere uidex:py-[8px] uidex:px-[12px] uidex:mx-0 uidex:my-[8px]"
                 role="alert"
             >
                 {problem.kind === "database" ? "ERROR: " : ""}
@@ -35,7 +35,7 @@ export function Results({ explorer }: { explorer: Explorer }) {
             </pre>
         );
     return (
-        <div data-component="Results">
+        <div data-component="Results" className="uidex:font-interface">
             {status && <StatusNote>{status}</StatusNote>}
             {statements && <ScriptResults statements={statements} />}
             {last && page && (
