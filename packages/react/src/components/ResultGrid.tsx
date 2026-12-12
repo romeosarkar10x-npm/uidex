@@ -3,7 +3,6 @@ import { ArrowDownIcon, ArrowUpIcon, ArrowUpDownIcon } from "../icons.js";
 import type { QueryPage, StatementResult } from "@uidex-kit/protocol";
 import { surface } from "./styles.js";
 import { ResultCell } from "./ResultCell.js";
-import { ShortcutsTip } from "./ShortcutsTip.js";
 import {
     cellKey,
     emptySelection,
@@ -327,8 +326,7 @@ function ResultTable({ data, offset = 0, label = "Result", target }: ResultGridP
                     </tbody>
                 </table>
             </div>
-            <footer className="uidex:relative uidex:flex uidex:items-center uidex:gap-2 uidex:text-[12px] uidex:text-muted">
-                <ShortcutsTip mac={mac} />
+            <footer className="uidex:flex uidex:items-center uidex:gap-2 uidex:text-[12px] uidex:text-muted">
                 <span role="status" aria-live="polite">
                     {copy.status}
                 </span>
