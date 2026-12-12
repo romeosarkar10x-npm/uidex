@@ -1,0 +1,31 @@
+{
+    "name": "@uidex-kit/driver-postgres",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "import": "./dist/index.js"
+        }
+    },
+    "files": [
+        "dist"
+    ],
+    "scripts": {
+        "build": "tsc -p tsconfig.build.json",
+        "typecheck": "tsc --noEmit"
+    },
+    "dependencies": {
+        "@uidex-kit/protocol": "workspace:^",
+        "neverthrow": "^8.2.0",
+        "@uidex-kit/server": "workspace:^",
+        "pg": "^8.16.3",
+        "zod": "^4.1.12"
+    },
+    "devDependencies": {
+        "@types/pg": "^8.15.6",
+        "@uidex-kit/client": "workspace:^",
+        "@uidex-kit/transport-memory": "workspace:^"
+    }
+}

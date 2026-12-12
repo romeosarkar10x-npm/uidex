@@ -1,0 +1,62 @@
+import { DatabaseClient } from "@uidex-kit/client";
+import { attachDispatcher, type AccessProfile } from "@uidex-kit/server";
+import { createMemoryTransport } from "@uidex-kit/transport-memory";
+import { expect, test } from "vitest";
+import { postgresDriver } from "../src/index.js";
+import { startPostgres } from "./fixture.js";
+
+function peer(profile: AccessProfile) {
+    const [channel, server] = createMemoryTransport();
+    attachDispatcher(server, new Map([["books", profile]]));
+    return new DatabaseClient(channel);
+}
+
+test("lists grants, opens both database roles, isolates peers and releases connections", async ({ onTestFinished }) => {
+    const db = await startPostgres();
+    onTestFinished(() => db.close());
+    const readOnly = postgresDriver(db.reader);
+    const client = peer({ readOnly, readWrite: postgresDriver(db.writer) });
+    const restricted = peer({ readOnly });
+    try {
+        expect((await restricted.request("profiles.list", {}))._unsafeUnwrapErr().kind).toBe("permission");
+        await client.initialize();
+        await restricted.initialize();
+        expect((await restricted.request("profiles.list", {}))._unsafeUnwrap()).toEqual([
+            { name: "books", modes: ["readOnly"] },
+        ]);
+        expect(
+            (await restricted.request("connection.open", { profile: "books", mode: "readWrite" }))._unsafeUnwrapErr()
+                .kind,
+        ).toBe("permission");
+        const first = (await client.request("connection.open", { profile: "books" }))._unsafeUnwrap();
+        expect(first.mode).toBe("readOnly");
+        expect((await client.request("catalog.list", { connectionId: first.connectionId }))._unsafeUnwrap()).toEqual([
+            { schema: "demo", table: "books", column: "id", dataType: "integer", nullable: false },
+            { schema: "demo", table: "books", column: "title", dataType: "text", nullable: false },
+        ]);
+        expect(
+            (await restricted.request("catalog.list", { connectionId: first.connectionId }))._unsafeUnwrapErr().kind,
+        ).toBe("permission");
+        const second = (
+            await client.request("connection.open", { profile: "books", mode: "readWrite" })
+        )._unsafeUnwrap();
+        expect(second.mode).toBe("readWrite");
+        expect(
+            (await client.request("catalog.list", { connectionId: first.connectionId }))._unsafeUnwrapErr().kind,
+        ).toBe("permission");
+        expect(
+            (await client.request("catalog.list", { connectionId: second.connectionId }))._unsafeUnwrap(),
+        ).toHaveLength(2);
+        expect((await db.pool.query("SELECT usename FROM pg_stat_activity WHERE usename LIKE 'uidex_%'")).rows).toEqual(
+            [{ usename: "uidex_writer" }],
+        );
+        expect((await client.request("connection.close", { connectionId: second.connectionId })).isOk()).toBe(true);
+        await restricted.request("connection.open", { profile: "books" });
+    } finally {
+        restricted.dispose();
+        client.dispose();
+    }
+    await expect
+        .poll(async () => (await db.pool.query("SELECT 1 FROM pg_stat_activity WHERE usename LIKE 'uidex_%'")).rowCount)
+        .toBe(0);
+}, 90_000);

@@ -16,13 +16,19 @@ import { err, errAsync, ok, ResultAsync, type Result } from "neverthrow";
 
 type Pending = (result: Result<unknown, RpcError>) => void;
 
+function decoder<T>(schema: { safeParse(value: unknown): { success: true; data: T } | { success: false } }) {
+    return (value: unknown): Result<T, RpcError> => {
+        const parsed = schema.safeParse(value);
+        return parsed.success ? ok(parsed.data) : err({ kind: "invalidResponse", message: "Invalid method result" });
+    };
+}
+
 const decode: { [M in Method]: (value: unknown) => Result<Reply<M>, RpcError> } = {
-    initialize(value) {
-        const result = methods.initialize.result.safeParse(value);
-        return result.success
-            ? ok(result.data)
-            : err({ kind: "invalidResponse", message: "Invalid initialization result" });
-    },
+    initialize: decoder(methods.initialize.result),
+    "profiles.list": decoder(methods["profiles.list"].result),
+    "connection.open": decoder(methods["connection.open"].result),
+    "connection.close": decoder(methods["connection.close"].result),
+    "catalog.list": decoder(methods["catalog.list"].result),
 };
 
 export class DatabaseClient {

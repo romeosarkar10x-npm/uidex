@@ -1,0 +1,11 @@
+CREATE ROLE uidex_reader LOGIN PASSWORD 'reader';
+CREATE ROLE uidex_writer LOGIN PASSWORD 'writer';
+REVOKE CREATE, TEMPORARY ON DATABASE postgres FROM PUBLIC;
+CREATE SCHEMA demo;
+CREATE TABLE demo.books (id integer PRIMARY KEY, title text NOT NULL);
+INSERT INTO demo.books VALUES (1, 'A Wizard of Earthsea'), (2, 'The Dispossessed');
+GRANT USAGE ON SCHEMA demo TO uidex_reader, uidex_writer;
+GRANT SELECT ON demo.books TO uidex_reader;
+GRANT SELECT, INSERT, UPDATE, DELETE ON demo.books TO uidex_writer;
+CREATE SCHEMA hidden;
+CREATE TABLE hidden.private_notes (secret text);

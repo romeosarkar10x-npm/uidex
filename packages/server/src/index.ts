@@ -6,15 +6,109 @@ import {
     methods,
     requestSchema,
     notificationEnvelopeSchema,
+    type Method,
+    type Params,
     type Reply,
+    type RpcError,
     sessionIdSchema,
+    connectionIdSchema,
+    type ConnectionId,
     type Transport,
 } from "@uidex-kit/protocol";
+import { err, errAsync, ok, okAsync, ResultAsync, type Result } from "neverthrow";
+import type { AccessProfile, DriverConnection } from "./driver.js";
+export type * from "./driver.js";
 
-/** Attach one dispatcher per connected peer. Each peer has its own session identity. */
-export function attachDispatcher(transport: Transport): () => void {
+function bind<P, R>(
+    schema: { safeParse(value: unknown): { success: true; data: P } | { success: false } },
+    handle: (params: P) => ResultAsync<R, RpcError>,
+): (value: unknown) => ResultAsync<R, RpcError> {
+    return (value) => {
+        const parsed = schema.safeParse(value);
+        return parsed.success
+            ? handle(parsed.data)
+            : errAsync({ kind: "invalidParams", message: "Invalid method parameters" });
+    };
+}
+
+/** Each connected peer owns one active database connection. */
+export function attachDispatcher(
+    transport: Transport,
+    profiles: ReadonlyMap<string, AccessProfile> = new Map(),
+): () => void {
     const sessionId = sessionIdSchema.parse(randomUUID());
-    const unsubscribe = transport.onMessage((message) => {
+    let initialized = false;
+    let disposed = false;
+    let opening = false;
+    let active: { id: ConnectionId; driver: DriverConnection } | undefined;
+
+    function lookup(id: ConnectionId): Result<DriverConnection, RpcError> {
+        return active?.id === id
+            ? ok(active.driver)
+            : err({ kind: "permission", message: "Connection is unavailable" });
+    }
+
+    const open = ({
+        profile,
+        mode = "readOnly",
+    }: Params<"connection.open">): ResultAsync<Reply<"connection.open">, RpcError> => {
+        const driver = profiles.get(profile)?.[mode];
+        if (!driver) return errAsync({ kind: "permission", message: "Profile or mode is unavailable" });
+        if (opening) return errAsync({ kind: "invalidRequest", message: "Connection change in progress" });
+        opening = true;
+        return new ResultAsync(
+            (async (): Promise<Result<Reply<"connection.open">, RpcError>> => {
+                try {
+                    const connected = await driver.connect(mode);
+                    if (connected.isErr()) return err(connected.error);
+                    if (disposed) {
+                        await connected.value.close();
+                        return err({ kind: "disconnect", message: "Session closed" });
+                    }
+                    const old = active;
+                    const connectionId = connectionIdSchema.parse(randomUUID());
+                    active = { id: connectionId, driver: connected.value };
+                    if (old) await old.driver.close();
+                    return ok({ connectionId, mode, capabilities: connected.value.capabilities });
+                } finally {
+                    opening = false;
+                }
+            })(),
+        );
+    };
+
+    const handlers = {
+        initialize: bind(methods.initialize.params, ({ versions }): ResultAsync<Reply<"initialize">, RpcError> => {
+            if (!versions.includes(PROTOCOL_VERSION))
+                return errAsync({ kind: "unsupportedVersion", message: "No common UIDEX protocol version" });
+            initialized = true;
+            return okAsync({ version: PROTOCOL_VERSION, sessionId });
+        }),
+        "profiles.list": bind(methods["profiles.list"].params, (): ResultAsync<Reply<"profiles.list">, RpcError> =>
+            okAsync(
+                Array.from(profiles, ([name, profile]) => ({
+                    name,
+                    modes: profile.readWrite ? ["readOnly", "readWrite"] : ["readOnly"],
+                })),
+            ),
+        ),
+        "connection.open": bind(methods["connection.open"].params, open),
+        "catalog.list": bind(methods["catalog.list"].params, ({ connectionId }) => {
+            const connection = lookup(connectionId);
+            return connection.isOk() ? connection.value.catalog() : errAsync(connection.error);
+        }),
+        "connection.close": bind(methods["connection.close"].params, ({ connectionId }) => {
+            const connection = lookup(connectionId);
+            if (connection.isErr()) return errAsync(connection.error);
+            active = undefined;
+            return ResultAsync.fromPromise(connection.value.close(), (): RpcError => ({
+                kind: "database",
+                message: "Connection cleanup failed",
+            })).map(() => null);
+        }),
+    } satisfies { [M in Method]: (params: unknown) => ResultAsync<Reply<M>, RpcError> };
+
+    async function dispatch(message: unknown) {
         const request = requestSchema.safeParse(message);
         if (!request.success) {
             if (notificationEnvelopeSchema.safeParse(message).success) return;
@@ -23,24 +117,33 @@ export function attachDispatcher(transport: Transport): () => void {
             return;
         }
         const { id, method, params } = request.data;
-        if (method !== "initialize") {
+        if (!Object.hasOwn(handlers, method)) {
             transport.send(errorResponse(id, "unknownMethod", "Unknown UIDEX method"));
             return;
         }
-        const versions = methods.initialize.params.safeParse(params);
-        if (!versions.success) {
-            transport.send(errorResponse(id, "invalidParams", "Expected a nonempty list of supported versions"));
-        } else if (!versions.data.versions.includes(PROTOCOL_VERSION)) {
-            transport.send(errorResponse(id, "unsupportedVersion", "No common UIDEX protocol version"));
-        } else {
-            const result: Reply<"initialize"> = { version: PROTOCOL_VERSION, sessionId };
-            transport.send({ jsonrpc: "2.0", id, result });
+        if (!initialized && method !== "initialize") {
+            transport.send(errorResponse(id, "permission", "Initialize the session first"));
+            return;
         }
+        try {
+            const result = await handlers[method as Method](params);
+            if (result.isErr()) transport.send(errorResponse(id, result.error.kind, result.error.message));
+            else transport.send({ jsonrpc: "2.0", id, result: result.value });
+        } catch {
+            transport.send(errorResponse(id, "internal", "Request failed"));
+        }
+    }
+    const unsubscribe = transport.onMessage((message) => {
+        void dispatch(message);
     });
-    const offClose = transport.onClose(unsubscribe);
-    return () => {
-        offClose();
+    const offClose = transport.onClose(() => {
+        disposed = true;
         unsubscribe();
+        if (active) void active.driver.close().catch(() => undefined);
+        active = undefined;
+    });
+    return () => {
         transport.close();
+        offClose();
     };
 }
