@@ -1,4 +1,5 @@
-import { createServer as http } from "node:http";
+import { createServer as http, type IncomingMessage, type Server } from "node:http";
+import type { Duplex } from "node:stream";
 import { createServer as https, type ServerOptions } from "node:https";
 import { attachDispatcher, type AccessProfile } from "@uidex-kit/server";
 import { WebSocketServer } from "ws";
@@ -28,9 +29,40 @@ export async function listenWebSocket(options: HostOptions) {
     }
     const server = tls ? https(tls) : http();
     server.on("request", (_request, response) => response.writeHead(404).end());
+    const closeSockets = attachWebSocket(
+        server,
+        (request) => origins.has(request.headers.origin ?? ""),
+        options.authenticate,
+    );
+    await new Promise<void>((resolve, reject) => {
+        server.once("error", reject);
+        server.listen(port, host, resolve);
+    });
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("Host has no TCP address");
+    return {
+        port: address.port,
+        close() {
+            closeSockets();
+            return new Promise<void>((resolve, reject) => {
+                server.close((error) => {
+                    if (error) reject(error);
+                    else resolve();
+                });
+            });
+        },
+    };
+}
+
+/** Route authenticated UIDEX connections on an existing HTTP server's /rpc endpoint. */
+export function attachWebSocket(
+    server: Server,
+    allowRequest: (request: IncomingMessage) => boolean,
+    authenticate: HostOptions["authenticate"],
+) {
     const sockets = new WebSocketServer({ noServer: true, maxPayload: 2 * 1024 * 1024, perMessageDeflate: false });
-    server.on("upgrade", (request, socket, head) => {
-        if (request.url !== "/rpc" || !origins.has(request.headers.origin ?? "")) {
+    function upgrade(request: IncomingMessage, socket: Duplex, head: Buffer) {
+        if (request.url !== "/rpc" || !allowRequest(request)) {
             socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
             return;
         }
@@ -48,7 +80,7 @@ export async function listenWebSocket(options: HostOptions) {
                 let profiles;
                 try {
                     if (typeof token === "string" && token.length > 0 && token.length <= 4096)
-                        profiles = options.authenticate(token);
+                        profiles = authenticate(token);
                 } catch {
                     // A failed credential lookup denies this session.
                 }
@@ -61,24 +93,11 @@ export async function listenWebSocket(options: HostOptions) {
                 transport.send("ready");
             });
         });
-    });
-    await new Promise<void>((resolve, reject) => {
-        server.once("error", reject);
-        server.listen(port, host, resolve);
-    });
-    const address = server.address();
-    if (!address || typeof address === "string") throw new Error("Host has no TCP address");
-    return {
-        port: address.port,
-        close() {
-            for (const ws of sockets.clients) ws.terminate();
-            sockets.close();
-            return new Promise<void>((resolve, reject) => {
-                server.close((error) => {
-                    if (error) reject(error);
-                    else resolve();
-                });
-            });
-        },
+    }
+    server.on("upgrade", upgrade);
+    return () => {
+        server.off("upgrade", upgrade);
+        for (const ws of sockets.clients) ws.terminate();
+        sockets.close();
     };
 }

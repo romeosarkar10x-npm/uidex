@@ -22,6 +22,7 @@ jobs:
             - run: pnpm test:postgres
             - run: pnpm --filter @uidex-kit/playground exec playwright install --with-deps --only-shell chromium
             - run: pnpm test:browser
+            - run: pnpm test:web
             - run: xvfb-run -a pnpm test:desktop
 
     visual:

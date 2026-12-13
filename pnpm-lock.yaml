@@ -329,6 +329,42 @@ importers:
         specifier: 8.4.2
         version: 8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)
 
+  apps/web:
+    devDependencies:
+      '@playwright/test':
+        specifier: 1.66.0
+        version: 1.66.0
+      '@types/react':
+        specifier: ^19.0.0
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: ^19.0.0
+        version: 19.3.0(@types/react@19.3.3)
+      '@uidex-kit/client':
+        specifier: workspace:*
+        version: link:../../packages/client
+      '@uidex-kit/driver-postgres':
+        specifier: workspace:*
+        version: link:../../packages/driver-postgres
+      '@uidex-kit/react':
+        specifier: workspace:*
+        version: link:../../packages/react
+      '@uidex-kit/transport-ws':
+        specifier: workspace:*
+        version: link:../../packages/transport-ws
+      lucide-react:
+        specifier: ^0.577.0
+        version: 0.577.0(react@19.3.1)
+      react:
+        specifier: ^19.0.0
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.0.0
+        version: 19.3.1(react@19.3.1)
+      vite:
+        specifier: 8.4.2
+        version: 8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)
+
   packages/client:
     dependencies:
       '@uidex-kit/protocol':

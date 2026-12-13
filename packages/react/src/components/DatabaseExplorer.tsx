@@ -34,13 +34,33 @@ export function DatabaseExplorer({
         [client, initialSql, draftStorageKey],
     );
     useEffect(() => explorer.start(), [explorer]);
+    return (
+        <DatabaseExplorerView explorer={explorer} {...sidebar}>
+            {children}
+        </DatabaseExplorerView>
+    );
+}
+
+/** Render an explorer whose host manages the lifetime of its session. */
+export function DatabaseExplorerView({
+    explorer,
+    profileLabel,
+    lockWhileRunning = false,
+    children,
+    ...sidebar
+}: SidebarProps & {
+    explorer: Explorer;
+    profileLabel?: string;
+    lockWhileRunning?: boolean;
+    children?: ((explorer: Explorer) => ReactNode) | undefined;
+}) {
     const notice = useStore(explorer.store, (s) => s.notice);
     return (
         <div
             data-component="DatabaseExplorer"
             className={`${surface} uidex:w-full uidex:min-w-0 uidex:overflow-hidden uidex:@container uidex:border uidex:border-solid uidex:border-line`}
         >
-            <ConnectionBar explorer={explorer} />
+            <ConnectionBar explorer={explorer} profileLabel={profileLabel} lockWhileRunning={lockWhileRunning} />
             {notice && <StatusNote>{notice}</StatusNote>}
             <SidebarLayout explorer={explorer} {...sidebar}>
                 {children?.(explorer)}

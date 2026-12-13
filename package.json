@@ -18,7 +18,9 @@
         "playground:host": "pnpm --filter @uidex-kit/playground^... run build && pnpm --filter @uidex-kit/playground host",
         "test:browser": "pnpm --filter @uidex-kit/playground... run build && pnpm --filter @uidex-kit/playground journeys",
         "desktop": "pnpm --filter @uidex-kit/desktop... run build && pnpm --filter @uidex-kit/desktop start",
-        "test:desktop": "pnpm --filter @uidex-kit/desktop... run build && pnpm --filter @uidex-kit/desktop smoke"
+        "test:desktop": "pnpm --filter @uidex-kit/desktop... run build && pnpm --filter @uidex-kit/desktop smoke",
+        "web": "pnpm --filter @uidex-kit/web... run build && pnpm --filter @uidex-kit/web start",
+        "test:web": "pnpm --filter @uidex-kit/web... run build && pnpm --filter @uidex-kit/web journeys"
     },
     "devDependencies": {
         "@eslint/js": "^10.0.0",

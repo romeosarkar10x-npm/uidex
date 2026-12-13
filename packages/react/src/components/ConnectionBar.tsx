@@ -2,7 +2,15 @@ import { field } from "./styles.js";
 import { useStore } from "zustand";
 import { DatabaseIcon } from "../icons.js";
 import type { Explorer } from "../store.js";
-export function ConnectionBar({ explorer }: { explorer: Explorer }) {
+export function ConnectionBar({
+    explorer,
+    profileLabel,
+    lockWhileRunning = false,
+}: {
+    explorer: Explorer;
+    profileLabel?: string | undefined;
+    lockWhileRunning?: boolean;
+}) {
     const profiles = useStore(explorer.store, (s) => s.profiles);
     const profile = useStore(explorer.store, (s) => s.profile);
     const connection = useStore(explorer.store, (s) => s.connection);
@@ -12,7 +20,7 @@ export function ConnectionBar({ explorer }: { explorer: Explorer }) {
     const options = profiles.flatMap((p) => p.modes.map((mode) => ({ profile: p.name, mode })));
     const choice = options.findIndex((o) => o.profile === profile && o.mode === connection?.mode);
     const mode = (value: string) => (value === "readWrite" ? "Read/write" : "Read-only");
-    const busyWrite = connection?.mode === "readWrite" && runningTab !== null;
+    const busy = runningTab !== null && (lockWhileRunning || connection?.mode === "readWrite");
     return (
         <div
             data-component="ConnectionBar"
@@ -24,7 +32,7 @@ export function ConnectionBar({ explorer }: { explorer: Explorer }) {
                 <select
                     className={`${field} uidex:px-[8px] uidex:py-[4px] uidex:max-w-full`}
                     value={choice}
-                    disabled={connecting || disconnected || busyWrite || !options.length}
+                    disabled={connecting || disconnected || busy || !options.length}
                     onChange={(e) => {
                         const selected = options[Number(e.target.value)];
                         if (selected) void explorer.connect(selected.profile, selected.mode);
@@ -43,7 +51,7 @@ export function ConnectionBar({ explorer }: { explorer: Explorer }) {
                     )}
                     {options.map((o, i) => (
                         <option key={i} value={i}>
-                            {o.profile} · {mode(o.mode)}
+                            {profileLabel ?? o.profile} · {mode(o.mode)}
                         </option>
                     ))}
                 </select>
