@@ -1,5 +1,18 @@
+@import "@fontsource/space-mono/latin-400.css";
+@import "@fontsource/space-mono/latin-700.css";
+
+@font-face {
+    font-family: "Space Grotesk";
+    src: url("@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2") format("woff2");
+    font-weight: 300 700;
+    font-style: normal;
+    font-display: swap;
+}
+
 :root {
-    font-family: "Work Sans", system-ui, sans-serif;
+    --ux-font-sans: "Space Grotesk", system-ui, sans-serif;
+    --ux-font-mono: "Space Mono", ui-monospace, monospace;
+    font-family: var(--ux-font-sans);
     color: #172f42;
     background: #fafbfa;
     --ink: #172f42;
@@ -262,7 +275,7 @@ body {
 .profile-card dd {
     margin: 0;
     overflow-wrap: anywhere;
-    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-family: var(--ux-font-mono);
     font-size: 13px;
 }
 .profile-actions,
