@@ -22,7 +22,9 @@ test("main accepts requests only from the registered window's exact top-level do
     frame.url = documentURL;
     contents.ipc.emit(requestChannel, event, { ...request, params: { versions: [] } });
     contents.ipc.emit(requestChannel, event, { ...request, id: 2 });
-    await vi.waitFor(() => expect(frame.send).toHaveBeenCalled());
+    await vi.waitFor(() => {
+        expect(frame.send).toHaveBeenCalled();
+    });
     expect(frame.send).toHaveBeenCalledTimes(1);
     expect(frame.send.mock.calls[0]?.[1]).toMatchObject({ id: 2, result: { version: 1 } });
     await close();
