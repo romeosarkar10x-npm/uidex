@@ -16,6 +16,7 @@ import { hasSqlDetails, parse } from "libpg-query";
 import { ResultAsync, errAsync } from "neverthrow";
 import Cursor from "pg-cursor";
 import pg from "pg";
+import { StoredRows } from "./stored-rows.js";
 
 class QueryFailure extends Error {
     constructor(
@@ -136,11 +137,10 @@ export function queryOperations(config: pg.ClientConfig, mode: AccessMode, contr
         pid?: number;
         ended = false;
         fetching = false;
-        delivered = 0;
+        readonly rows = new StoredRows();
         closing?: Promise<void>;
         timer?: NodeJS.Timeout;
-        cursor?: Cursor<Row>;
-        batch?: ReturnType<typeof read>;
+        result?: Promise<Pick<QueryPage, "columns" | "affectedRows">>;
         constructor() {
             this.client.on("error", () => {
                 /* Active operations also receive connection failures. */
@@ -156,17 +156,71 @@ export function queryOperations(config: pg.ClientConfig, mode: AccessMode, contr
             await this.client.connect();
             const pid = await this.client.query<{ pid: number }>("SELECT pg_backend_pid() AS pid");
             this.pid = pid.rows[0]?.pid ?? 0;
-            await this.client.query(mode === "readOnly" ? "BEGIN READ ONLY" : "BEGIN READ WRITE");
-            this.assertOpen();
-            // PostgreSQL sends text-format values, including exact decimal and timestamp representations.
-            if (script) this.script = parts;
-            else {
-                this.cursor = this.openCursor(sql);
-                this.batch = read(this.cursor, 1);
-                void this.batch.catch(() => undefined);
+            if (script) {
+                await this.client.query(mode === "readOnly" ? "BEGIN READ ONLY" : "BEGIN READ WRITE");
+                this.script = parts;
+            } else {
+                if (mode === "readOnly") await this.client.query("SET default_transaction_read_only = on");
+                this.assertOpen();
+                this.result = this.runStatement(sql);
+                void this.result.catch(() => undefined);
             }
+            this.assertOpen();
             this.arm();
             return { queryId: this.id };
+        }
+        async runStatement(sql: string) {
+            const config: pg.QueryArrayConfig = { text: sql, rowMode: "array", types: { getTypeParser: () => String } };
+            const query = new pg.Query<Row>(config);
+            let storageError: Error | undefined;
+            query.on("row", (row, result) => {
+                if (this.ended || storageError || !result) return;
+                try {
+                    this.rows.append(row.map((value, index) => cell(value, result.fields[index]?.dataTypeID ?? 0)));
+                } catch (error) {
+                    storageError = error instanceof Error ? error : new Error("Could not store query results");
+                }
+            });
+            let result: pg.QueryResultBase;
+            try {
+                result = await new Promise<pg.QueryResultBase>((resolve, reject) => {
+                    query.once("end", resolve);
+                    query.once("error", reject);
+                    this.client.query(query);
+                });
+            } catch (error) {
+                if (
+                    !this.ended &&
+                    mode === "readWrite" &&
+                    !(error instanceof pg.DatabaseError && error.severity === "ERROR")
+                ) {
+                    throw new QueryFailure(
+                        "outcomeUnknown",
+                        "Write acknowledgement unavailable. Inspect the database before retrying.",
+                    );
+                }
+                throw error;
+            } finally {
+                if (!this.ended) {
+                    this.pid = 0;
+                    await this.client.end().catch(() => undefined);
+                }
+            }
+            this.assertOpen();
+            try {
+                if (storageError) throw storageError;
+                this.rows.finish();
+            } catch (error) {
+                throw new QueryFailure(
+                    "database",
+                    "Statement completed, but its results could not be stored. " +
+                        (error instanceof Error ? error.message : ""),
+                );
+            }
+            return {
+                columns: result.fields.map(({ name, dataTypeID }) => ({ name, typeId: dataTypeID })),
+                affectedRows: result.command === "SELECT" ? null : result.rowCount,
+            };
         }
         openCursor(sql: string) {
             return this.client.query(
@@ -267,7 +321,9 @@ export function queryOperations(config: pg.ClientConfig, mode: AccessMode, contr
             this.ended = true;
             queries.delete(this.id);
             clearTimeout(this.timer);
-            this.closing ??= this.release();
+            this.closing ??= this.release().finally(() => {
+                this.rows.close();
+            });
             return this.closing;
         }
         async release() {
@@ -279,43 +335,22 @@ export function queryOperations(config: pg.ClientConfig, mode: AccessMode, contr
             }
         }
         async page(limit: number): Promise<QueryPage> {
-            if (!this.cursor || !this.batch || this.fetching)
+            if (!this.result || this.fetching)
                 throw new QueryFailure("invalidRequest", "Fetch already in progress or query unavailable");
             this.fetching = true;
             clearTimeout(this.timer);
             try {
-                let batch = await this.batch;
-                const page: QueryPage = { columns: batch.columns, rows: [], done: false, affectedRows: null };
-                let bytes = Buffer.byteLength(JSON.stringify(page)) + 32;
-                if (bytes > MAX_PAGE_BYTES)
-                    throw new QueryFailure("database", "Column metadata exceeds the page size limit");
-                while (page.rows.length < limit || (batch.complete && batch.rows.length === 0)) {
-                    const row = batch.rows[0];
-                    if (row) {
-                        const size = Buffer.byteLength(JSON.stringify(row)) + 1;
-                        if (bytes + size > MAX_PAGE_BYTES) {
-                            if (!page.rows.length)
-                                throw new QueryFailure("database", "A row exceeds the page size limit");
-                            break;
-                        }
-                        bytes += size;
-                        page.rows.push(row);
-                        this.delivered++;
-                        batch.rows.shift();
-                    } else if (batch.complete) {
-                        await this.commit();
-                        page.done = true;
-                        page.affectedRows =
-                            batch.affectedRows === null || page.columns.length === 0
-                                ? batch.affectedRows
-                                : this.delivered;
-                        break;
-                    } else {
-                        this.batch = read(this.cursor, Math.min(32, limit - page.rows.length));
-                        batch = await this.batch;
-                    }
-                }
-                return page;
+                const { columns, affectedRows } = await this.result;
+                this.assertOpen();
+                const budget =
+                    MAX_PAGE_BYTES -
+                    Buffer.byteLength(JSON.stringify({ columns, rows: [], done: false, affectedRows })) -
+                    32;
+                if (budget <= 0) throw new QueryFailure("database", "Column metadata exceeds the size limit");
+                const { rows, done } = this.rows.page(limit, budget);
+                if (!rows.length && !done) throw new QueryFailure("database", "A row exceeds the page size limit");
+                if (done) await this.stop();
+                return { columns, rows, done, affectedRows: done ? affectedRows : null };
             } catch (error) {
                 const cancelled = this.ended;
                 await this.stop().catch(() => undefined);

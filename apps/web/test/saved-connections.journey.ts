@@ -105,4 +105,19 @@ test("saved connections survive a host restart and a failed switch preserves the
     await password.fill(postgres.reader.password);
     await prompt.getByRole("button", { name: "Connect", exact: true }).click();
     await queryIdentity(page, postgres.reader.user, "after successful switch");
+    const editor = page.getByRole("textbox", { name: "SQL to run against the database" });
+    await editor.fill("SELECT generate_series(1, 100) AS n");
+    await editor.press("Control+Enter");
+    await expect(page.getByText("100 rows returned")).toBeVisible();
+    await expect(button(page, "Run statement")).toBeVisible();
+    await expect(button(page, "Stop")).toHaveCount(0);
+
+    await editor.fill("SELECT generate_series(1, 101) AS n");
+    await editor.press("Control+Enter");
+    await expect(page.getByText("More results available", { exact: true })).toBeVisible();
+    await expect(button(page, "Stop")).toHaveCount(0);
+    await expect(button(page, "Close remaining results")).toBeVisible();
+    await button(page, "Next page").click();
+    await expect(page.getByRole("gridcell", { name: "101", exact: true })).toBeVisible();
+    await expect(page.getByText(/^Took /)).toBeVisible();
 });

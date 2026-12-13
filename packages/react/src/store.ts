@@ -180,7 +180,7 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
             phase,
             problem,
             runCount: query(tab).runCount + (execution ? 1 : 0),
-            elapsed: performance.now() - (query(tab).started ?? performance.now()),
+            elapsed: query(tab).elapsed ?? performance.now() - (query(tab).started ?? performance.now()),
         });
         set({ runningTab: null });
     }
@@ -285,7 +285,7 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
             ++generation;
             const unknown =
                 query(active?.tab ?? get().activeTab).problem?.kind === "outcomeUnknown" ||
-                (active?.fetching && active.connection.mode === "readWrite");
+                (active?.connection.mode === "readWrite" && !query(active.tab).pages.length);
             finish(
                 "failed",
                 unknown
@@ -343,7 +343,11 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
             offset: (last?.offset ?? 0) + (last?.data.rows.length ?? 0),
             data: result.value,
         };
-        updateQuery(run.tab, { pages: [...query(run.tab).pages.slice(-3), page], page: page.number });
+        updateQuery(run.tab, {
+            pages: [...query(run.tab).pages.slice(-3), page],
+            page: page.number,
+            elapsed: query(run.tab).elapsed ?? performance.now() - (query(run.tab).started ?? performance.now()),
+        });
         if (page.data.done) {
             finish("done");
             void refresh();
@@ -357,7 +361,8 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
         run.stopping = true;
         updateQuery(run.tab, { phase: "stopping" });
         if (!run.handle) return;
-        const result = await client.request("query.cancel", run.handle);
+        const method = query(run.tab).pages.length ? "query.close" : "query.cancel";
+        const result = await client.request(method, run.handle);
         if (active !== run) return;
         if (run.fetching) {
             // A final fetch can win a cancellation race. Its acknowledgement decides the outcome.

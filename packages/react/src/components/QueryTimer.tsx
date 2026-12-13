@@ -11,18 +11,19 @@ function duration(ms: number) {
 export function QueryTimer({ explorer }: { explorer: Explorer }) {
     const started = useStore(explorer.store, (s) => s.started);
     const elapsed = useStore(explorer.store, (s) => s.elapsed);
-    const stopped = useStore(explorer.store, (s) => s.phase === "stopped");
+    const phase = useStore(explorer.store, (s) => s.phase);
     const [now, setNow] = useState(0);
     useEffect(() => {
-        if (started === null || elapsed !== null) return;
+        if (started === null || elapsed !== null || phase === "more") return;
         const timer = setInterval(() => {
             setNow(performance.now());
         }, 100);
         return () => {
             clearInterval(timer);
         };
-    }, [started, elapsed]);
+    }, [started, elapsed, phase]);
     if (started === null) return null;
+    if (phase === "more") return <small className="uidex:ml-auto uidex:text-muted">More results available</small>;
     return (
         <small
             className="uidex:ml-auto uidex:@max-[481px]:ml-0 uidex:text-muted"
@@ -35,7 +36,7 @@ export function QueryTimer({ explorer }: { explorer: Explorer }) {
                     className="uidex:inline-block uidex:size-2 uidex:mr-1 uidex:bg-accent uidex:motion-safe:animate-pulse"
                 />
             )}
-            {elapsed === null ? "Running" : stopped ? "Stopped after" : "Took"}{" "}
+            {elapsed === null ? "Running" : phase === "stopped" ? "Stopped after" : "Took"}{" "}
             {duration(elapsed ?? Math.max(0, now - started))}
         </small>
     );

@@ -446,11 +446,11 @@ function ProfileEditor({
                         className={button}
                         type="button"
                         onClick={() => void explorer.stop()}
-                        title="Stops the database mid-query; what it had kept stays"
+                        title={phase === "more" ? "Discard the remaining stored rows" : "Stop the running query"}
                         disabled={phase === "stopping"}
                     >
                         <StopIcon />
-                        Stop
+                        {phase === "more" ? "Close remaining results" : "Stop"}
                     </button>
                 ) : (
                     <>

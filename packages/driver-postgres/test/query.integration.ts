@@ -31,6 +31,8 @@ test("executes, pages, cancels and releases queries over the public RPC contract
             await client.request("query.execute", { connectionId, sql: "SELECT 'λ😀'; SELEC 2", script: true })
         )._unsafeUnwrapErr(),
     ).toMatchObject({ kind: "invalidParams", position: 14 });
+    const verbatim = "/* keep this text */ SELECT current_query() AS sql;";
+    expect((await fetch(verbatim))._unsafeUnwrap().rows).toEqual([[verbatim]]);
     const select = "SELECT id, title FROM demo.books ORDER BY id";
     expect((await fetch(select))._unsafeUnwrap().rows).toHaveLength(2);
     expect(
@@ -107,6 +109,28 @@ test("executes, pages, cancels and releases queries over the public RPC contract
     expect((await db.pool.query("SELECT title FROM demo.books WHERE id=1")).rows).toEqual([
         { title: "A Wizard of Earthsea!!" },
     ]);
+    // The write commits and its PostgreSQL session ends before the first page is shown.
+    const inserted = await execute(
+        "INSERT INTO demo.books VALUES (3, 'three'), (4, 'four') RETURNING id, pg_backend_pid()",
+    );
+    const partial = (await client.request("query.fetch", { connectionId, ...inserted, limit: 1 }))._unsafeUnwrap();
+    expect(partial.done).toBe(false);
+    const writerPid = partial.rows[0]?.[1];
+    expect((await db.pool.query("SELECT 1 FROM pg_stat_activity WHERE pid=$1", [writerPid])).rowCount).toBe(0);
+    expect((await db.pool.query("SELECT id FROM demo.books WHERE id IN (3,4)")).rowCount).toBe(2);
+    (await client.request("query.close", { connectionId, ...inserted }))._unsafeUnwrap();
+    expect((await db.pool.query("SELECT id FROM demo.books WHERE id IN (3,4) ORDER BY id")).rows).toEqual([
+        { id: 3 },
+        { id: 4 },
+    ]);
+
+    // Cross the spool threshold and page-byte boundary with multibyte text.
+    const large = await execute("SELECT i, repeat('λ', 300000) FROM generate_series(1, 3) i ORDER BY i");
+    for (let i = 1; i <= 3; i++) {
+        const page = (await client.request("query.fetch", { connectionId, ...large }))._unsafeUnwrap();
+        expect(page.rows).toEqual([[i, "λ".repeat(300000)]]);
+        expect(page.done).toBe(i === 3);
+    }
     async function script(sql: string) {
         const handle = (await client.request("query.execute", { connectionId, sql, script: true }))._unsafeUnwrap();
         return client.request("query.scriptResult", { connectionId, ...handle });

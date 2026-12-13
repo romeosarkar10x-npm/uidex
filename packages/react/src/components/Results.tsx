@@ -16,17 +16,10 @@ export function Results({ explorer }: { explorer: Explorer }) {
     const pages = useStore(explorer.store, (s) => s.pages);
     const current = useStore(explorer.store, (s) => s.page);
     const phase = useStore(explorer.store, (s) => s.phase);
-    const writable = useStore(explorer.store, (s) => s.connection?.mode === "readWrite");
     const problem = useStore(explorer.store, (s) => s.problem);
     const last = pages.at(-1);
     const page = pages.find((p) => p.number === current);
     const affected = last?.data.affectedRows;
-    const status =
-        phase === "stopped"
-            ? "Stopped. What the database had kept is still there."
-            : phase === "more" && writable
-              ? "Changes are pending. Fetch the final page to commit, or stop to discard them."
-              : null;
     if (problem)
         return (
             <pre
@@ -42,7 +35,11 @@ export function Results({ explorer }: { explorer: Explorer }) {
         );
     return (
         <div data-component="Results" className="uidex:font-interface">
-            {status && <StatusNote>{status}</StatusNote>}
+            {phase === "stopped" && (
+                <StatusNote>
+                    {pages.length ? "Remaining results closed." : "Stopped. What the database had kept is still there."}
+                </StatusNote>
+            )}
             {statements && <ScriptResults statements={statements} targets={targets} />}
             {last && page && (
                 <div>

@@ -9,6 +9,7 @@ import {
     type Method,
     type Notification,
     type Params,
+    type QueryId,
     type Reply,
     type RpcError,
     type Transport,
@@ -41,6 +42,7 @@ export class DatabaseClient {
     private nextId = 0;
     private writableConnection: ConnectionId | undefined;
     private closed = false;
+    private readonly pendingWrites = new Set<QueryId>();
     private readonly pending = new Map<number, Pending>();
     private readonly listeners = new Set<(notice: Notification) => void>();
     private readonly disconnectListeners = new Set<() => void>();
@@ -72,10 +74,16 @@ export class DatabaseClient {
         if (this.closed) return errAsync({ kind: "disconnect", message: "Client is disconnected" });
         const parsed = methods[method].params.safeParse(params);
         if (!parsed.success) return errAsync({ kind: "invalidParams", message: "Invalid method parameters" });
+        const scope: { connectionId?: ConnectionId; queryId?: QueryId; script?: true | undefined } =
+            "connectionId" in parsed.data ? parsed.data : {};
+        const singleStatement = method === "query.execute" && !scope.script;
+        const writable = scope.connectionId !== undefined && scope.connectionId === this.writableConnection;
+        const { queryId } = scope;
         const mayCommit =
-            (method === "query.fetch" || method === "query.scriptResult") &&
-            "connectionId" in parsed.data &&
-            parsed.data.connectionId === this.writableConnection;
+            writable &&
+            (singleStatement ||
+                method === "query.scriptResult" ||
+                (method === "query.fetch" && queryId && this.pendingWrites.has(queryId)));
         const id = ++this.nextId;
         const response = new Promise<Result<unknown, RpcError>>((resolve) => {
             const finish: Pending = (result) => {
@@ -94,7 +102,12 @@ export class DatabaseClient {
             .andThen(decode[method])
             .map((value) => {
                 if (method === "connection.open" && value && "connectionId" in value) {
+                    this.pendingWrites.clear();
                     this.writableConnection = value.mode === "readWrite" ? value.connectionId : undefined;
+                }
+                if (singleStatement && writable && value && "queryId" in value) this.pendingWrites.add(value.queryId);
+                if (queryId && (method === "query.fetch" || method === "query.close" || method === "query.cancel")) {
+                    this.pendingWrites.delete(queryId);
                 }
                 return value;
             })
