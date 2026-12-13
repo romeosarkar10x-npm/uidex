@@ -1,0 +1,39 @@
+{
+    "name": "@uidex-kit/transport-electron",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "exports": {
+        "./main": {
+            "types": "./dist/main.d.ts",
+            "import": "./dist/main.js"
+        },
+        "./preload": {
+            "types": "./dist/preload.d.ts",
+            "import": "./dist/preload.js"
+        },
+        "./renderer": {
+            "types": "./dist/renderer.d.ts",
+            "import": "./dist/renderer.js"
+        }
+    },
+    "files": [
+        "dist"
+    ],
+    "scripts": {
+        "build": "tsc -p tsconfig.build.json",
+        "typecheck": "tsc --noEmit"
+    },
+    "dependencies": {
+        "@uidex-kit/protocol": "workspace:^",
+        "neverthrow": "^8.2.0",
+        "@uidex-kit/server": "workspace:^",
+        "@uidex-kit/transport-memory": "workspace:^"
+    },
+    "devDependencies": {
+        "electron": "45.7.0"
+    },
+    "peerDependencies": {
+        "electron": ">=45.0.0"
+    }
+}

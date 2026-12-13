@@ -12,7 +12,7 @@ test("negotiates a common version and returns a stable session for the peer", as
     expect(success.isOk()).toBe(true);
     expect(await client.initialize()).toEqual(success);
     expect((await client.initialize([2]))._unsafeUnwrapErr().kind).toBe("unsupportedVersion");
-    close();
+    await close();
     expect((await client.initialize())._unsafeUnwrapErr().kind).toBe("disconnect");
 });
 

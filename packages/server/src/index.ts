@@ -35,7 +35,7 @@ function bind<P, R>(
 export function attachDispatcher(
     transport: Transport,
     profiles: ReadonlyMap<string, AccessProfile> = new Map(),
-): () => void {
+): () => Promise<void> {
     const sessionId = sessionIdSchema.parse(randomUUID());
     let initialized = false;
     let disposed = false;
@@ -174,17 +174,22 @@ export function attachDispatcher(
             transport.send(errorResponse(id, "internal", "Request failed"));
         }
     }
+    const pending = new Set<Promise<void>>();
+    let cleanup: Promise<void> | undefined;
     const unsubscribe = transport.onMessage((message) => {
-        void dispatch(message);
+        const work = dispatch(message);
+        pending.add(work);
+        void work.finally(() => pending.delete(work));
     });
     const offClose = transport.onClose(() => {
         disposed = true;
         unsubscribe();
-        if (active) void active.driver.close().catch(() => undefined);
+        if (active) cleanup = active.driver.close().catch(() => undefined);
         active = undefined;
     });
-    return () => {
+    return async () => {
         transport.close();
         offClose();
+        await Promise.allSettled([...pending, cleanup]);
     };
 }
