@@ -101,6 +101,14 @@ export function attachDispatcher(
             ),
         ),
         "connection.open": bind(methods["connection.open"].params, open),
+        "query.checkSyntax": bind(methods["query.checkSyntax"].params, ({ connectionId, statements }) =>
+            withConnection(
+                connectionId,
+                (driver) =>
+                    driver.checkSyntax?.(statements) ??
+                    errAsync({ kind: "invalidRequest", message: "Syntax checking unavailable" }),
+            ),
+        ),
         "query.execute": bind(methods["query.execute"].params, ({ connectionId, sql, script }) =>
             withConnection(connectionId, (driver) =>
                 script && !driver.capabilities.scripts

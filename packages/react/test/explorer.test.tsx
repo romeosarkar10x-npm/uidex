@@ -71,6 +71,7 @@ function fixture(profileNames = ["local"]) {
                 "catalog.list": () => [
                     { schema: "sales", table: "Order Events", column: "id", dataType: "integer", nullable: false },
                 ],
+                "query.checkSyntax": () => [],
                 "query.execute": () => ({ queryId: crypto.randomUUID() }),
                 "query.scriptResult": () => [
                     { command: "UPDATE", rowCount: 1, rows: [], columns: [], truncated: false },

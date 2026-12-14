@@ -79,8 +79,28 @@ export const methods = {
                 execute: z.boolean(),
                 databaseTiming: z.boolean().optional(),
                 scripts: z.boolean().optional(),
+                syntaxDiagnostics: z.boolean().optional(),
             }),
         }),
+    },
+    "query.checkSyntax": {
+        params: connectionParams.extend({
+            statements: z
+                .array(z.string().min(1).max(256_000))
+                .min(1)
+                .max(MAX_SCRIPT_STATEMENTS)
+                .refine((statements) => statements.reduce((size, sql) => size + sql.length, 0) <= 256_000),
+        }),
+        result: z
+            .array(
+                z.object({
+                    statement: z.int().nonnegative(),
+                    // Zero-based Unicode character offset in the statement.
+                    offset: z.int().nonnegative(),
+                    message: z.string(),
+                }),
+            )
+            .max(MAX_SCRIPT_STATEMENTS),
     },
     "query.execute": {
         params: connectionParams.extend({ sql: z.string().min(1).max(256_000), script: z.literal(true).optional() }),

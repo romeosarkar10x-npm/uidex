@@ -2,6 +2,7 @@ import { catalogColumnSchema, catalogRoutineSchema, type AccessMode, type RpcErr
 import type { DatabaseDriver, DriverConnection } from "@uidex-kit/server";
 import { ResultAsync } from "neverthrow";
 import pg from "pg";
+import { hasSqlDetails, parse } from "libpg-query";
 
 import { queryOperations } from "./queries.js";
 
@@ -17,6 +18,7 @@ export function postgresDriver(config: pg.ClientConfig, options: { queryIdleMs?:
                 builtInCatalog: true,
                 execute: true,
                 scripts: true,
+                syntaxDiagnostics: true,
                 databaseTiming: false,
             };
             const queries = queryOperations(config, mode, client, options.queryIdleMs ?? 60_000, capabilities);
@@ -52,6 +54,12 @@ export function postgresDriver(config: pg.ClientConfig, options: { queryIdleMs?:
                 return {
                     ...queries.operations,
                     capabilities,
+                    checkSyntax(statements) {
+                        return ResultAsync.fromPromise(checkSyntax(statements), (): RpcError => ({
+                            kind: "internal",
+                            message: "PostgreSQL syntax checker unavailable",
+                        }));
+                    },
                     routines() {
                         return ResultAsync.fromPromise(
                             client.query(routinesSql).then(({ rows }) => catalogRoutineSchema.array().parse(rows)),
@@ -81,4 +89,17 @@ export function postgresDriver(config: pg.ClientConfig, options: { queryIdleMs?:
             }));
         },
     };
+}
+
+async function checkSyntax(statements: string[]) {
+    const errors = [];
+    for (const [statement, sql] of statements.entries()) {
+        try {
+            await parse(sql);
+        } catch (cause) {
+            if (!hasSqlDetails(cause) || !cause.sqlDetails) throw cause;
+            errors.push({ statement, offset: cause.sqlDetails.cursorPosition, message: cause.sqlDetails.message });
+        }
+    }
+    return errors;
 }

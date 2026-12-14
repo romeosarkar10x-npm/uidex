@@ -5,6 +5,7 @@ export interface DriverConnection {
     capabilities: Reply<"connection.open">["capabilities"];
     routines?(): ResultAsync<Reply<"catalog.routines">, RpcError>;
     catalog(builtIn?: boolean): ResultAsync<CatalogColumn[], RpcError>;
+    checkSyntax?(statements: string[]): ResultAsync<Reply<"query.checkSyntax">, RpcError>;
     execute(sql: string, script?: boolean): ResultAsync<Reply<"query.execute">, RpcError>;
     scriptResult?(id: QueryId): ResultAsync<Reply<"query.scriptResult">, RpcError>;
     fetch(id: QueryId, limit: number): ResultAsync<QueryPage, RpcError>;

@@ -27,6 +27,7 @@ function decoder<T>(schema: { safeParse(value: unknown): { success: true; data: 
 
 const decode: { [M in Method]: (value: unknown) => Result<Reply<M>, RpcError> } = {
     initialize: decoder(methods.initialize.result),
+    "query.checkSyntax": decoder(methods["query.checkSyntax"].result),
     "query.execute": decoder(methods["query.execute"].result),
     "query.scriptResult": decoder(methods["query.scriptResult"].result),
     "query.fetch": decoder(methods["query.fetch"].result),
