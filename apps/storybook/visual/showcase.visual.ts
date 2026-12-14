@@ -71,6 +71,62 @@ test("editor tabs keep their drafts and the divider moves the toolbar", async ({
     await editor.fill("SELECT 1;\n".repeat(200));
     expect(await buttonY()).toBe(beforeLongDraft);
 });
+test("Vim editing and query shortcuts work from the SQL context menu", async ({ page }) => {
+    await openStory(page, "sql-editor--blank");
+    const editor = page.getByRole("textbox");
+    await editor.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Enable Vim mode" }).click();
+    const normal = page.getByText("--NORMAL--", { exact: true });
+    await expect(normal).toBeVisible();
+    await expect(editor).toBeFocused();
+    await editor.press("i");
+    await expect(page.getByText("--INSERT--", { exact: true })).toBeVisible();
+    await editor.pressSequentially("SELECT 1;");
+    await editor.press("Control+Enter");
+    await expect(page.getByRole("columnheader", { name: "?column?" })).toBeVisible();
+    await editor.press("Control+Space");
+    await expect(page.getByRole("listbox")).toBeVisible();
+    await editor.press("Escape");
+    await expect(page.getByRole("listbox")).toBeHidden();
+    await expect(normal).toBeVisible();
+    await editor.press("0");
+    await editor.press("v");
+    await editor.press("l");
+    await expect(page.getByText("--VISUAL--", { exact: true })).toBeVisible();
+    await editor.press("Escape");
+    await expect(normal).toBeVisible();
+    await editor.press("0");
+    await editor.press("x");
+    await expect(editor).toHaveText("ELECT 1;");
+    await editor.press("u");
+    await expect(editor).toHaveText("SELECT 1;");
+    await editor.press("Escape");
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Run statement" })).toBeFocused();
+});
+
+test("Vim preference follows SQL tabs, reloads and other open windows", async ({ page, context }) => {
+    await openStory(page, "sql-editor--editor-tabs");
+    const other = await context.newPage();
+    await openStory(other, "sql-editor--multiple-statements");
+    const editor = page.getByRole("textbox");
+    await editor.press("Shift+F10");
+    await page.getByRole("menuitem", { name: "Enable Vim mode" }).click();
+    await page.getByRole("tab", { name: "SQL 2" }).click();
+    await expect(page.getByText("--NORMAL--", { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(page.getByText("--NORMAL--", { exact: true })).toBeVisible();
+    await expect(other.getByText("--NORMAL--", { exact: true })).toBeVisible();
+    await other.getByRole("textbox").press("Control+Shift+Enter");
+    await expect(other.getByRole("tablist", { name: "Results" }).getByRole("tab")).toHaveCount(2);
+    await other.getByRole("textbox").press("Shift+F10");
+    await other.getByRole("menuitem", { name: "Disable Vim mode" }).click();
+    await expect(page.getByText("--NORMAL--", { exact: true })).toBeHidden();
+    await editor.press("Control+End");
+    await editor.press("i");
+    await expect(editor).toHaveText(/i$/);
+});
+
 test("SQL tab names size to their labels and background actions keep the selected draft", async ({ page }) => {
     await openStory(page, "sql-editor--editor-tabs");
     const first = page.getByRole("tab", { name: "SQL 1" });

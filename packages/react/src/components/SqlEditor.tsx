@@ -5,6 +5,7 @@ export { statementRanges } from "../sql.js";
 import { useEffect, useMemo, useRef } from "react";
 import { useStore } from "zustand";
 import { useSqlEditorView, type EditorCache } from "./useSqlEditorView.js";
+import { setVimPreference } from "../useVimPreference.js";
 import { statementAt } from "./sqlEditorExtensions.js";
 import { FormatIcon, PlayIcon, StopIcon } from "../icons.js";
 import { ActionMenu } from "./ActionMenu.js";
@@ -44,6 +45,7 @@ function ProfileEditor({ explorer, cache, tab }: { explorer: Explorer; cache: Ed
     const phase = useStore(explorer.store, (s) => s.phase);
     const busy = ["executing", "fetching", "stopping"].includes(phase);
     const {
+        vimEnabled,
         instructions,
         container,
         view,
@@ -122,9 +124,19 @@ function ProfileEditor({ explorer, cache, tab }: { explorer: Explorer; cache: Ed
                         { value: "plain", label: "Paste as plain text", disabled: !enabled },
                         { value: "format", label: "Format current SQL", disabled: !enabled || busy || !menu.range },
                         { value: "minify", label: "Minify current SQL", disabled: !enabled || busy || !menu.range },
+                        {
+                            value: "vim",
+                            label: vimEnabled ? "Disable Vim mode" : "Enable Vim mode",
+                            title: "Applies to all SQL editors in this browser",
+                            divider: true,
+                        },
                     ]}
                     onClose={closeMenu}
                     onPick={(action) => {
+                        if (action === "vim") {
+                            setVimPreference(!vimEnabled);
+                            return;
+                        }
                         if (action === "paste" || action === "plain") {
                             void paste(action === "plain");
                             return;

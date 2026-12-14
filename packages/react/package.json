@@ -34,6 +34,7 @@
         "@codemirror/state": "^6.7.6",
         "@codemirror/view": "^6.44.3",
         "@lezer/highlight": "^1.2.5",
+        "@replit/codemirror-vim": "^6.4.0",
         "@uidex-kit/client": "workspace:^",
         "@uidex-kit/protocol": "workspace:^",
         "lucide-react": "^0.577.0",

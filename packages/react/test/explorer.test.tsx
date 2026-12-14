@@ -247,7 +247,7 @@ describe("DatabaseExplorer", () => {
         expect(editor.state.doc.toString()).toBe("SELECT 1;\nselect   2,3;");
         fireEvent.keyDown(textbox, { key: "ContextMenu" });
         fireEvent.keyDown(screen.getByRole("menu"), { key: "End" });
-        expect(document.activeElement?.textContent).toBe("Minify current SQL");
+        expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Enable Vim mode" }));
         fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
         expect(document.activeElement).toBe(textbox);
         expect(screen.queryByRole("menu")).toBeNull();

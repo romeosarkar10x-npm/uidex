@@ -1,4 +1,6 @@
 import { acceptCompletion, autocompletion, closeCompletion, completionKeymap } from "@codemirror/autocomplete";
+import { getCM, vim } from "@replit/codemirror-vim";
+import { useVimPreference } from "../useVimPreference.js";
 import { postgresSupport } from "../sql.js";
 
 import {
@@ -13,7 +15,7 @@ import {
 } from "@codemirror/commands";
 
 import { Compartment, EditorState, Prec, Transaction } from "@codemirror/state";
-import { EditorView, keymap, lineNumbers, placeholder } from "@codemirror/view";
+import { drawSelection, EditorView, keymap, lineNumbers, placeholder, runScopeHandlers } from "@codemirror/view";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import type { Explorer } from "../store.js";
@@ -25,6 +27,7 @@ function rememberEditor(state: EditorState) {
 export type EditorCache = Map<number, ReturnType<typeof rememberEditor>>;
 
 export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: number, enabled: boolean) {
+    const vimEnabled = useVimPreference();
     const [formatProblem, setFormatProblem] = useState(false);
     const instructions = useId();
     const container = useRef<HTMLDivElement>(null);
@@ -49,7 +52,6 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
         let escapeUntil = 0;
         function openMenu(editor: EditorView, pos: number, point: MenuPoint) {
             const range = statementAt(editor.state.field(statementList), pos);
-            if (!range && editor.state.readOnly) return false;
             clipboardRequest.current++;
             closeCompletion(editor);
             setClipboardStatus("");
@@ -75,48 +77,58 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
                         "aria-describedby": instructions,
                         "aria-multiline": "true",
                     }),
-                    EditorView.domEventHandlers({
-                        contextmenu(event, view) {
-                            const point = { x: event.clientX, y: event.clientY };
-                            const pos = view.posAtCoords(point, false);
-                            const selection = view.state.selection.main;
-                            if (pos < selection.from || pos > selection.to)
-                                view.dispatch({ selection: { anchor: pos } });
-                            return openMenu(view, pos, point);
-                        },
-                        keydown(event, view) {
-                            if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
-                                const pos = view.state.selection.main.head;
-                                const box = view.coordsAtPos(pos) ?? view.contentDOM.getBoundingClientRect();
-                                return openMenu(view, pos, { x: box.left, y: box.bottom });
-                            }
-                            if (event.key === "Escape") {
-                                if (closeCompletion(view)) {
+                    Prec.highest(
+                        EditorView.domEventHandlers({
+                            contextmenu(event, view) {
+                                const point = { x: event.clientX, y: event.clientY };
+                                const pos = view.posAtCoords(point, false);
+                                const selection = view.state.selection.main;
+                                if (pos < selection.from || pos > selection.to)
+                                    view.dispatch({ selection: { anchor: pos } });
+                                return openMenu(view, pos, point);
+                            },
+                            keydown(event, view) {
+                                if (event.key === "Enter" && runScopeHandlers(view, event, "sql-run")) return true;
+                                if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+                                    const pos = view.state.selection.main.head;
+                                    const box = view.coordsAtPos(pos) ?? view.contentDOM.getBoundingClientRect();
+                                    return openMenu(view, pos, { x: box.left, y: box.bottom });
+                                }
+                                if (event.key === "Escape") {
+                                    const dismissed = closeCompletion(view);
+                                    if (getCM(view)) {
+                                        escapeUntil = performance.now() + 2000;
+                                        view.setTabFocusMode(2000);
+                                        return false; // Vim also needs Escape to leave Insert or Visual mode.
+                                    }
+                                    if (dismissed) {
+                                        event.preventDefault();
+                                        event.stopPropagation();
+                                        return true;
+                                    }
+                                    if (performance.now() < escapeUntil) {
+                                        escapeUntil = 0;
+                                        return false;
+                                    }
+                                    escapeUntil = performance.now() + 2000;
+                                    view.setTabFocusMode(2000);
                                     event.preventDefault();
                                     event.stopPropagation();
                                     return true;
                                 }
-                                if (performance.now() < escapeUntil) {
+                                if (event.key === "Tab" && performance.now() < escapeUntil) {
                                     escapeUntil = 0;
+                                    event.stopImmediatePropagation();
                                     return false;
                                 }
-                                escapeUntil = performance.now() + 2000;
-                                view.setTabFocusMode(2000);
-                                event.preventDefault();
-                                event.stopPropagation();
-                                return true;
-                            }
-                            if (event.key === "Tab" && performance.now() < escapeUntil) {
                                 escapeUntil = 0;
-                                event.stopImmediatePropagation();
                                 return false;
-                            }
-                            escapeUntil = 0;
-                            return false;
-                        },
-                    }),
+                            },
+                        }),
+                    ),
                     keymap.of([
                         {
+                            scope: "sql-run",
                             key: "Mod-Enter",
                             run: () => {
                                 trigger.current?.(false);
@@ -124,6 +136,7 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
                             },
                         },
                         {
+                            scope: "sql-run",
                             key: "Mod-Shift-Enter",
                             run: () => {
                                 trigger.current?.(true);
@@ -180,6 +193,7 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
             effects: access.reconfigure([
                 enabled
                     ? [
+                          ...(vimEnabled ? [Prec.high(vim({ status: true })), drawSelection()] : []),
                           autocompletion({ icons: false, defaultKeymap: false, interactionDelay: 0 }),
                           Prec.highest(
                               keymap.of([
@@ -199,7 +213,7 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
                 }),
             ]),
         });
-    }, [access, enabled, explorer]);
+    }, [access, enabled, explorer, vimEnabled]);
     async function copyStatement(text: string) {
         try {
             await navigator.clipboard.writeText(text);
@@ -234,6 +248,7 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
         }
     }
     return {
+        vimEnabled,
         instructions,
         container,
         view,
