@@ -1,11 +1,13 @@
-import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { ArrowLeft, Cable, Database, FolderOpen, Layers3, Pencil, Plus, Server, Trash2 } from "lucide-react";
 import "@uidex-kit/react/style.css";
 import type { Profile } from "../server/profiles.ts";
 import { Dialog, ProfileDialog } from "./ProfileDialog.js";
-import { api, message, openSession, type Session } from "./session.js";
-import { button, dangerButton, dialogActions, iconButton, input, label, primaryButton } from "./styles.js";
+import { navigateToConnection, useConnectionRoute } from "./connectionRoute.js";
+import { OpenConnection } from "./OpenConnection.js";
+import { api, message, type Session } from "./session.js";
+import { button, dangerButton, dialogActions, iconButton, primaryButton } from "./styles.js";
 import "./style.css";
 
 const detailIcon =
@@ -20,10 +22,13 @@ function App() {
     const [loading, setLoading] = useState(true);
     const [selected, select] = useState("");
     const [error, setError] = useState("");
-    const [dialog, setDialog] = useState<"new" | "edit" | "password" | "delete" | null>(null);
+    const [dialog, setDialog] = useState<"new" | "edit" | "delete" | null>(null);
     const [busy, setBusy] = useState(false);
     const [session, setSession] = useState<Session>();
-    const [manager, setManager] = useState(true);
+    const [reopening, setReopening] = useState<Session>();
+    const connectionId = useConnectionRoute();
+    const manager = connectionId === null;
+    const requested = profiles.find((item) => item.id === connectionId);
     const passwordDraft = useRef<{ id: string; password: string } | null>(null);
     const profile = profiles.find((item) => item.id === selected);
     const running = useSyncExternalStore(
@@ -31,6 +36,7 @@ function App() {
         () => session?.explorer.store.getState().runningTab != null,
     );
     const active = session?.profile;
+    const workspaceOpen = session && active?.id === connectionId && reopening !== session;
     useEffect(() => () => session?.close(), [session]);
     async function load() {
         setError("");
@@ -52,37 +58,19 @@ function App() {
         setDialog(null);
         setError("");
     }
-    async function connect(target: Profile, password?: string) {
-        if (busy || running) return;
-        setBusy(true);
-        setError("");
-        try {
-            const next = await openSession(target, password);
-            setSession(next);
-            setManager(false);
-            setDialog(null);
-            passwordDraft.current = null;
-        } catch (error) {
-            setError(message(error));
-        } finally {
-            setBusy(false);
-        }
-    }
-    function requestConnect(target: Profile) {
-        if (active === target && session?.explorer.store.getState().connection) {
-            setManager(false);
-            return;
-        }
-        if (target.remember) void connect(target);
-        else if (passwordDraft.current?.id === target.id) {
-            const password = passwordDraft.current.password;
-            passwordDraft.current = null;
-            void connect(target, password);
-        } else {
-            setError("");
-            setDialog("password");
-        }
-    }
+    const clearPasswordDraft = useCallback((id: string) => {
+        if (passwordDraft.current?.id === id) passwordDraft.current = null;
+    }, []);
+    const acceptSession = useCallback((next: Session) => {
+        passwordDraft.current = null;
+        setSession(next);
+        setReopening(undefined);
+        select(next.profile.id);
+    }, []);
+    useEffect(() => {
+        setDialog(null);
+        if (manager) setReopening(undefined);
+    }, [connectionId, manager]);
     async function remove(target: Profile) {
         if (busy || (active?.id === target.id && running)) return;
         setBusy(true);
@@ -115,12 +103,12 @@ function App() {
                 </div>
                 <span className="web:h-[22px] web:w-px web:bg-line" />
                 <span className="web:text-[14px] web:text-muted web:max-[651px]:text-[12px]">PostgreSQL workspace</span>
-                {active && (
+                {(!manager || active) && (
                     <button
                         className={`${button} web:ml-auto`}
                         disabled={busy}
                         onClick={() => {
-                            setManager(!manager);
+                            navigateToConnection(manager && active ? active.id : null);
                             setError("");
                         }}
                     >
@@ -225,11 +213,17 @@ function App() {
                                         className={primaryButton}
                                         disabled={busy || running}
                                         onClick={() => {
-                                            requestConnect(profile);
+                                            if (
+                                                session &&
+                                                active?.id === profile.id &&
+                                                (active !== profile || !session.explorer.store.getState().connection)
+                                            )
+                                                setReopening(session);
+                                            navigateToConnection(profile.id);
                                         }}
                                     >
                                         <Cable data-component="Cable" />
-                                        {busy && !dialog ? "Connecting…" : "Connect"}
+                                        Connect
                                     </button>
                                     <button
                                         className={button}
@@ -286,8 +280,48 @@ function App() {
                     </section>
                 </main>
             )}
+            {requested && !workspaceOpen && !running && (
+                <OpenConnection
+                    key={requested.id}
+                    profile={requested}
+                    initialPassword={
+                        passwordDraft.current?.id === requested.id ? passwordDraft.current.password : undefined
+                    }
+                    onAttempt={clearPasswordDraft}
+                    onConnected={acceptSession}
+                />
+            )}
+            {!manager && !requested && (
+                <main className="web:m-auto web:p-6">
+                    {loading ? (
+                        <p role="status">Loading connections…</p>
+                    ) : error ? (
+                        <>
+                            <p role="alert">{error}</p>
+                            <button className={button} onClick={() => void load()}>
+                                Retry
+                            </button>
+                        </>
+                    ) : (
+                        <p role="alert">This saved connection could not be found.</p>
+                    )}
+                </main>
+            )}
+            {requested && !workspaceOpen && active && running && (
+                <main className="web:m-auto web:p-6">
+                    <p role="status">Finish or stop the running query to switch connections.</p>
+                    <button
+                        className={button}
+                        onClick={() => {
+                            navigateToConnection(active.id);
+                        }}
+                    >
+                        Back to workspace
+                    </button>
+                </main>
+            )}
             {session && (
-                <main className="web:min-w-0 web:min-h-0 web:flex-1" hidden={manager}>
+                <main className="web:min-w-0 web:min-h-0 web:flex-1" hidden={!workspaceOpen}>
                     <Suspense fallback={<p role="status">Opening explorer…</p>}>
                         <DatabaseExplorerView
                             key={session.profile.id}
@@ -299,7 +333,7 @@ function App() {
                     </Suspense>
                 </main>
             )}
-            {(dialog === "new" || (dialog === "edit" && profile)) && (
+            {manager && (dialog === "new" || (dialog === "edit" && profile)) && (
                 <ProfileDialog
                     profile={dialog === "edit" ? profile : undefined}
                     onClose={closeDialog}
@@ -315,39 +349,7 @@ function App() {
                     }}
                 />
             )}
-            {dialog === "password" && profile && (
-                <Dialog title={`Connect to ${profile.name}`} busy={busy} onClose={closeDialog}>
-                    <form
-                        onSubmit={(event) => {
-                            event.preventDefault();
-                            const password = new FormData(event.currentTarget).get("password");
-                            void connect(profile, typeof password === "string" ? password : "");
-                        }}
-                    >
-                        <label className={label}>
-                            Password
-                            <input
-                                className={input}
-                                type="password"
-                                name="password"
-                                autoComplete="current-password"
-                                placeholder="Optional"
-                                disabled={busy}
-                            />
-                        </label>
-                        {error && <p role="alert">{error}</p>}
-                        <div className={dialogActions}>
-                            <button className={button} type="button" onClick={closeDialog} disabled={busy}>
-                                Cancel
-                            </button>
-                            <button className={primaryButton} disabled={busy}>
-                                {busy ? "Connecting…" : "Connect"}
-                            </button>
-                        </div>
-                    </form>
-                </Dialog>
-            )}
-            {dialog === "delete" && profile && (
+            {manager && dialog === "delete" && profile && (
                 <Dialog title={`Delete ${profile.name}?`} busy={busy} onClose={closeDialog}>
                     <p className="web:text-muted">
                         This removes the saved profile and its saved password from this computer.

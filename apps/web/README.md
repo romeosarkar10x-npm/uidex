@@ -10,6 +10,8 @@ Open the local address printed by the host (by default `http://localhost:8788`).
 
 Select **New connection** and enter a name, host, port, database, username and optional password for an existing PostgreSQL database. Choose **Use TLS** for a server with a trusted certificate. **Test connection** checks the settings against PostgreSQL. Select **Save connection**, then **Connect** to browse tables and run SQL.
 
+The workspace URL includes the saved connection ID. Bookmark it, refresh it, or open it in another browser using the same UIDEX host to reconnect. Profiles with a remembered password open automatically. Other profiles prompt for their password. Refreshing restores this browser’s SQL drafts and opens a new database session.
+
 Each workspace opens read-only. To enable writes, select **Allow read/write access** in the profile, connect, and choose **Read/write** from the explorer’s connection menu. The PostgreSQL role also needs permission to perform the operation.
 
 Open **Connections** to add, edit, delete or switch profiles. The current workspace stays available through **Back to workspace** if the new connection fails. Finish or stop an active query before switching databases.

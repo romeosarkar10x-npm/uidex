@@ -94,7 +94,10 @@ async function queryIdentity(page: Page, role: string, marker: string) {
     }
 }
 
-test("saved connections survive a host restart and a failed switch preserves the running session", async ({ page }) => {
+test("saved connections support refresh, shared links, browser history and failed switches", async ({
+    page,
+    browser,
+}) => {
     await page.goto(await startHost());
     await expect(page.getByRole("button", { name: "New connection" })).toHaveCSS("background-color", "rgb(23, 97, 81)");
     await expectSquareCorners(page);
@@ -103,10 +106,32 @@ test("saved connections survive a host restart and a failed switch preserves the
 
     await page.goto("about:blank");
     await stopHost();
-    await page.goto(await startHost());
+    const home = await startHost();
+    await page.goto(home);
     await page.getByRole("button", { name: /Library writer/ }).click();
     await button(page, "Connect").click();
     await queryIdentity(page, postgres.writer.user, "before switch");
+    const writerUrl = page.url();
+    expect(new URL(writerUrl).search).toMatch(/^\?connection=[\w-]+$/);
+
+    await page.reload();
+    const sql = page.getByRole("textbox", { name: "SQL to run against the database" });
+    await expect(sql).toContainText("before switch");
+    await expect(page.getByRole("gridcell")).toHaveCount(0);
+    await queryIdentity(page, postgres.writer.user, "after refresh");
+    await page.goBack();
+    await expect(page.getByRole("heading", { name: "Connections" })).toBeVisible();
+    await page.goForward();
+    await expect(page.getByRole("gridcell", { name: "after refresh", exact: true })).toBeVisible();
+
+    const shared = await browser.newPage();
+    await shared.goto(writerUrl);
+    await queryIdentity(shared, postgres.writer.user, "from a shared link");
+    await shared.goto(home + "/?connection=deleted");
+    await expect(shared.getByRole("alert")).toHaveText("This saved connection could not be found.");
+    await button(shared, "Connections").click();
+    await expect(shared.getByRole("heading", { name: "Connections" })).toBeVisible();
+    await shared.close();
     await expectSquareCorners(page);
 
     await button(page, "Connections").click();
@@ -128,6 +153,15 @@ test("saved connections survive a host restart and a failed switch preserves the
     await password.fill(postgres.reader.password);
     await prompt.getByRole("button", { name: "Connect", exact: true }).click();
     await queryIdentity(page, postgres.reader.user, "after successful switch");
+    const readerUrl = page.url();
+    expect(readerUrl).not.toBe(writerUrl);
+    await page.reload();
+    await expect(prompt).toHaveAccessibleName("Connect to Library reader");
+    await expect(password).toHaveValue("");
+    await password.fill(postgres.reader.password);
+    await prompt.getByRole("button", { name: "Connect", exact: true }).click();
+    await expect(page).toHaveURL(readerUrl);
+    await expect(sql).toContainText("after successful switch");
     const editor = page.getByRole("textbox", { name: "SQL to run against the database" });
     await editor.fill("SELECT generate_series(1, 100) AS n");
     await editor.press("Control+Enter");
