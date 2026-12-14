@@ -1,0 +1,250 @@
+import { acceptCompletion, autocompletion, closeCompletion, completionKeymap } from "@codemirror/autocomplete";
+import { postgresSupport } from "../sql.js";
+
+import {
+    defaultKeymap,
+    history,
+    historyField,
+    isolateHistory,
+    historyKeymap,
+    indentLess,
+    indentMore,
+    insertTab,
+} from "@codemirror/commands";
+
+import { Compartment, EditorState, Prec, Transaction } from "@codemirror/state";
+import { EditorView, keymap, lineNumbers, placeholder } from "@codemirror/view";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+
+import type { Explorer } from "../store.js";
+import type { MenuPoint } from "./ActionMenu.js";
+import { editorAppearance, statementAt, statementList } from "./sqlEditorExtensions.js";
+function rememberEditor(state: EditorState) {
+    return { doc: state.doc, selection: state.selection, history: state.field(historyField) };
+}
+export type EditorCache = Map<number, ReturnType<typeof rememberEditor>>;
+
+export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: number, enabled: boolean) {
+    const [formatProblem, setFormatProblem] = useState(false);
+    const instructions = useId();
+    const container = useRef<HTMLDivElement>(null);
+    const view = useRef<EditorView | null>(null);
+    const [menu, setMenu] = useState<(MenuPoint & { range?: { from: number; to: number } }) | null>(null);
+    const clipboardRequest = useRef(0);
+    const [clipboardStatus, setClipboardStatus] = useState("");
+    const closeMenu = useCallback(() => {
+        setMenu(null);
+        view.current?.focus();
+    }, []);
+    const access = useMemo(() => new Compartment(), []);
+    const [selection, select] = useState(() => cache.get(tab)?.selection.main ?? { from: 0, to: 0, head: 0 });
+    const trigger = useRef<((all: boolean) => void) | null>(null);
+    useEffect(() => {
+        const parent = container.current;
+        if (!parent) return;
+        const language = new Compartment();
+        const state = explorer.store.getState();
+        const cached = cache.get(tab);
+        const restore = cached?.doc.toString() === state.draft ? cached : undefined;
+        let escapeUntil = 0;
+        function openMenu(editor: EditorView, pos: number, point: MenuPoint) {
+            const range = statementAt(editor.state.field(statementList), pos);
+            if (!range && editor.state.readOnly) return false;
+            clipboardRequest.current++;
+            closeCompletion(editor);
+            setClipboardStatus("");
+            setMenu({ ...point, ...(range && { range }) });
+            return true;
+        }
+        const editor = new EditorView({
+            parent,
+            state: EditorState.create({
+                doc: state.draft,
+                ...(restore && { selection: restore.selection }),
+                extensions: [
+                    editorAppearance,
+                    lineNumbers(),
+                    history(),
+                    ...(restore ? [historyField.init(() => restore.history)] : []),
+                    language.of(postgresSupport(state.catalog, state.builtIns)),
+                    EditorView.lineWrapping,
+                    placeholder("SELECT … — several statements run as one transaction"),
+                    access.of([]),
+                    EditorView.contentAttributes.of({
+                        "aria-label": "SQL to run against the database",
+                        "aria-describedby": instructions,
+                        "aria-multiline": "true",
+                    }),
+                    EditorView.domEventHandlers({
+                        contextmenu(event, view) {
+                            const point = { x: event.clientX, y: event.clientY };
+                            const pos = view.posAtCoords(point, false);
+                            const selection = view.state.selection.main;
+                            if (pos < selection.from || pos > selection.to)
+                                view.dispatch({ selection: { anchor: pos } });
+                            return openMenu(view, pos, point);
+                        },
+                        keydown(event, view) {
+                            if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+                                const pos = view.state.selection.main.head;
+                                const box = view.coordsAtPos(pos) ?? view.contentDOM.getBoundingClientRect();
+                                return openMenu(view, pos, { x: box.left, y: box.bottom });
+                            }
+                            if (event.key === "Escape") {
+                                if (closeCompletion(view)) {
+                                    event.preventDefault();
+                                    event.stopPropagation();
+                                    return true;
+                                }
+                                if (performance.now() < escapeUntil) {
+                                    escapeUntil = 0;
+                                    return false;
+                                }
+                                escapeUntil = performance.now() + 2000;
+                                view.setTabFocusMode(2000);
+                                event.preventDefault();
+                                event.stopPropagation();
+                                return true;
+                            }
+                            if (event.key === "Tab" && performance.now() < escapeUntil) {
+                                escapeUntil = 0;
+                                event.stopImmediatePropagation();
+                                return false;
+                            }
+                            escapeUntil = 0;
+                            return false;
+                        },
+                    }),
+                    keymap.of([
+                        {
+                            key: "Mod-Enter",
+                            run: () => {
+                                trigger.current?.(false);
+                                return true;
+                            },
+                        },
+                        {
+                            key: "Mod-Shift-Enter",
+                            run: () => {
+                                trigger.current?.(true);
+                                return true;
+                            },
+                        },
+                        {
+                            key: "Tab",
+                            run: (view) => (view.state.selection.main.empty ? insertTab(view) : indentMore(view)),
+                            shift: indentLess,
+                        },
+                        ...historyKeymap,
+                        ...defaultKeymap,
+                    ]),
+                    EditorView.updateListener.of((update) => {
+                        if (update.docChanged) {
+                            setMenu(null);
+                            setClipboardStatus("");
+                            setFormatProblem(false);
+                            const text = update.state.doc.toString();
+                            if (explorer.store.getState().draft !== text) explorer.store.setState({ draft: text });
+                        }
+                        if (update.docChanged || update.selectionSet) {
+                            clipboardRequest.current++;
+                            const { from, to, head } = update.state.selection.main;
+                            select({ from, to, head });
+                        }
+                    }),
+                ],
+            }),
+        });
+        view.current = editor;
+        const off = explorer.store.subscribe((s, previous) => {
+            if (s.activeTab !== state.activeTab) return;
+            if (s.catalog !== previous.catalog || s.builtIns !== previous.builtIns)
+                editor.dispatch({ effects: language.reconfigure(postgresSupport(s.catalog, s.builtIns)) });
+            if (s.draft !== editor.state.doc.toString())
+                editor.dispatch({
+                    changes: { from: 0, to: editor.state.doc.length, insert: s.draft },
+                    selection: { anchor: s.profile === previous.profile ? s.draft.length : 0 },
+                    annotations:
+                        s.profile === previous.profile ? isolateHistory.of("full") : Transaction.addToHistory.of(false),
+                });
+        });
+        return () => {
+            off();
+            cache.set(tab, rememberEditor(editor.state));
+            editor.destroy();
+            view.current = null;
+        };
+    }, [access, explorer, instructions, cache, tab]);
+    useEffect(() => {
+        view.current?.dispatch({
+            effects: access.reconfigure([
+                enabled
+                    ? [
+                          autocompletion({ icons: false, defaultKeymap: false, interactionDelay: 0 }),
+                          Prec.highest(
+                              keymap.of([
+                                  ...completionKeymap.filter(
+                                      (binding) => binding.key !== "Enter" && binding.key !== "Escape",
+                                  ),
+                                  { key: "Tab", run: acceptCompletion },
+                              ]),
+                          ),
+                      ]
+                    : [],
+                EditorState.readOnly.of(!enabled),
+                EditorView.editable.of(enabled),
+                EditorView.contentAttributes.of({
+                    "aria-disabled": String(!enabled),
+                    ...(enabled ? { tabindex: "0" } : {}),
+                }),
+            ]),
+        });
+    }, [access, enabled, explorer]);
+    async function copyStatement(text: string) {
+        try {
+            await navigator.clipboard.writeText(text);
+            setClipboardStatus("Current SQL copied");
+        } catch {
+            setClipboardStatus("Couldn't copy to the clipboard");
+        }
+    }
+    async function paste(plain: boolean) {
+        const editor = view.current;
+        if (!editor || !enabled) return;
+        const request = ++clipboardRequest.current;
+        try {
+            const text = await navigator.clipboard.readText();
+            if (!text || view.current !== editor || request !== clipboardRequest.current || editor.state.readOnly)
+                return;
+            if (!plain && typeof DataTransfer !== "undefined" && typeof ClipboardEvent !== "undefined") {
+                const data = new DataTransfer();
+                data.setData("text/plain", text);
+                const event = new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data });
+                if (event.clipboardData && !editor.contentDOM.dispatchEvent(event)) return;
+            }
+            editor.dispatch(editor.state.replaceSelection(editor.state.toText(text)), {
+                userEvent: "input.paste",
+                scrollIntoView: true,
+            });
+        } catch {
+            if (view.current === editor && request === clipboardRequest.current)
+                setClipboardStatus(
+                    `Clipboard access unavailable. Press ${/Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘V" : "Ctrl+V"} to paste.`,
+                );
+        }
+    }
+    return {
+        instructions,
+        container,
+        view,
+        menu,
+        closeMenu,
+        selection,
+        trigger,
+        clipboardStatus,
+        copyStatement,
+        paste,
+        formatProblem,
+        setFormatProblem,
+    };
+}

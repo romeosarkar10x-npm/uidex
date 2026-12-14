@@ -14,5 +14,5 @@ declare global {
 const root = document.getElementById("root");
 if (root) {
     const client = new DatabaseClient(connectElectron(window.uidex));
-    createRoot(root).render(<DatabaseExplorer client={client} />);
+    createRoot(root).render(<DatabaseExplorer fillHeight client={client} />);
 }

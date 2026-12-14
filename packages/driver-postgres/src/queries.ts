@@ -128,7 +128,13 @@ function read(cursor: Cursor<Row>, count: number) {
     });
 }
 
-export function queryOperations(config: pg.ClientConfig, mode: AccessMode, control: pg.Client, idleMs: number) {
+export function queryOperations(
+    config: pg.ClientConfig,
+    mode: AccessMode,
+    control: pg.Client,
+    idleMs: number,
+    capabilities: DriverConnection["capabilities"],
+) {
     const queries = new Map<QueryId, Execution>();
     let closed = false;
     class Execution {
@@ -140,7 +146,7 @@ export function queryOperations(config: pg.ClientConfig, mode: AccessMode, contr
         readonly rows = new StoredRows();
         closing?: Promise<void>;
         timer?: NodeJS.Timeout;
-        result?: Promise<Pick<QueryPage, "columns" | "affectedRows">>;
+        result?: Promise<Omit<QueryPage, "rows" | "done">>;
         constructor() {
             this.client.on("error", () => {
                 /* Active operations also receive connection failures. */
@@ -182,12 +188,29 @@ export function queryOperations(config: pg.ClientConfig, mode: AccessMode, contr
                 }
             });
             let result: pg.QueryResultBase;
+            let databaseMs: number | undefined;
             try {
                 result = await new Promise<pg.QueryResultBase>((resolve, reject) => {
                     query.once("end", resolve);
                     query.once("error", reject);
                     this.client.query(query);
                 });
+                if (capabilities.databaseTiming) {
+                    // ReadyForQuery has arrived. Keep this session idle while the control
+                    // connection reads the server timestamps for the just-completed SQL.
+                    const timing = await control
+                        .query<{ ms: number; query: string }>(
+                            `SELECT (EXTRACT(EPOCH FROM (state_change - query_start)) * 1000)::float8 AS ms, query
+                     FROM pg_catalog.pg_stat_activity
+                     WHERE pid = $1 AND state = 'idle' AND state_change >= query_start`,
+                            [this.pid],
+                        )
+                        .catch(() => undefined);
+                    const sample = timing?.rows[0];
+                    // PostgreSQL may truncate the recorded SQL at track_activity_query_size.
+                    if (sample?.query && sql.startsWith(sample.query) && Number.isFinite(sample.ms))
+                        databaseMs = sample.ms;
+                }
             } catch (error) {
                 if (
                     !this.ended &&
@@ -220,6 +243,7 @@ export function queryOperations(config: pg.ClientConfig, mode: AccessMode, contr
             return {
                 columns: result.fields.map(({ name, dataTypeID }) => ({ name, typeId: dataTypeID })),
                 affectedRows: result.command === "SELECT" ? null : result.rowCount,
+                ...(databaseMs !== undefined && { databaseMs }),
             };
         }
         openCursor(sql: string) {
@@ -340,17 +364,15 @@ export function queryOperations(config: pg.ClientConfig, mode: AccessMode, contr
             this.fetching = true;
             clearTimeout(this.timer);
             try {
-                const { columns, affectedRows } = await this.result;
+                const metadata = await this.result;
                 this.assertOpen();
                 const budget =
-                    MAX_PAGE_BYTES -
-                    Buffer.byteLength(JSON.stringify({ columns, rows: [], done: false, affectedRows })) -
-                    32;
+                    MAX_PAGE_BYTES - Buffer.byteLength(JSON.stringify({ ...metadata, rows: [], done: false })) - 32;
                 if (budget <= 0) throw new QueryFailure("database", "Column metadata exceeds the size limit");
                 const { rows, done } = this.rows.page(limit, budget);
                 if (!rows.length && !done) throw new QueryFailure("database", "A row exceeds the page size limit");
                 if (done) await this.stop();
-                return { columns, rows, done, affectedRows: done ? affectedRows : null };
+                return { ...metadata, rows, done, affectedRows: done ? metadata.affectedRows : null };
             } catch (error) {
                 const cancelled = this.ended;
                 await this.stop().catch(() => undefined);

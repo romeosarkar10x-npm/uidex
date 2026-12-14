@@ -17,3 +17,16 @@ export const BrowseTables: Story = {
     },
 };
 export const EmptySchema: Story = { args: { emptySchema: true, sql: "SELECT 1;" }, play: showSidebar };
+
+export const LargeMixedCatalog: Story = { args: { largeCatalog: true }, play: showSidebar };
+
+export const ViewsAndRoutines: Story = {
+    args: { largeCatalog: true },
+    play: async (context) => {
+        await showSidebar(context);
+        await userEvent.type(
+            await context.canvas.findByRole("searchbox", { name: "Filter the objects by name" }),
+            "activity",
+        );
+    },
+};

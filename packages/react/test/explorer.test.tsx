@@ -67,6 +67,7 @@ function fixture(profileNames = ["local"]) {
                     mode: typeof params === "object" && params && "mode" in params ? params.mode : "readOnly",
                     capabilities: { catalog: true, execute: true, scripts: true },
                 }),
+                "catalog.routines": () => [],
                 "catalog.list": () => [
                     { schema: "sales", table: "Order Events", column: "id", dataType: "integer", nullable: false },
                 ],
@@ -370,7 +371,7 @@ describe("DatabaseExplorer", () => {
         await screen.findByRole("button", { name: "Order Events" });
         await userEvent.click(screen.getByRole("button", { name: "Preview rows" }));
         const table = await screen.findByRole("grid", { name: "Result" });
-        expect(table.closest("[data-component]")?.getAttribute("data-component")).toBe("ResultGrid");
+        expect(table.closest('[data-component="ResultGrid"] [data-component="ResultTable"]')).toBeTruthy();
         expect(screen.queryByRole("button", { name: "Run statement" })).toBeNull();
     });
 
@@ -394,7 +395,7 @@ describe("DatabaseExplorer", () => {
         expect(within(result).getAllByRole("row").length).toBeLessThan(25);
         expect(within(result).getByText("null").tagName).toBe("I");
         const scroll = ui.getByRole("region", { name: "Scrollable result rows" });
-        fireEvent.scroll(scroll, { target: { scrollTop: 2600 } });
+        fireEvent.scroll(scroll, { target: { scrollTop: 80 * 24 } });
         expect(within(result).getByRole("rowheader", { name: "85" })).toBeTruthy();
         expect(b.calls.some((c) => c.method === "query.execute")).toBe(false);
         renderA.unmount();
@@ -440,6 +441,21 @@ describe("DatabaseExplorer", () => {
         fireEvent.keyDown(editor, { key: "End", keyCode: 35, ctrlKey: true });
         fireEvent.keyDown(editor, { key: "Enter", keyCode: 13, ctrlKey: true });
         expect((await screen.findByRole("alert")).textContent).toContain("At character 20 of the SQL.");
+        root.unmount();
+        f.client.dispose();
+    });
+    it("shows only total time when a driver omits the timing capability", async () => {
+        const f = fixture();
+        f.pages.push({ ...f.page(0), databaseMs: 42 });
+        const root = render(<DatabaseExplorer client={f.client} initialSql="SELECT 1" />);
+        const button = await screen.findByRole("button", { name: "Run statement" });
+        await waitFor(() => {
+            expect(button.hasAttribute("disabled")).toBe(false);
+        });
+        fireEvent.click(button);
+        const total = await screen.findByText(/^Total /);
+        expect(total.textContent).not.toContain("DB");
+        expect(screen.queryByTitle("Statement duration measured by the database")).toBeNull();
         root.unmount();
         f.client.dispose();
     });
@@ -539,24 +555,46 @@ describe("DatabaseExplorer", () => {
         cleanup();
         f.client.dispose();
     });
-    it("holds writes open through paging and bounds retained pages", async () => {
+    it("releases the editor after a write and bounds retained pages", async () => {
         const f = fixture();
         const { e, cleanup } = await started(f);
         await e.connect("local", "readWrite");
         f.pages.push(...Array.from({ length: 6 }, (_, i) => f.page(i * 100, i === 5)));
         await e.run("update t set n=n+1 returning n");
         expect(e.store.getState().phase).toBe("more");
-        await e.connect("local", "readOnly");
-        await e.run("update other set n=3");
-        expect(f.calls.filter((c) => c.method === "query.execute")).toHaveLength(1);
+        expect(e.store.getState().runningTab).toBeNull();
         for (let i = 2; i <= 6; i++) {
-            e.next();
+            await e.next();
             await waitFor(() => {
                 expect(e.store.getState().page).toBe(i);
             });
         }
         expect(e.store.getState().pages.map((p) => p.number)).toEqual([3, 4, 5, 6]);
         expect(e.store.getState().phase).toBe("done");
+        cleanup();
+        f.client.dispose();
+    });
+    it("runs a new query while an old result page is in flight", async () => {
+        const f = fixture();
+        const { e, cleanup } = await started(f);
+        f.pages.push(f.page(0, false));
+        await e.run("select old_rows");
+        const firstHandle = f.calls.find((c) => c.method === "query.fetch")?.params;
+        f.hold.add("query.fetch");
+        const previousPage = e.next();
+        await waitFor(() => {
+            expect(f.pending.has("query.fetch")).toBe(true);
+        });
+        f.pages.push(f.page(900));
+        await e.run("select new_rows");
+        f.pending.get("query.fetch")?.();
+        await previousPage;
+        expect(e.store.getState().phase).toBe("done");
+        expect(e.store.getState().pages[0]?.data.rows[0]?.[0]).toBe(900);
+        const close = f.calls.find((c) => c.method === "query.close");
+        expect(close).toBeDefined();
+        expect(firstHandle).toEqual({ ...(close?.params as object), limit: 100 });
+        expect(f.calls.some((c) => c.method === "query.cancel")).toBe(false);
         cleanup();
         f.client.dispose();
     });

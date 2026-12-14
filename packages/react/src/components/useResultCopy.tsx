@@ -45,14 +45,15 @@ function ResultCopyMenu({
         },
     ];
     return (
-        <ActionMenu
-            point={point}
-            actions={actions}
-            label="Copy the selected cells"
-            component="ResultCopyMenu"
-            onClose={onClose}
-            onPick={onPick}
-        />
+        <div data-component="ResultCopyMenu" className="uidex:contents">
+            <ActionMenu
+                point={point}
+                actions={actions}
+                label="Copy the selected cells"
+                onClose={onClose}
+                onPick={onPick}
+            />
+        </div>
     );
 }
 

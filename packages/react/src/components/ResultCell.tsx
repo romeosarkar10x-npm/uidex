@@ -13,9 +13,10 @@ export function ResultCell({ cell, typeId }: { cell: Cell; typeId: number }) {
         <span
             data-component="ResultCell"
             aria-label={cell !== null && typeof cell === "object" ? cell.type + " " + text : undefined}
-            title={text.length > 200 ? text : undefined}
+            className="uidex:block uidex:truncate"
+            title={text}
         >
-            {text.length > 200 ? text.slice(0, 200) + "…" : text}
+            {text}
         </span>
     );
 }

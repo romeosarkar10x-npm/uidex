@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from "react";
 import type { Profile } from "../server/profiles.ts";
 import { api, message } from "./session.js";
+import { button, dialogActions, input, label, primaryButton } from "./styles.js";
+
+const checkLabel = "web:flex web:items-center web:gap-2 web:text-[14px]";
+const checkbox =
+    "web:appearance-none web:box-border web:shrink-0 web:m-0 web:size-4 web:grid web:place-content-center web:border web:border-solid web:border-[#a4b5b0] web:bg-white web:checked:bg-accent web:checked:border-accent web:checked:after:content-[''] web:checked:after:w-[4px] web:checked:after:h-[8px] web:checked:after:-translate-y-px web:checked:after:rotate-45 web:checked:after:border-solid web:checked:after:border-white web:checked:after:[border-width:0_2px_2px_0] web:forced-colors:appearance-auto";
 
 export function Dialog({
     title,
@@ -22,14 +27,20 @@ export function Dialog({
     return (
         <dialog
             ref={ref}
-            className="manager-dialog"
+            data-component="Dialog"
+            className="web:box-border web:rounded-none web:[&_*]:rounded-none! web:text-ink web:border web:border-solid web:border-line web:bg-white web:p-6 web:max-[651px]:p-[18px] web:w-[min(440px,calc(100%-24px))] web:max-h-[calc(100svh-32px)] web:shadow-[0_20px_80px_#152e3d30] web:backdrop:bg-[#152e3d55] web:[&_p]:leading-normal"
             aria-labelledby="dialog-title"
             onCancel={(event) => {
                 event.preventDefault();
                 if (!busy) onClose();
             }}
         >
-            <h2 id="dialog-title">{title}</h2>
+            <h2
+                className="web:mt-0 web:mb-5 web:text-[22px] web:tracking-[-0.03em] web:wrap-anywhere"
+                id="dialog-title"
+            >
+                {title}
+            </h2>
             {children}
         </dialog>
     );
@@ -102,6 +113,7 @@ export function ProfileDialog({
     return (
         <Dialog title={profile ? "Edit connection" : "New connection"} onClose={onClose} busy={busy}>
             <form
+                data-component="ProfileDialog"
                 onSubmit={(event) => void submit(event)}
                 onChange={(event) => {
                     setNotice("");
@@ -119,24 +131,32 @@ export function ProfileDialog({
                     setHasPassword(Boolean(field(fields, "password")));
                 }}
             >
-                <fieldset disabled={busy} className="profile-fields">
-                    <label>
+                <fieldset disabled={busy} className="web:m-0 web:p-0 web:border-0 web:grid web:gap-[14px] web:min-w-0">
+                    <label className={label}>
                         Name
-                        <input name="name" required defaultValue={profile?.name} placeholder="Local development" />
+                        <input
+                            className={input}
+                            name="name"
+                            required
+                            defaultValue={profile?.name}
+                            placeholder="Local development"
+                        />
                     </label>
-                    <div className="host-port">
-                        <label>
+                    <div className="web:grid web:gap-3 web:grid-cols-[minmax(0,1fr)_minmax(72px,25%)]">
+                        <label className={label}>
                             Host
                             <input
+                                className={input}
                                 name="host"
                                 required
                                 defaultValue={profile?.host ?? "localhost"}
                                 autoCapitalize="none"
                             />
                         </label>
-                        <label>
+                        <label className={label}>
                             Port
                             <input
+                                className={input}
                                 name="port"
                                 type="number"
                                 min="1"
@@ -146,14 +166,20 @@ export function ProfileDialog({
                             />
                         </label>
                     </div>
-                    <div className="field-pair">
-                        <label>
+                    <div className="web:grid web:gap-3 web:grid-cols-2">
+                        <label className={label}>
                             Database
-                            <input name="database" required defaultValue={profile?.database ?? "postgres"} />
+                            <input
+                                className={input}
+                                name="database"
+                                required
+                                defaultValue={profile?.database ?? "postgres"}
+                            />
                         </label>
-                        <label>
+                        <label className={label}>
                             Username
                             <input
+                                className={input}
                                 name="username"
                                 autoComplete="username"
                                 required
@@ -161,9 +187,10 @@ export function ProfileDialog({
                             />
                         </label>
                     </div>
-                    <label>
+                    <label className={label}>
                         Password
                         <input
+                            className={input}
                             name="password"
                             type="password"
                             autoComplete="current-password"
@@ -173,38 +200,48 @@ export function ProfileDialog({
                         />
                     </label>
                     {profile?.remember && changedTarget && !hasPassword && (
-                        <label className="check">
-                            <input required type="checkbox" name="passwordless" />
+                        <label className={checkLabel}>
+                            <input className={checkbox} required type="checkbox" name="passwordless" />
                             Use an empty password for the changed connection
                         </label>
                     )}
-                    <label className="check">
-                        <input type="checkbox" name="remember" defaultChecked={profile?.remember} />
+                    <label className={checkLabel}>
+                        <input
+                            className={checkbox}
+                            type="checkbox"
+                            name="remember"
+                            defaultChecked={profile?.remember}
+                        />
                         Remember password on this computer
                     </label>
-                    <label className="check">
-                        <input type="checkbox" name="tls" defaultChecked={profile?.tls} />
+                    <label className={checkLabel}>
+                        <input className={checkbox} type="checkbox" name="tls" defaultChecked={profile?.tls} />
                         Use TLS
                     </label>
-                    <label className="check">
-                        <input type="checkbox" name="writable" defaultChecked={profile?.writable} />
+                    <label className={checkLabel}>
+                        <input
+                            className={checkbox}
+                            type="checkbox"
+                            name="writable"
+                            defaultChecked={profile?.writable}
+                        />
                         Allow read/write access
                     </label>
                 </fieldset>
                 {error && <p role="alert">{error}</p>}
                 {notice && (
-                    <p role="status" className="success">
+                    <p role="status" className="web:text-accent">
                         {notice}
                     </p>
                 )}
-                <div className="dialog-actions">
-                    <button type="submit" value="test" disabled={busy}>
+                <div className={dialogActions}>
+                    <button className={button} type="submit" value="test" disabled={busy}>
                         {operation === "test" ? "Testing…" : "Test connection"}
                     </button>
-                    <button type="button" disabled={busy} onClick={onClose}>
+                    <button className={button} type="button" disabled={busy} onClick={onClose}>
                         Cancel
                     </button>
-                    <button className="primary" type="submit" value="save" disabled={busy}>
+                    <button className={primaryButton} type="submit" value="save" disabled={busy}>
                         {operation === "save" ? "Saving…" : "Save connection"}
                     </button>
                 </div>

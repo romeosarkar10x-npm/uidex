@@ -20,6 +20,8 @@ interface State {
     connection: Connection | null;
     profile: string;
     catalog: CatalogColumn[];
+    routines: Reply<"catalog.routines">;
+    routineError: string;
     builtIns: CatalogColumn[];
     refreshing: boolean;
     catalogError: string;
@@ -29,7 +31,7 @@ interface State {
     problem: RpcError | null;
     draft: string;
     executedSql: string;
-    phase: "idle" | "executing" | "fetching" | "more" | "stopping" | "done" | "stopped" | "failed";
+    phase: "idle" | "executing" | "fetching" | "paging" | "more" | "stopping" | "done" | "stopped" | "failed";
     started: number | null;
     elapsed: number | null;
     statements: Reply<"query.scriptResult"> | null;
@@ -78,6 +80,8 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
         profile: "",
         builtIns: [],
         catalog: [],
+        routines: [],
+        routineError: "",
         refreshing: false,
         catalogError: "",
         catalogBusy: false,
@@ -91,6 +95,7 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
     let generation = 0;
     let catalogRequest = 0;
     let active: Execution | null = null;
+    let stored: { tab: number; handle: Params<"query.close"> } | null = null;
 
     // The public store presents the selected worksheet to existing host components.
     const background = new Map<number, QueryState>();
@@ -134,8 +139,16 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
         else tabNames.delete(tab);
         set({ tabNames });
     }
+    function releaseStored() {
+        if (!stored) return;
+        const { tab, handle } = stored;
+        stored = null;
+        void client.request("query.close", handle);
+        updateQuery(tab, { phase: "done" });
+    }
     function removeTabs(removed: number[], preferred: number) {
         const { tabs, activeTab, tabNames } = get();
+        if (stored && removed.includes(stored.tab)) releaseStored();
         const remaining = tabs.filter((id) => !removed.includes(id));
         if (!remaining.length) {
             preferred = nextTab++;
@@ -171,7 +184,7 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
         };
     }
 
-    function finish(phase: "done" | "failed" | "stopped", problem: RpcError | null = null) {
+    function finish(phase: "more" | "done" | "failed" | "stopped", problem: RpcError | null = null) {
         const execution = active;
         active = null;
         if (execution && problem?.position) problem = { ...problem, position: execution.offset + problem.position };
@@ -190,10 +203,18 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
         if (!connection?.capabilities.catalog) return;
         const request = ++catalogRequest;
         set({ refreshing: true, catalogError: "" });
-        const result = await client.request("catalog.list", { connectionId: connection.connectionId });
+        const params = { connectionId: connection.connectionId };
+        const result = await client.request("catalog.list", params);
+        if (connection !== get().connection || request !== catalogRequest) return;
+        const routines =
+            result.isOk() && connection.capabilities.routines
+                ? await client.request("catalog.routines", params)
+                : undefined;
         if (connection !== get().connection || request !== catalogRequest) return;
         set({
             refreshing: false,
+            routines: routines?.isOk() ? routines.value : [],
+            routineError: routines?.isErr() ? routines.error.message : "",
             catalog: result.isOk() ? result.value : [],
             catalogBusy: result.isErr() && result.error.kind === "busy",
             catalogError: result.isErr() ? result.error.message : "",
@@ -208,6 +229,7 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
         const sameProfile = get().profile === profile;
         if (!sameProfile) drafts.flush();
         active = null;
+        stored = null;
         const saved = sameProfile ? snapshot() : drafts.loadTabs(profile);
         background.clear();
         for (const { id, sql } of saved.tabs) background.set(id, freshQuery(sql));
@@ -225,6 +247,8 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
             connection: null,
             builtIns: [],
             catalog: [],
+            routines: [],
+            routineError: "",
             refreshing: false,
             catalogError: "",
             catalogBusy: false,
@@ -283,6 +307,8 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
         });
         const offDisconnect = client.onDisconnect(() => {
             ++generation;
+            if (stored) updateQuery(stored.tab, { phase: "done" });
+            stored = null;
             const unknown =
                 query(active?.tab ?? get().activeTab).problem?.kind === "outcomeUnknown" ||
                 (active?.connection.mode === "readWrite" && !query(active.tab).pages.length);
@@ -295,7 +321,15 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
                       }
                     : { kind: "disconnect", message: "Disconnected from the database." },
             );
-            set({ connection: null, disconnected: true, connecting: false, refreshing: false, catalog: [] });
+            set({
+                connection: null,
+                disconnected: true,
+                connecting: false,
+                refreshing: false,
+                routines: [],
+                routineError: "",
+                catalog: [],
+            });
         });
         void (async () => {
             const result = await client.initialize().andThen(() => client.request("profiles.list", {}));
@@ -318,6 +352,7 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
             offDisconnect();
             const connection = get().connection;
             active = null;
+            stored = null;
             set({ connection: null });
             if (connection) void client.request("connection.close", { connectionId: connection.connectionId });
         };
@@ -337,22 +372,41 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
             else finish("failed", result.error);
             return;
         }
-        const last = query(run.tab).pages.at(-1);
-        const page: Page = {
+        appendPage(run.tab, result.value);
+        if (result.value.done) finish("done");
+        else if (run.cancelled) finish("stopped");
+        else if (query(run.tab).phase !== "stopping") {
+            stored = { tab: run.tab, handle: run.handle };
+            finish("more");
+        }
+        void refresh();
+    }
+
+    function appendPage(tab: number, data: QueryPage) {
+        const { pages } = query(tab);
+        const last = pages.at(-1);
+        const page = {
             number: (last?.number ?? 0) + 1,
             offset: (last?.offset ?? 0) + (last?.data.rows.length ?? 0),
-            data: result.value,
+            data,
         };
-        updateQuery(run.tab, {
-            pages: [...query(run.tab).pages.slice(-3), page],
-            page: page.number,
-            elapsed: query(run.tab).elapsed ?? performance.now() - (query(run.tab).started ?? performance.now()),
-        });
-        if (page.data.done) {
-            finish("done");
-            void refresh();
-        } else if (run.cancelled) finish("stopped");
-        else if (query(run.tab).phase !== "stopping") updateQuery(run.tab, { phase: "more" });
+        updateQuery(tab, { pages: [...pages.slice(-3), page], page: page.number });
+    }
+
+    async function fetchStoredPage() {
+        const resultSet = stored;
+        if (!resultSet || resultSet.tab !== get().activeTab || get().phase !== "more") return;
+        updateQuery(resultSet.tab, { phase: "paging" });
+        const result = await client.request("query.fetch", { ...resultSet.handle, limit: 100 });
+        if (stored !== resultSet) return;
+        if (result.isErr()) {
+            releaseStored();
+            updateQuery(resultSet.tab, { phase: "failed", problem: result.error });
+            return;
+        }
+        appendPage(resultSet.tab, result.value);
+        if (result.value.done) stored = null;
+        updateQuery(resultSet.tab, { phase: result.value.done ? "done" : "more" });
     }
 
     async function stop() {
@@ -361,8 +415,7 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
         run.stopping = true;
         updateQuery(run.tab, { phase: "stopping" });
         if (!run.handle) return;
-        const method = query(run.tab).pages.length ? "query.close" : "query.cancel";
-        const result = await client.request(method, run.handle);
+        const result = await client.request("query.cancel", run.handle);
         if (active !== run) return;
         if (run.fetching) {
             // A final fetch can win a cancellation race. Its acknowledgement decides the outcome.
@@ -388,6 +441,7 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
             !sql.trim()
         )
             return;
+        releaseStored();
         const execution: Execution = {
             tab: get().activeTab,
             connection,
@@ -441,9 +495,9 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
         } else await fetchPage();
     }
 
-    function next() {
+    async function next() {
         if (get().page < (get().pages.at(-1)?.number ?? 0)) set({ page: get().page + 1 });
-        else if (get().phase === "more") void fetchPage();
+        else await fetchStoredPage();
     }
     return { store, start, connect, refresh, run, stop, next, addTab, selectTab, closeTab, closeOtherTabs, renameTab };
 }

@@ -420,3 +420,68 @@ test("modal keeps the executed SQL target and dismisses menu, selection, then di
     await grid.press("Escape");
     await expect(page.getByRole("dialog")).toBeHidden();
 });
+
+test("fits the whole page once, clips long text, and resizes only from the header", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto("/iframe.html?viewMode=story&id=results-standalone-grid--long-cell-values");
+    const grid = page.getByRole("grid", { name: "Event payloads" });
+    const region = page.getByRole("region", { name: "Scrollable result rows" });
+    const payload = grid.getByRole("gridcell").nth(1).locator('[data-component="ResultCell"]');
+    await expect(payload).toHaveCSS("text-overflow", "ellipsis");
+    await expect.poll(() => payload.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    const value = await payload.textContent();
+    await payload.click();
+    await grid.press("Control+c");
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("Long event description ".repeat(256));
+    const sizes = () =>
+        grid.getByRole("columnheader").evaluateAll((headers) => headers.map((h) => h.getBoundingClientRect().width));
+    const before = await sizes();
+    await region.evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
+        el.scrollLeft = 0;
+    });
+    await expect(grid.getByRole("rowheader", { name: "100", exact: true })).toBeAttached();
+    expect(await sizes()).toEqual(before);
+    const handle = grid.getByRole("separator", { name: "Resize id", exact: true });
+    await handle.scrollIntoViewIfNeeded();
+    const box = await handle.boundingBox();
+    if (!box) throw new Error("Missing header resize handle");
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + 35, box.y + box.height / 2);
+    await page.mouse.up();
+    await expect.poll(async () => (await sizes())[1]).toBe((before[1] ?? 0) + 35);
+    await expect(grid.getByRole("columnheader", { name: "id", exact: true })).not.toHaveAttribute("aria-sort");
+    await handle.press("Home");
+    expect(await sizes()).toEqual(before);
+    await page.getByRole("checkbox", { name: "Trim long values" }).uncheck();
+    await region.evaluate((el) => {
+        el.scrollTop = 0;
+    });
+    await expect(payload).toHaveText(value ?? "");
+    await expect.poll(() => payload.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+});
+
+test("large schemas distinguish relations and overloaded routines", async ({ page }) => {
+    await openStory(page, "schema-sidebar--large-mixed-catalog");
+    const filter = page.getByRole("searchbox", { name: "Filter the objects by name" });
+    await filter.fill("activity");
+    for (const name of ["Views", "Materialized views", "Foreign tables", "Functions", "Procedures"]) {
+        await expect(page.getByRole("region", { name, exact: true })).toBeVisible();
+    }
+    await expect(page.getByText("activity_count(date, date)", { exact: false })).toBeVisible();
+    await filter.fill("event_partition_160");
+    await expect(page.getByRole("button", { name: "event_partition_160", exact: true })).toBeVisible();
+});
+
+test("script tabs scroll horizontally to the last result with the keyboard", async ({ page }) => {
+    await openStory(page, "results--overflowing-result-tabs");
+    const list = page.getByRole("tablist", { name: "Results", exact: true });
+    const tabs = list.getByRole("tab");
+    await expect(tabs).toHaveCount(32);
+    await tabs.first().press("End");
+    await expect(tabs.last()).toBeFocused();
+    await expect(tabs.last()).toHaveAttribute("aria-selected", "true");
+    await expect.poll(() => list.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+    await expect(page.getByRole("columnheader", { name: "name", exact: true })).toBeVisible();
+});

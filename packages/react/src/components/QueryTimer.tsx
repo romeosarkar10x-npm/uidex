@@ -11,19 +11,21 @@ function duration(ms: number) {
 export function QueryTimer({ explorer }: { explorer: Explorer }) {
     const started = useStore(explorer.store, (s) => s.started);
     const elapsed = useStore(explorer.store, (s) => s.elapsed);
+    const databaseMs = useStore(explorer.store, (s) =>
+        s.connection?.capabilities.databaseTiming ? s.pages.at(-1)?.data.databaseMs : undefined,
+    );
     const phase = useStore(explorer.store, (s) => s.phase);
     const [now, setNow] = useState(0);
     useEffect(() => {
-        if (started === null || elapsed !== null || phase === "more") return;
+        if (started === null || elapsed !== null) return;
         const timer = setInterval(() => {
             setNow(performance.now());
         }, 100);
         return () => {
             clearInterval(timer);
         };
-    }, [started, elapsed, phase]);
+    }, [started, elapsed]);
     if (started === null) return null;
-    if (phase === "more") return <small className="uidex:ml-auto uidex:text-muted">More results available</small>;
     return (
         <small
             className="uidex:ml-auto uidex:@max-[481px]:ml-0 uidex:text-muted"
@@ -36,8 +38,14 @@ export function QueryTimer({ explorer }: { explorer: Explorer }) {
                     className="uidex:inline-block uidex:size-2 uidex:mr-1 uidex:bg-accent uidex:motion-safe:animate-pulse"
                 />
             )}
-            {elapsed === null ? "Running" : phase === "stopped" ? "Stopped after" : "Took"}{" "}
+            {databaseMs != null && (
+                <span title="Statement duration measured by the database">
+                    DB {databaseMs < 1 ? databaseMs.toFixed(3) + " ms" : duration(databaseMs)} ·{" "}
+                </span>
+            )}
+            {elapsed === null ? "Running" : phase === "stopped" ? "Stopped after" : "Total"}{" "}
             {duration(elapsed ?? Math.max(0, now - started))}
+            {phase === "more" && " · More results available"}
         </small>
     );
 }

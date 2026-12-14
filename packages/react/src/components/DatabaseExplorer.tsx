@@ -11,6 +11,8 @@ import { SidebarLayout, type SidebarProps } from "./SidebarLayout.js";
 export interface DatabaseExplorerProps extends SidebarProps, DraftOptions {
     client: DatabaseClient;
     initialSql?: string;
+    /** Fill the height allocated by the host. */
+    fillHeight?: boolean;
     /** Compose the SQL panel using this mount’s connected explorer. */
     children?: (explorer: Explorer) => ReactNode;
 }
@@ -35,21 +37,25 @@ export function DatabaseExplorer({
     );
     useEffect(() => explorer.start(), [explorer]);
     return (
-        <DatabaseExplorerView explorer={explorer} {...sidebar}>
-            {children}
-        </DatabaseExplorerView>
+        <div data-component="DatabaseExplorer" className="uidex:contents">
+            <DatabaseExplorerView explorer={explorer} {...sidebar}>
+                {children}
+            </DatabaseExplorerView>
+        </div>
     );
 }
 
 /** Render an explorer whose host manages the lifetime of its session. */
 export function DatabaseExplorerView({
     explorer,
+    fillHeight = false,
     profileLabel,
     lockWhileRunning = false,
     children,
     ...sidebar
 }: SidebarProps & {
     explorer: Explorer;
+    fillHeight?: boolean;
     profileLabel?: string;
     lockWhileRunning?: boolean;
     children?: ((explorer: Explorer) => ReactNode) | undefined;
@@ -57,8 +63,8 @@ export function DatabaseExplorerView({
     const notice = useStore(explorer.store, (s) => s.notice);
     return (
         <div
-            data-component="DatabaseExplorer"
-            className={`${surface} uidex:w-full uidex:min-w-0 uidex:overflow-hidden uidex:@container uidex:border uidex:border-solid uidex:border-line`}
+            data-component="DatabaseExplorerView"
+            className={`${surface} ${fillHeight ? "uidex:h-full uidex:flex uidex:flex-col uidex:flex-1 uidex:min-h-0 uidex:[&>[data-component=SidebarLayout]]:flex-1 uidex:[&>[data-component=SidebarLayout]]:min-h-0" : ""} uidex:w-full uidex:min-w-0 uidex:overflow-hidden uidex:@container uidex:border uidex:border-solid uidex:border-line`}
         >
             <ConnectionBar explorer={explorer} profileLabel={profileLabel} lockWhileRunning={lockWhileRunning} />
             {notice && <StatusNote>{notice}</StatusNote>}

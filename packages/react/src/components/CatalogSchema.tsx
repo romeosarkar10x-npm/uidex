@@ -1,0 +1,105 @@
+import type { CatalogColumn, CatalogRoutine } from "@uidex-kit/protocol";
+import { CatalogRelation } from "./CatalogRelation.js";
+
+type CatalogObject = { kind: string; name: string; columns: CatalogColumn[] } | CatalogRoutine;
+interface Schema {
+    name: string;
+    objects: CatalogObject[];
+}
+
+export function groupCatalog(columns: CatalogColumn[], routines: CatalogRoutine[]): Schema[] {
+    const schemas = new Map<string, Schema>();
+    function schema(name: string) {
+        let group = schemas.get(name);
+        if (!group) {
+            group = { name, objects: [] };
+            schemas.set(name, group);
+        }
+        return group;
+    }
+    const relations = new Map<string, CatalogColumn[]>();
+    for (const column of columns) {
+        const key = JSON.stringify([column.schema, column.table]);
+        let list = relations.get(key);
+        if (!list) {
+            list = [];
+            relations.set(key, list);
+            schema(column.schema).objects.push({ name: column.table, kind: column.kind ?? "table", columns: list });
+        }
+        list.push(column);
+    }
+    for (const routine of routines) schema(routine.schema).objects.push(routine);
+    return Array.from(schemas.values());
+}
+
+const groupNames: Record<string, string> = {
+    table: "Tables",
+    view: "Views",
+    "materialized view": "Materialized views",
+    "foreign table": "Foreign tables",
+    function: "Functions",
+    procedure: "Procedures",
+    aggregate: "Aggregates",
+    "window function": "Window functions",
+};
+
+export function CatalogSchema({
+    schema,
+    heading,
+    expanded,
+    toggle,
+    pick,
+}: {
+    schema: Schema;
+    heading: boolean;
+    expanded: Set<string>;
+    toggle: (key: string) => void;
+    pick: (schema: string, name: string) => void;
+}) {
+    const groups = new Map<string, CatalogObject[]>();
+    for (const obj of schema.objects) {
+        const group = groups.get(obj.kind);
+        if (group) group.push(obj);
+        else groups.set(obj.kind, [obj]);
+    }
+    return (
+        <section data-component="CatalogSchema" aria-label={"Schema " + schema.name}>
+            {heading && <h3 className="uidex:m-0 uidex:py-[4px] uidex:px-[6px] uidex:wrap-anywhere">{schema.name}</h3>}
+            {Array.from(groups, ([kind, objects]) => (
+                <section key={kind} aria-label={groupNames[kind] ?? kind}>
+                    <h4 className="uidex:m-0 uidex:uppercase uidex:text-[11px] uidex:tracking-[0.08em] uidex:text-muted uidex:p-[8px]">
+                        {groupNames[kind] ?? kind} <span className="uidex:ml-[4px]">{objects.length}</span>
+                    </h4>
+                    {objects.map((obj) => {
+                        if ("columns" in obj) {
+                            const id = JSON.stringify([schema.name, obj.name]);
+                            return (
+                                <CatalogRelation
+                                    key={id}
+                                    name={obj.name}
+                                    cols={obj.columns}
+                                    open={expanded.has(id)}
+                                    onToggle={() => {
+                                        toggle(id);
+                                    }}
+                                    onPick={() => {
+                                        pick(schema.name, obj.name);
+                                    }}
+                                />
+                            );
+                        }
+                        const signature = obj.name + "(" + obj.arguments + ")";
+                        return (
+                            <div key={signature} className="uidex:px-2 uidex:py-1 uidex:font-code uidex:wrap-anywhere">
+                                {signature}
+                                {obj.resultType && (
+                                    <small className="uidex:block uidex:text-muted">{obj.resultType}</small>
+                                )}
+                            </div>
+                        );
+                    })}
+                </section>
+            ))}
+        </section>
+    );
+}

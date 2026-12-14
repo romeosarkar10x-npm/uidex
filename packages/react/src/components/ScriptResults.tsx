@@ -1,6 +1,7 @@
-import { button, statementLog } from "./styles.js";
-import { useState, useRef, useId } from "react";
+import { statementLog } from "./styles.js";
+import { useState, useId } from "react";
 import type { StatementResult } from "@uidex-kit/protocol";
+import { ScriptResultTabs } from "./ScriptResultTabs.js";
 import { ResultGrid } from "./ResultGrid.js";
 export function ScriptResults({ statements, targets }: { statements: StatementResult[]; targets: (string | null)[] }) {
     const sets = statements
@@ -8,7 +9,7 @@ export function ScriptResults({ statements, targets }: { statements: StatementRe
         .filter(({ statement }) => statement.columns.length);
     const [selected, select] = useState(0);
     const id = useId();
-    const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+
     const current = sets[selected];
     if (!statements.length)
         return (
@@ -17,7 +18,10 @@ export function ScriptResults({ statements, targets }: { statements: StatementRe
             </p>
         );
     return (
-        <div data-component="ScriptResults">
+        <div
+            data-component="ScriptResults"
+            className="uidex:flex uidex:min-h-0 uidex:min-w-0 uidex:flex-1 uidex:flex-col"
+        >
             <ol className={statementLog} aria-label="Statements">
                 {statements.map((s, i) => (
                     <li key={i}>
@@ -26,48 +30,10 @@ export function ScriptResults({ statements, targets }: { statements: StatementRe
                     </li>
                 ))}
             </ol>
-            {sets.length > 1 && (
-                <div
-                    role="tablist"
-                    aria-label="Results"
-                    className="uidex:flex uidex:gap-[4px] uidex:overflow-x-auto uidex:p-[3px]"
-                >
-                    {sets.map(({ statement, index }, i) => (
-                        <button
-                            className={`${button} uidex:whitespace-nowrap uidex:aria-selected:border-current uidex:aria-selected:font-bold`}
-                            type="button"
-                            role="tab"
-                            key={index}
-                            id={`${id}-tab-${String(i)}`}
-                            aria-controls={`${id}-panel`}
-                            aria-selected={i === selected}
-                            tabIndex={i === selected ? 0 : -1}
-                            ref={(node) => {
-                                buttons.current[i] = node;
-                            }}
-                            onClick={() => {
-                                select(i);
-                            }}
-                            onKeyDown={(event) => {
-                                const target = {
-                                    ArrowRight: (i + 1) % sets.length,
-                                    ArrowLeft: (i + sets.length - 1) % sets.length,
-                                    Home: 0,
-                                    End: sets.length - 1,
-                                }[event.key];
-                                if (target === undefined) return;
-                                event.preventDefault();
-                                select(target);
-                                buttons.current[target]?.focus();
-                            }}
-                        >
-                            {index + 1} · {statement.command} <span>{statement.rowCount.toLocaleString("en-US")}</span>
-                        </button>
-                    ))}
-                </div>
-            )}
+            {sets.length > 1 && <ScriptResultTabs sets={sets} selected={selected} select={select} id={id} />}
             {current && (
                 <div
+                    className="uidex:flex uidex:min-h-0 uidex:min-w-0 uidex:flex-1 uidex:flex-col"
                     role={sets.length > 1 ? "tabpanel" : undefined}
                     id={`${id}-panel`}
                     aria-labelledby={sets.length > 1 ? `${id}-tab-${String(selected)}` : undefined}

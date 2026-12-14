@@ -18,7 +18,10 @@ test("executes, pages, cancels and releases queries over the public RPC contract
         client.dispose();
     });
     (await client.initialize())._unsafeUnwrap();
-    let { connectionId } = (await client.request("connection.open", { profile: "demo" }))._unsafeUnwrap();
+    const openReader = async () => (await client.request("connection.open", { profile: "demo" }))._unsafeUnwrap();
+    const reader = await openReader();
+    expect(reader.capabilities.databaseTiming).toBe(true);
+    let { connectionId } = reader;
     async function execute(sql: string) {
         return (await client.request("query.execute", { connectionId, sql }))._unsafeUnwrap();
     }
@@ -33,6 +36,18 @@ test("executes, pages, cancels and releases queries over the public RPC contract
     ).toMatchObject({ kind: "invalidParams", position: 14 });
     const verbatim = "/* keep this text */ SELECT current_query() AS sql;";
     expect((await fetch(verbatim))._unsafeUnwrap().rows).toEqual([[verbatim]]);
+    const timed = (await fetch("SELECT pg_sleep(0.05)"))._unsafeUnwrap();
+    expect(timed.databaseMs).toBeGreaterThanOrEqual(50);
+    await db.pool.query("ALTER ROLE uidex_reader SET track_activities = off");
+    const untracked = (await fetch("SELECT 42"))._unsafeUnwrap();
+    expect(untracked.rows).toEqual([[42]]);
+    expect(untracked.databaseMs).toBeUndefined();
+    const disabled = await openReader();
+    expect(disabled.capabilities.databaseTiming).toBe(false);
+    connectionId = disabled.connectionId;
+    await db.pool.query("ALTER ROLE uidex_reader RESET track_activities");
+    expect((await fetch("SELECT 42"))._unsafeUnwrap().databaseMs).toBeUndefined();
+    connectionId = (await openReader()).connectionId;
     const select = "SELECT id, title FROM demo.books ORDER BY id";
     expect((await fetch(select))._unsafeUnwrap().rows).toHaveLength(2);
     expect(

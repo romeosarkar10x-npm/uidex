@@ -1,35 +1,25 @@
-import { catalogColumnSchema, type AccessMode, type RpcError } from "@uidex-kit/protocol";
+import { catalogColumnSchema, catalogRoutineSchema, type AccessMode, type RpcError } from "@uidex-kit/protocol";
 import type { DatabaseDriver, DriverConnection } from "@uidex-kit/server";
 import { ResultAsync } from "neverthrow";
 import pg from "pg";
 
 import { queryOperations } from "./queries.js";
 
-const catalogSql = `
-    SELECT ns.nspname AS schema, rel.relname AS table, attr.attname AS column,
-           CASE rel.relkind WHEN 'v' THEN 'view' WHEN 'm' THEN 'materialized view'
-                WHEN 'f' THEN 'foreign table' ELSE 'table' END AS kind,
-           pg_catalog.format_type(attr.atttypid, attr.atttypmod) AS "dataType",
-           NOT (attr.attnotnull OR (typ.typtype = 'd' AND typ.typnotnull)) AS nullable,
-           EXISTS (SELECT 1 FROM pg_catalog.pg_constraint pk
-                   WHERE pk.conrelid = rel.oid AND pk.contype = 'p' AND attr.attnum = ANY(pk.conkey)) AS "primaryKey"
-    FROM pg_catalog.pg_class rel
-    JOIN pg_catalog.pg_namespace ns ON ns.oid = rel.relnamespace
-    JOIN pg_catalog.pg_attribute attr ON attr.attrelid = rel.oid
-    JOIN pg_catalog.pg_type typ ON typ.oid = attr.atttypid
-    WHERE rel.relkind IN ('r', 'p', 'v', 'm', 'f') AND attr.attnum > 0 AND NOT attr.attisdropped
-      AND CASE WHEN $1::boolean THEN ns.nspname IN ('pg_catalog', 'information_schema')
-               ELSE ns.nspname <> 'information_schema' AND left(ns.nspname, 3) <> 'pg_' END
-      AND has_schema_privilege(ns.oid, 'USAGE')
-      AND has_column_privilege(rel.oid, attr.attnum, 'SELECT, INSERT, UPDATE, REFERENCES')
-    ORDER BY ns.nspname, rel.relname, attr.attnum
-`;
+import { catalogSql, routinesSql } from "./catalog.js";
 
 export function postgresDriver(config: pg.ClientConfig, options: { queryIdleMs?: number } = {}): DatabaseDriver {
     return {
         connect(mode: AccessMode) {
             const client = new pg.Client(config);
-            const queries = queryOperations(config, mode, client, options.queryIdleMs ?? 60_000);
+            const capabilities = {
+                catalog: true,
+                routines: true,
+                builtInCatalog: true,
+                execute: true,
+                scripts: true,
+                databaseTiming: false,
+            };
+            const queries = queryOperations(config, mode, client, options.queryIdleMs ?? 60_000, capabilities);
             let closing: Promise<void> | undefined;
             function close() {
                 closing ??= queries.close().finally(() => client.end());
@@ -42,13 +32,32 @@ export function postgresDriver(config: pg.ClientConfig, options: { queryIdleMs?:
                 try {
                     await client.connect();
                     if (mode === "readOnly") await client.query("SET default_transaction_read_only = on");
+                    capabilities.databaseTiming = await client
+                        .query(
+                            `SELECT 1 FROM pg_catalog.pg_stat_activity
+                         WHERE pid = pg_backend_pid() AND state = 'active'
+                           AND query_start IS NOT NULL AND state_change IS NOT NULL`,
+                        )
+                        .then(
+                            (result) => result.rowCount === 1,
+                            (cause: unknown) => {
+                                if (cause instanceof pg.DatabaseError && cause.severity === "ERROR") return false;
+                                throw cause;
+                            },
+                        );
                 } catch (cause) {
                     await close();
                     throw cause;
                 }
                 return {
                     ...queries.operations,
-                    capabilities: { catalog: true, builtInCatalog: true, execute: true, scripts: true },
+                    capabilities,
+                    routines() {
+                        return ResultAsync.fromPromise(
+                            client.query(routinesSql).then(({ rows }) => catalogRoutineSchema.array().parse(rows)),
+                            (): RpcError => ({ kind: "database", message: "Could not inspect PostgreSQL routines" }),
+                        );
+                    },
                     catalog(builtIn = false) {
                         return ResultAsync.fromPromise(
                             client

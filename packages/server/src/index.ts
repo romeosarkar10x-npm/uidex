@@ -125,6 +125,13 @@ export function attachDispatcher(
         "query.cancel": bind(methods["query.cancel"].params, ({ connectionId, queryId }) =>
             withConnection(connectionId, (driver) => driver.closeQuery(queryId, true)),
         ),
+        "catalog.routines": bind(methods["catalog.routines"].params, ({ connectionId }) =>
+            withConnection(
+                connectionId,
+                (driver) =>
+                    driver.routines?.() ?? errAsync({ kind: "invalidRequest", message: "Routine catalog unavailable" }),
+            ),
+        ),
         "catalog.list": bind(methods["catalog.list"].params, ({ connectionId, builtIn }) => {
             const connection = lookup(connectionId);
             return connection.isOk() ? connection.value.catalog(builtIn) : errAsync(connection.error);

@@ -5,7 +5,13 @@ import "@uidex-kit/react/style.css";
 import type { Profile } from "../server/profiles.ts";
 import { Dialog, ProfileDialog } from "./ProfileDialog.js";
 import { api, message, openSession, type Session } from "./session.js";
+import { button, dangerButton, dialogActions, iconButton, input, label, primaryButton } from "./styles.js";
 import "./style.css";
+
+const detailIcon =
+    "web:inline-grid web:place-items-center web:size-[54px] web:bg-[#e2eee9] web:text-accent web:border web:border-solid web:border-[#c9ddd5] web:[&_svg]:size-[26px] web:[&_svg]:stroke-[1.6]";
+const detailTitle =
+    "web:text-[clamp(24px,3vw,31px)] web:tracking-[-0.04em] web:leading-[1.15] web:wrap-anywhere web:mt-5 web:mb-2";
 
 const DatabaseExplorerView = lazy(async () => ({ default: (await import("@uidex-kit/react")).DatabaseExplorerView }));
 const noopSubscribe = () => () => {};
@@ -96,38 +102,45 @@ function App() {
         }
     }
     return (
-        <div className="app">
-            <header className="appbar">
-                <div className="brand">
-                    <span className="brand-mark">
-                        <Layers3 size={20} aria-hidden="true" />
+        <div
+            data-component="App"
+            className={`${manager ? "" : "web:flex web:h-dvh web:flex-col"} web:rounded-none web:[&_*]:rounded-none! web:[&_:where(button,input,select):focus-visible]:outline-3 web:[&_:where(button,input,select):focus-visible]:outline-solid web:[&_:where(button,input,select):focus-visible]:outline-[#237765] web:[&_:where(button,input,select):focus-visible]:outline-offset-2 web:[&_[role=alert]]:text-[#972e27] web:[&_[role=alert]]:wrap-anywhere`}
+        >
+            <header className="web:shrink-0 web:box-border web:flex web:items-center web:gap-[18px] web:min-h-[60px] web:py-2 web:px-[22px] web:border-0 web:border-b web:border-solid web:border-line web:bg-white web:max-[651px]:px-3 web:max-[651px]:gap-[10px] web:max-[651px]:flex-wrap">
+                <div className="web:flex web:items-center web:gap-[9px] web:text-[18px] web:font-[750] web:tracking-[0.04em]">
+                    <span className="web:inline-grid web:place-items-center web:size-8 web:bg-accent web:text-white">
+                        <Layers3 data-component="Layers3" size={20} aria-hidden="true" />
                     </span>
                     UIDEX
                 </div>
-                <span className="bar-rule" />
-                <span className="app-name">PostgreSQL workspace</span>
+                <span className="web:h-[22px] web:w-px web:bg-line" />
+                <span className="web:text-[14px] web:text-muted web:max-[651px]:text-[12px]">PostgreSQL workspace</span>
                 {active && (
                     <button
-                        className="chrome header-action"
+                        className={`${button} web:ml-auto`}
                         disabled={busy}
                         onClick={() => {
                             setManager(!manager);
                             setError("");
                         }}
                     >
-                        {manager ? <ArrowLeft /> : <FolderOpen />}
+                        {manager ? (
+                            <ArrowLeft data-component="ArrowLeft" />
+                        ) : (
+                            <FolderOpen data-component="FolderOpen" />
+                        )}
                         {manager ? "Back to workspace" : "Connections"}
                     </button>
                 )}
             </header>
             {manager && (
-                <main className="library">
-                    <aside className="rail">
-                        <div className="rail-title">
-                            <h1>Connections</h1>
+                <main className="web:grid web:grid-cols-[clamp(210px,23vw,300px)_minmax(0,1fr)] web:min-h-[calc(100svh-60px)] web:max-[651px]:grid-cols-1 web:max-[651px]:grid-rows-[auto_1fr]">
+                    <aside className="web:box-border web:py-6 web:px-3 web:bg-[#f0f4f2] web:border-0 web:border-r web:border-solid web:border-line web:max-[651px]:border-r-0 web:max-[651px]:border-b web:max-[651px]:p-[10px]">
+                        <div className="web:flex web:min-h-9 web:items-center web:justify-between web:px-2 web:gap-3">
+                            <h1 className="web:text-[16px] web:m-0 web:font-[650]">Connections</h1>
                             {profiles.length > 0 && (
                                 <button
-                                    className="chrome icon-button"
+                                    className={iconButton}
                                     aria-label="New connection"
                                     title="New connection"
                                     disabled={busy}
@@ -136,14 +149,17 @@ function App() {
                                         setDialog("new");
                                     }}
                                 >
-                                    <Plus />
+                                    <Plus data-component="Plus" />
                                 </button>
                             )}
                         </div>
-                        <nav aria-label="Saved connections">
+                        <nav
+                            className="web:mt-3 web:grid web:gap-1 web:max-[651px]:max-h-[175px] web:max-[651px]:overflow-y-auto web:max-[651px]:mt-1"
+                            aria-label="Saved connections"
+                        >
                             {profiles.map((item) => (
                                 <button
-                                    className="profile-item"
+                                    className="web:flex web:w-full web:items-center web:text-start web:gap-3 web:cursor-pointer web:py-[10px] web:px-[11px] web:[font:inherit] web:text-ink web:bg-transparent web:border web:border-solid web:border-transparent web:aria-[current=true]:bg-white web:aria-[current=true]:border-line web:aria-[current=true]:shadow-[0_1px_2px_#172f420c] web:hover:bg-white"
                                     key={item.id}
                                     aria-current={selected === item.id ? "true" : undefined}
                                     disabled={busy}
@@ -152,27 +168,39 @@ function App() {
                                         setError("");
                                     }}
                                 >
-                                    <Database aria-hidden="true" />
-                                    <span>
-                                        <strong>{item.name}</strong>
-                                        <small>{item.database}</small>
+                                    <Database
+                                        data-component="Database"
+                                        aria-hidden="true"
+                                        className="web:w-[17px] web:shrink-0 web:text-accent"
+                                    />
+                                    <span className="web:grid web:gap-[3px] web:min-w-0">
+                                        <strong className="web:truncate web:text-[14px] web:font-semibold">
+                                            {item.name}
+                                        </strong>
+                                        <small className="web:truncate web:text-[12px] web:text-muted">
+                                            {item.database}
+                                        </small>
                                     </span>
                                 </button>
                             ))}
                         </nav>
-                        {!loading && !profiles.length && <p className="rail-note">No saved connections</p>}
+                        {!loading && !profiles.length && (
+                            <p className="web:my-3 web:mx-2 web:text-[13px] web:text-muted">No saved connections</p>
+                        )}
                     </aside>
-                    <section className="detail">
+                    <section className="web:box-border web:flex web:flex-col web:items-center web:justify-center web:py-11 web:px-6 web:max-[651px]:py-7 web:max-[651px]:px-4">
                         {loading ? (
                             <p role="status">Loading connections…</p>
                         ) : profile ? (
-                            <div className="profile-card">
-                                <span className="large-icon">
-                                    <Database aria-hidden="true" />
+                            <div className="web:box-border web:w-full web:max-w-[440px]">
+                                <span className={detailIcon}>
+                                    <Database data-component="Database" aria-hidden="true" />
                                 </span>
-                                <h2>{profile.name}</h2>
-                                <p className="subheading">PostgreSQL connection</p>
-                                <dl>
+                                <h2 className={detailTitle}>{profile.name}</h2>
+                                <p className="web:mt-0 web:mb-6 web:text-[14px] web:text-muted">
+                                    PostgreSQL connection
+                                </p>
+                                <dl className="web:bg-white web:border web:border-solid web:border-line web:m-0 web:mb-[22px] web:py-[2px] web:px-4">
                                     {Object.entries({
                                         Host: profile.host,
                                         Port: profile.port,
@@ -181,41 +209,48 @@ function App() {
                                         TLS: profile.tls ? "Enabled" : "Disabled",
                                         Access: profile.writable ? "Read/write available" : "Read-only",
                                     }).map(([label, value]) => (
-                                        <div key={label}>
-                                            <dt>{label}</dt>
-                                            <dd>{value}</dd>
+                                        <div
+                                            key={label}
+                                            className="web:grid web:grid-cols-[34%_minmax(0,1fr)] web:gap-3 web:items-baseline web:py-[10px] web:text-[14px] web:not-first:[border-top:1px_solid_#e5eae8]"
+                                        >
+                                            <dt className="web:text-muted">{label}</dt>
+                                            <dd className="web:m-0 web:wrap-anywhere web:[font-family:var(--ux-font-mono)] web:text-[13px]">
+                                                {value}
+                                            </dd>
                                         </div>
                                     ))}
                                 </dl>
-                                <div className="profile-actions">
+                                <div className="web:flex web:gap-2 web:flex-wrap">
                                     <button
-                                        className="primary"
+                                        className={primaryButton}
                                         disabled={busy || running}
                                         onClick={() => {
                                             requestConnect(profile);
                                         }}
                                     >
-                                        <Cable />
+                                        <Cable data-component="Cable" />
                                         {busy && !dialog ? "Connecting…" : "Connect"}
                                     </button>
                                     <button
+                                        className={button}
                                         disabled={busy}
                                         onClick={() => {
                                             setError("");
                                             setDialog("edit");
                                         }}
                                     >
-                                        <Pencil />
+                                        <Pencil data-component="Pencil" />
                                         Edit
                                     </button>
                                     <button
+                                        className={button}
                                         disabled={busy || (active?.id === profile.id && running)}
                                         onClick={() => {
                                             setError("");
                                             setDialog("delete");
                                         }}
                                     >
-                                        <Trash2 />
+                                        <Trash2 data-component="Trash2" />
                                         Delete
                                     </button>
                                 </div>
@@ -224,23 +259,25 @@ function App() {
                                 )}
                             </div>
                         ) : error ? (
-                            <button className="chrome" onClick={() => void load()}>
+                            <button className={button} onClick={() => void load()}>
                                 Retry
                             </button>
                         ) : (
-                            <div className="empty">
-                                <span className="large-icon">
-                                    <Server aria-hidden="true" />
+                            <div className="web:text-center web:max-w-[380px]">
+                                <span className={detailIcon}>
+                                    <Server data-component="Server" aria-hidden="true" />
                                 </span>
-                                <h2>Add your first connection</h2>
-                                <p>Connect to a PostgreSQL database to browse tables and run SQL.</p>
+                                <h2 className={detailTitle}>Add your first connection</h2>
+                                <p className="web:leading-[1.6] web:text-[15px] web:text-muted web:mt-0 web:mb-5">
+                                    Connect to a PostgreSQL database to browse tables and run SQL.
+                                </p>
                                 <button
-                                    className="chrome primary"
+                                    className={primaryButton}
                                     onClick={() => {
                                         setDialog("new");
                                     }}
                                 >
-                                    <Plus />
+                                    <Plus data-component="Plus" />
                                     New connection
                                 </button>
                             </div>
@@ -250,10 +287,11 @@ function App() {
                 </main>
             )}
             {session && (
-                <main className="workspace" hidden={manager}>
+                <main className="web:min-w-0 web:min-h-0 web:flex-1" hidden={manager}>
                     <Suspense fallback={<p role="status">Opening explorer…</p>}>
                         <DatabaseExplorerView
                             key={session.profile.id}
+                            fillHeight
                             lockWhileRunning
                             explorer={session.explorer}
                             profileLabel={session.profile.name}
@@ -286,9 +324,10 @@ function App() {
                             void connect(profile, typeof password === "string" ? password : "");
                         }}
                     >
-                        <label>
+                        <label className={label}>
                             Password
                             <input
+                                className={input}
                                 type="password"
                                 name="password"
                                 autoComplete="current-password"
@@ -297,11 +336,11 @@ function App() {
                             />
                         </label>
                         {error && <p role="alert">{error}</p>}
-                        <div className="dialog-actions">
-                            <button type="button" onClick={closeDialog} disabled={busy}>
+                        <div className={dialogActions}>
+                            <button className={button} type="button" onClick={closeDialog} disabled={busy}>
                                 Cancel
                             </button>
-                            <button className="primary" disabled={busy}>
+                            <button className={primaryButton} disabled={busy}>
                                 {busy ? "Connecting…" : "Connect"}
                             </button>
                         </div>
@@ -310,16 +349,16 @@ function App() {
             )}
             {dialog === "delete" && profile && (
                 <Dialog title={`Delete ${profile.name}?`} busy={busy} onClose={closeDialog}>
-                    <p>
+                    <p className="web:text-muted">
                         This removes the saved profile and its saved password from this computer.
                         {active?.id === profile.id && " The active workspace will close."}
                     </p>
                     {error && <p role="alert">{error}</p>}
-                    <div className="dialog-actions">
-                        <button onClick={closeDialog} disabled={busy}>
+                    <div className={dialogActions}>
+                        <button className={button} onClick={closeDialog} disabled={busy}>
                             Cancel
                         </button>
-                        <button className="danger" disabled={busy} onClick={() => void remove(profile)}>
+                        <button className={dangerButton} disabled={busy} onClick={() => void remove(profile)}>
                             {busy ? "Deleting…" : "Delete connection"}
                         </button>
                     </div>

@@ -19,6 +19,14 @@ export const catalogColumnSchema = z.object({
     primaryKey: z.boolean().optional(),
 });
 export type CatalogColumn = z.infer<typeof catalogColumnSchema>;
+export const catalogRoutineSchema = z.object({
+    schema: z.string(),
+    name: z.string(),
+    kind: z.enum(["function", "procedure", "aggregate", "window function"]),
+    arguments: z.string(),
+    resultType: z.string().nullable(),
+});
+export type CatalogRoutine = z.infer<typeof catalogRoutineSchema>;
 const connectionParams = z.strictObject({ connectionId: connectionIdSchema });
 
 const queryParams = connectionParams.extend({ queryId: queryIdSchema });
@@ -38,6 +46,7 @@ const pageSchema = z.object({
     rows: z.array(z.array(cellSchema)),
     done: z.boolean(),
     affectedRows: z.int().nullable(),
+    databaseMs: z.number().nonnegative().optional(),
 });
 export type QueryPage = z.infer<typeof pageSchema>;
 
@@ -65,8 +74,10 @@ export const methods = {
             mode: accessModeSchema,
             capabilities: z.object({
                 catalog: z.boolean(),
+                routines: z.boolean().optional(),
                 builtInCatalog: z.boolean().optional(),
                 execute: z.boolean(),
+                databaseTiming: z.boolean().optional(),
                 scripts: z.boolean().optional(),
             }),
         }),
@@ -83,6 +94,7 @@ export const methods = {
     "query.cancel": { params: queryParams, result: z.null() },
     "query.close": { params: queryParams, result: z.null() },
     "connection.close": { params: connectionParams, result: z.null() },
+    "catalog.routines": { params: connectionParams, result: z.array(catalogRoutineSchema) },
     "catalog.list": {
         params: connectionParams.extend({ builtIn: z.literal(true).optional() }),
         result: z.array(catalogColumnSchema),

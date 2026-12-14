@@ -17,3 +17,8 @@ export const RunAllRollback: Story = {
     args: { sql: [queries.update, queries.error].join("\n\n") },
     play: run(true, true),
 };
+
+export const OverflowingResultTabs: Story = {
+    args: { sql: Array.from({ length: 32 }, (_, i) => (i % 2 ? queries.customers : queries.totals)).join("\n") },
+    play: run(true),
+};

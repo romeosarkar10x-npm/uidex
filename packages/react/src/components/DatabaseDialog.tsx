@@ -38,7 +38,7 @@ export function DatabaseDialog({
             ref={ref}
             className={[
                 surface,
-                "uidex:p-0 uidex:w-[min(72rem,calc(100%_-_2rem))] uidex:max-h-[90dvh] uidex:backdrop:bg-[#10222f88] uidex:[&>[data-component=DatabaseExplorer]]:flex uidex:[&>[data-component=DatabaseExplorer]]:flex-col uidex:[&>[data-component=DatabaseExplorer]]:flex-1 uidex:[&>[data-component=DatabaseExplorer]]:min-h-0 uidex:[&>[data-component=DatabaseExplorer]]:border-0 uidex:[&_[data-component=SidebarLayout]]:flex-1 uidex:[&_[data-component=SidebarLayout]]:min-h-0 uidex:border uidex:border-solid uidex:border-line",
+                "uidex:p-0 uidex:w-[min(72rem,calc(100%_-_2rem))] uidex:max-h-[90dvh] uidex:backdrop:bg-[#10222f88] uidex:[&_[data-component=DatabaseExplorerView]]:flex uidex:[&_[data-component=DatabaseExplorerView]]:flex-col uidex:[&_[data-component=DatabaseExplorerView]]:flex-1 uidex:[&_[data-component=DatabaseExplorerView]]:min-h-0 uidex:[&_[data-component=DatabaseExplorerView]]:border-0 uidex:[&_[data-component=SidebarLayout]]:flex-1 uidex:[&_[data-component=SidebarLayout]]:min-h-0 uidex:border uidex:border-solid uidex:border-line",
                 support.ok && "uidex:open:h-[85dvh] uidex:open:flex uidex:open:flex-col",
             ]
                 .filter(Boolean)

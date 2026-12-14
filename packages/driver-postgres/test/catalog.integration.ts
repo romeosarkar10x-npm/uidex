@@ -50,6 +50,15 @@ test("lists grants, opens both database roles, isolates peers and releases conne
                 primaryKey: false,
             },
         ]);
+        await db.pool.query(`
+            CREATE FUNCTION demo.book_name(integer) RETURNS text LANGUAGE sql AS 'SELECT NULL::text';
+            CREATE FUNCTION demo.book_name(text) RETURNS text LANGUAGE sql AS 'SELECT NULL::text';
+            REVOKE EXECUTE ON FUNCTION demo.book_name(text) FROM PUBLIC;
+            CREATE FUNCTION hidden.book_name(integer) RETURNS text LANGUAGE sql AS 'SELECT NULL::text';
+        `);
+        expect(
+            (await client.request("catalog.routines", { connectionId: first.connectionId }))._unsafeUnwrap(),
+        ).toEqual([{ schema: "demo", kind: "function", name: "book_name", arguments: "integer", resultType: "text" }]);
         const builtIns = (
             await client.request("catalog.list", { connectionId: first.connectionId, builtIn: true })
         )._unsafeUnwrap();

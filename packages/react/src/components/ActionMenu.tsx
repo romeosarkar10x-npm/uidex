@@ -19,14 +19,12 @@ export function ActionMenu<const T extends string>({
     point,
     actions,
     label,
-    component,
     onClose,
     onPick,
 }: {
     point: MenuPoint;
     actions: MenuAction<T>[];
     label: string;
-    component: string;
     onClose: () => void;
     onPick: (value: T) => void;
 }) {
@@ -58,7 +56,7 @@ export function ActionMenu<const T extends string>({
     return (
         <div
             ref={menu}
-            data-component={component}
+            data-component="ActionMenu"
             popover="manual"
             role="menu"
             aria-label={label}

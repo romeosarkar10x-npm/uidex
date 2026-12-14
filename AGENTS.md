@@ -9,3 +9,10 @@ git commit --no-gpg-sign -m "Describe the change"
 ```
 
 Apply these overrides per commit. Preserve the user's repository and global Git configuration.
+
+## UI conventions
+
+- Style React UI with Tailwind utilities and use the prefix configured for the app or package.
+- Give every React component that renders UI a DOM element with `data-component="ComponentName"`, using its exact React name. Keep the marker on each rendered branch and preserve child components’ own markers.
+- Use square corners throughout the UI, including buttons, form controls, dialogs, menus, cards, and other containers. Apply `rounded-none` at UI boundaries and include descendants so browser defaults also resolve to zero radius.
+- Name components for the part of the UI they render. Split independently reusable pieces such as column headers and result tabs into their own components, and keep editor integration and grid interaction logic in hooks.

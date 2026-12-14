@@ -1,5 +1,10 @@
 body {
     margin: 0;
+    box-sizing: border-box;
+    height: 100dvh;
     padding: clamp(0.5rem, 2vw, 1.5rem);
     background: #f6f8fa;
+}
+#root {
+    height: 100%;
 }

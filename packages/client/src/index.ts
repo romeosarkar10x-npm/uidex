@@ -35,6 +35,7 @@ const decode: { [M in Method]: (value: unknown) => Result<Reply<M>, RpcError> } 
     "profiles.list": decoder(methods["profiles.list"].result),
     "connection.open": decoder(methods["connection.open"].result),
     "connection.close": decoder(methods["connection.close"].result),
+    "catalog.routines": decoder(methods["catalog.routines"].result),
     "catalog.list": decoder(methods["catalog.list"].result),
 };
 

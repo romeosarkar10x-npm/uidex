@@ -33,3 +33,21 @@ export const Truncated: StoryObj<typeof meta> = {
         target: "sales.regions",
     },
 };
+
+export const LongCellValues: StoryObj<typeof meta> = {
+    args: {
+        label: "Event payloads",
+        data: {
+            columns: [
+                { name: "id", typeId: 23 },
+                { name: "payload", typeId: 3802 },
+                { name: "source", typeId: 25 },
+            ],
+            rows: Array.from({ length: 100 }, (_, i) => [
+                i + 1,
+                JSON.stringify({ message: i === 0 ? "Long event description ".repeat(256) : "Received" }),
+                i === 90 ? "asynchronous reconciliation worker" : "web",
+            ]),
+        },
+    },
+};

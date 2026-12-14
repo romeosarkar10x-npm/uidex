@@ -82,12 +82,37 @@ function pageFor(sql: string): QueryPage {
     if (/^update/i.test(sql.trim())) return { columns: [], rows: [], affectedRows: 1, done: true };
     const table = Object.entries(datasets).find(([name]) => sql.toLowerCase().includes(name));
     if (table) return table[1];
+    if (largeSchema.some((r) => sql.includes('"analytics"."' + r.table + '"')))
+        return { columns: [{ name: "event_id", typeId: 23 }], rows: [[1]], done: true, affectedRows: null };
     if (/^select\s+1\s*;?$/i.test(sql.trim()))
         return { columns: [{ name: "?column?", typeId: 23 }], rows: [[1]], affectedRows: null, done: true };
     throw new Error("This fixture supports the sample tables and SELECT 1.");
 }
 
-export function createFixture(emptySchema: boolean) {
+const extraRelations: [string, string][] = [
+    ...Array.from({ length: 160 }, (_, i): [string, string] => [
+        "table",
+        "event_partition_" + String(i + 1).padStart(3, "0"),
+    ]),
+    ["view", "daily_activity"],
+    ["materialized view", "monthly_activity"],
+    ["foreign table", "archived_activity"],
+];
+const largeSchema = extraRelations.map(([kind, table]) => ({
+    kind,
+    table,
+    schema: "analytics",
+    column: "event_id",
+    dataType: "integer",
+    nullable: false,
+}));
+const routines = [
+    { schema: "analytics", name: "activity_count", kind: "function", arguments: "date", resultType: "bigint" },
+    { schema: "analytics", name: "activity_count", kind: "function", arguments: "date, date", resultType: "bigint" },
+    { schema: "analytics", name: "refresh_activity", kind: "procedure", arguments: "", resultType: null },
+];
+
+export function createFixture(emptySchema: boolean, largeCatalog = false) {
     const [transport, server] = createMemoryTransport();
     const client = new DatabaseClient(transport, 2_147_483_647);
     let mode: AccessMode = "readOnly";
@@ -106,8 +131,16 @@ export function createFixture(emptySchema: boolean) {
                 return reply({
                     connectionId: "df55944b-bc77-4d97-9bda-09fed360ae61",
                     mode,
-                    capabilities: { catalog: true, builtInCatalog: true, execute: true, scripts: true },
+                    capabilities: {
+                        catalog: true,
+                        routines: largeCatalog,
+                        builtInCatalog: true,
+                        execute: true,
+                        scripts: true,
+                    },
                 });
+            case "catalog.routines":
+                return reply(largeCatalog ? routines : []);
             case "catalog.list":
                 if (methods[method].params.parse(params).builtIn)
                     return reply([
@@ -128,7 +161,7 @@ export function createFixture(emptySchema: boolean) {
                             nullable: true,
                         },
                     ]);
-                return reply(emptySchema ? [] : catalog);
+                return reply(emptySchema ? [] : largeCatalog ? [...catalog, ...largeSchema] : catalog);
             case "query.execute":
                 sql = methods[method].params.parse(params).sql;
                 return reply({ queryId: "ba433751-d222-4cd8-bf4a-bb4795170831" });

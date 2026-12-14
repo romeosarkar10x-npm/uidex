@@ -9,26 +9,31 @@ export function Showcase({
     sql = queries.customers,
     draftStorageKey,
     emptySchema = false,
+    largeCatalog = false,
     dialog = false,
     unsupported = false,
 }: {
     sql?: string;
     draftStorageKey?: string;
     emptySchema?: boolean;
+    largeCatalog?: boolean;
     dialog?: boolean;
     unsupported?: boolean;
 }) {
     const [client, setClient] = useState<DatabaseClient | null>(null);
     const [open, setOpen] = useState(false);
     useEffect(() => {
-        const fixture = createFixture(emptySchema);
+        const fixture = createFixture(emptySchema, largeCatalog);
         setClient(fixture);
         return () => {
             fixture.dispose();
         };
-    }, [emptySchema]);
+    }, [emptySchema, largeCatalog]);
     return (
-        <main data-component="Showcase" className="demo:p-[clamp(8px,2vw,24px)] demo:max-w-[88rem] demo:mx-auto">
+        <main
+            data-component="Showcase"
+            className={`${dialog ? "" : "demo:flex demo:h-dvh demo:flex-col demo:box-border"} demo:rounded-none demo:[&_*]:rounded-none! demo:p-[clamp(8px,2vw,24px)] demo:mx-auto`}
+        >
             {client &&
                 (dialog ? (
                     <>
@@ -58,6 +63,7 @@ export function Showcase({
                     </>
                 ) : (
                     <DatabaseExplorer
+                        fillHeight
                         client={client}
                         initialSql={sql}
                         {...(draftStorageKey ? { draftStorageKey } : {})}

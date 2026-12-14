@@ -49,9 +49,29 @@ test.afterAll(async () => {
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
+async function expectSquareCorners(page: Page) {
+    const rounded = await page.locator('[data-component="App"]').evaluate((root) =>
+        [root, ...root.querySelectorAll("*")]
+            .filter((el) => {
+                const css = getComputedStyle(el);
+                return [
+                    css.borderTopLeftRadius,
+                    css.borderTopRightRadius,
+                    css.borderBottomLeftRadius,
+                    css.borderBottomRightRadius,
+                ].some((radius) => radius !== "0px");
+            })
+            .map((el) => el.outerHTML.slice(0, 120)),
+    );
+    expect(rounded).toEqual([]);
+}
+
 async function saveProfile(page: Page, name: string, config: typeof postgres.reader, remember: boolean) {
     await button(page, "New connection").click();
     const dialog = page.getByRole("dialog");
+    await expect(dialog).toHaveAttribute("data-component", "Dialog");
+    await expect(dialog.locator('form[data-component="ProfileDialog"]')).toBeVisible();
+    await expectSquareCorners(page);
     await dialog.getByLabel("Name", { exact: true }).fill(name);
     await dialog.getByLabel("Host", { exact: true }).fill(config.host);
     await dialog.getByLabel("Port", { exact: true }).fill(String(config.port));
@@ -76,6 +96,8 @@ async function queryIdentity(page: Page, role: string, marker: string) {
 
 test("saved connections survive a host restart and a failed switch preserves the running session", async ({ page }) => {
     await page.goto(await startHost());
+    await expect(page.getByRole("button", { name: "New connection" })).toHaveCSS("background-color", "rgb(23, 97, 81)");
+    await expectSquareCorners(page);
     await saveProfile(page, "Library writer", postgres.writer, true);
     await saveProfile(page, "Library reader", postgres.reader, false);
 
@@ -85,6 +107,7 @@ test("saved connections survive a host restart and a failed switch preserves the
     await page.getByRole("button", { name: /Library writer/ }).click();
     await button(page, "Connect").click();
     await queryIdentity(page, postgres.writer.user, "before switch");
+    await expectSquareCorners(page);
 
     await button(page, "Connections").click();
     await page.getByRole("button", { name: /Library reader/ }).click();
@@ -109,15 +132,36 @@ test("saved connections survive a host restart and a failed switch preserves the
     await editor.fill("SELECT generate_series(1, 100) AS n");
     await editor.press("Control+Enter");
     await expect(page.getByText("100 rows returned")).toBeVisible();
+    const viewport = page.getByRole("region", { name: "Scrollable result rows" });
+    await expect
+        .poll(() => viewport.evaluate((el) => Math.abs(window.innerHeight - el.getBoundingClientRect().bottom)))
+        .toBeLessThan(8);
+    const cell = page.getByRole("gridcell").first();
+    await expect(cell).toHaveCSS("height", "24px");
     await expect(button(page, "Run statement")).toBeVisible();
     await expect(button(page, "Stop")).toHaveCount(0);
 
     await editor.fill("SELECT generate_series(1, 101) AS n");
     await editor.press("Control+Enter");
-    await expect(page.getByText("More results available", { exact: true })).toBeVisible();
+    const timer = page.locator('[data-component="QueryTimer"]');
+    await expect(timer).toHaveText(/^DB \d.+ · Total \d.+ · More results available$/);
+    const duration = (await timer.innerText()).replace(" · More results available", "");
     await expect(button(page, "Stop")).toHaveCount(0);
-    await expect(button(page, "Close remaining results")).toBeVisible();
+    await expect(button(page, "Close remaining results")).toHaveCount(0);
+    await expect(button(page, "Run statement")).toBeEnabled();
+    const resize = page.getByRole("separator", { name: "Resize n", exact: true });
+    await resize.press("ArrowLeft");
+    const resizedWidth = await resize.getAttribute("aria-valuenow");
     await button(page, "Next page").click();
     await expect(page.getByRole("gridcell", { name: "101", exact: true })).toBeVisible();
-    await expect(page.getByText(/^Took /)).toBeVisible();
+    await expect(timer).toHaveText(duration);
+    await expect(resize).toHaveAttribute("aria-valuenow", resizedWidth ?? "");
+
+    await editor.fill("SELECT generate_series(1, 201) AS n");
+    await editor.press("Control+Enter");
+    await expect(button(page, "Next page")).toBeEnabled();
+    await editor.fill("SELECT 'replacement result' AS label");
+    await button(page, "Run statement").click();
+    await expect(page.getByRole("gridcell", { name: "replacement result", exact: true })).toBeVisible();
+    await expect(button(page, "Next page")).toHaveCount(0);
 });

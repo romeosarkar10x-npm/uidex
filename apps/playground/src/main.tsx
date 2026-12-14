@@ -39,7 +39,10 @@ function Playground() {
         setClient(new DatabaseClient(connected.value));
     }
     return (
-        <main data-component="Playground" className="demo:max-w-[88rem] demo:m-auto demo:p-[clamp(1rem,4vw,3rem)]">
+        <main
+            data-component="Playground"
+            className={`${client ? "demo:flex demo:h-dvh demo:flex-col demo:box-border" : ""} demo:rounded-none demo:[&_*]:rounded-none! demo:m-auto demo:p-[clamp(1rem,4vw,3rem)]`}
+        >
             <header className="demo:flex demo:items-center demo:justify-between demo:gap-4 demo:flex-wrap demo:mb-6">
                 <h1 className="demo:m-0 demo:text-[clamp(1.6rem,4vw,2.4rem)] demo:tracking-[-0.04em]">
                     Database playground
@@ -58,7 +61,7 @@ function Playground() {
             </header>
             {client ? (
                 <Suspense fallback={<p role="status">Opening explorer…</p>}>
-                    <DatabaseExplorer client={client} draftStorageKey={draftKey} />
+                    <DatabaseExplorer fillHeight client={client} draftStorageKey={draftKey} />
                 </Suspense>
             ) : (
                 <form

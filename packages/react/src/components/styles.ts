@@ -1,5 +1,5 @@
 export const surface =
-    "uidex:box-border uidex:rounded-none uidex:scheme-light uidex:bg-surface uidex:text-ink uidex:font-interface uidex:text-[14px] uidex:leading-[1.5] uidex:[&_*]:box-border uidex:[&_*]:rounded-none uidex:[&_:focus-visible]:outline-2 uidex:[&_:focus-visible]:outline-solid uidex:[&_:focus-visible]:outline-[#1266ad] uidex:[&_:focus-visible]:-outline-offset-2";
+    "uidex:box-border uidex:rounded-none uidex:scheme-light uidex:bg-surface uidex:text-ink uidex:font-interface uidex:text-[14px] uidex:leading-[1.5] uidex:[&_*]:box-border uidex:[&_*]:rounded-none! uidex:[&_:focus-visible]:outline-2 uidex:[&_:focus-visible]:outline-solid uidex:[&_:focus-visible]:outline-[#1266ad] uidex:[&_:focus-visible]:-outline-offset-2";
 export const field =
     "uidex:min-h-[34px] uidex:rounded-none uidex:[font:inherit] uidex:text-inherit uidex:disabled:opacity-60 uidex:disabled:cursor-default uidex:border uidex:border-solid uidex:border-line uidex:bg-surface";
 export const buttonBase =

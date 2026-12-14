@@ -161,7 +161,6 @@ export function SqlTabBar({
                 <ActionMenu
                     point={menu.point}
                     label={tabLabel(names, menu.tab) + " actions"}
-                    component="SqlTabMenu"
                     actions={[
                         { value: "close", label: "Close tab", disabled: connecting || menu.tab === running },
                         { value: "rename", label: "Rename tab", disabled: connecting },

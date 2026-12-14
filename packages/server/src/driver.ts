@@ -3,6 +3,7 @@ import type { ResultAsync } from "neverthrow";
 
 export interface DriverConnection {
     capabilities: Reply<"connection.open">["capabilities"];
+    routines?(): ResultAsync<Reply<"catalog.routines">, RpcError>;
     catalog(builtIn?: boolean): ResultAsync<CatalogColumn[], RpcError>;
     execute(sql: string, script?: boolean): ResultAsync<Reply<"query.execute">, RpcError>;
     scriptResult?(id: QueryId): ResultAsync<Reply<"query.scriptResult">, RpcError>;

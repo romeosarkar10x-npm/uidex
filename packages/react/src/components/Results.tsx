@@ -34,7 +34,10 @@ export function Results({ explorer }: { explorer: Explorer }) {
             </pre>
         );
     return (
-        <div data-component="Results" className="uidex:font-interface">
+        <div
+            data-component="Results"
+            className="uidex:font-interface uidex:flex uidex:flex-col uidex:w-full uidex:h-full uidex:min-w-0"
+        >
             {phase === "stopped" && (
                 <StatusNote>
                     {pages.length ? "Remaining results closed." : "Stopped. What the database had kept is still there."}
@@ -42,7 +45,7 @@ export function Results({ explorer }: { explorer: Explorer }) {
             )}
             {statements && <ScriptResults statements={statements} targets={targets} />}
             {last && page && (
-                <div>
+                <div className="uidex:flex uidex:min-h-0 uidex:flex-1 uidex:flex-col">
                     <ol className={statementLog} aria-label="Statements">
                         <li>
                             {affected != null
@@ -57,14 +60,9 @@ export function Results({ explorer }: { explorer: Explorer }) {
                         </li>
                     </ol>
                     {!!page.data.columns.length && (
-                        <ResultGrid
-                            key={page.number}
-                            data={page.data}
-                            target={targets[0] ?? null}
-                            offset={page.offset}
-                        />
+                        <ResultGrid data={page.data} target={targets[0] ?? null} offset={page.offset} />
                     )}
-                    {(pages.length > 1 || !last.data.done) && (
+                    {(pages.length > 1 || phase === "more" || phase === "paging") && (
                         <div className="uidex:flex uidex:flex-wrap uidex:items-center uidex:gap-[8px] uidex:my-[12px] uidex:justify-end">
                             <IconButton
                                 label="Previous page"
@@ -79,7 +77,7 @@ export function Results({ explorer }: { explorer: Explorer }) {
                             <IconButton
                                 label="Next page"
                                 disabled={current === last.number && phase !== "more"}
-                                onClick={explorer.next}
+                                onClick={() => void explorer.next()}
                             >
                                 <ChevronRightIcon />
                             </IconButton>
