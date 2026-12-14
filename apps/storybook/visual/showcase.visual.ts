@@ -105,6 +105,47 @@ test("Vim editing and query shortcuts work from the SQL context menu", async ({ 
     await expect(page.getByRole("button", { name: "Run statement" })).toBeFocused();
 });
 
+test("Vim shows relative lines and block cursors, uses the clipboard and runs the current statement", async ({
+    page,
+    context,
+}) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await openStory(page, "sql-editor--blank");
+    const editor = page.getByRole("textbox");
+    await editor.fill("SELECT 2;\nSELECT 1;\nSELECT 3;\nSELECT 4;");
+    await editor.press("Shift+F10");
+    const menu = page.getByRole("menu");
+    await expect(menu.getByRole("menuitem", { name: "Run statement" })).toHaveText(/Ctrl\+Enter/);
+    await menu.getByRole("menuitem", { name: "Enable Vim mode" }).click();
+    await editor.pressSequentially("ggj0");
+    const position = page.locator(".uidex-vim-position");
+    await expect(position).toHaveText("Ln 2/4  Col 1/9");
+    await expect(page.locator(".cm-lineNumbers .cm-gutterElement:visible").allTextContents()).resolves.toEqual([
+        "1",
+        "2",
+        "1",
+        "2",
+    ]);
+    await expect(page.locator(".cm-vim-panel")).toHaveCSS("font-family", /^"Space Mono"/);
+    await expect(page.locator(".cm-fat-cursor").first()).toBeVisible();
+    await editor.press("Shift+F10");
+    await expect(menu.getByRole("menuitem", { name: "Run statement" })).toHaveText(/Shift\+Enter/);
+    await menu.press("Escape");
+    await editor.press("Shift+Enter");
+    await expect(page.getByRole("columnheader", { name: "?column?" })).toBeVisible();
+    await editor.pressSequentially('"+yy');
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("SELECT 1;\n");
+    await page.evaluate(() => navigator.clipboard.writeText("SELECT 5;\n"));
+    await editor.pressSequentially('"+p');
+    await expect(editor).toContainText("SELECT 5;");
+    await editor.press("i");
+    const insertCursor = page.locator(".cm-cursorLayer:not(.cm-vimCursorLayer) .cm-cursor-primary");
+    await expect(insertCursor).toBeVisible();
+    expect((await insertCursor.boundingBox())?.width).toBeGreaterThan(4);
+    await editor.press("Shift+F10");
+    await expect(menu.getByRole("menuitem", { name: "Run statement" })).toHaveText(/Ctrl\+Enter/);
+});
+
 test("Vim preference follows SQL tabs, reloads and other open windows", async ({ page, context }) => {
     await openStory(page, "sql-editor--editor-tabs");
     const other = await context.newPage();

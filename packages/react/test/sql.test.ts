@@ -32,6 +32,19 @@ test("minifies SQL whitespace while preserving PostgreSQL token boundaries and l
     expect(minifySql("select  'a'\n  -- keep\n  'b'")).toBe("select 'a'\n-- keep\n'b'");
 });
 
+test("recovers after an unfinished expression and preserves SQL bodies with internal semicolons", () => {
+    const parts = [
+        "SELECT begin atomic;",
+        "SELECT (1;",
+        "CREATE FUNCTION f() RETURNS int LANGUAGE SQL BEGIN ATOMIC SELECT CASE WHEN true THEN 1 END; END;",
+        "CREATE RULE r AS ON INSERT TO t DO INSTEAD (UPDATE t SET a=1; SELECT 2);",
+        "SELECT $tag$a;b$tag$;",
+        "/* unclosed /* inner */",
+    ];
+    const text = parts.join("\n");
+    expect(statementRanges(text).map(({ from, to }) => text.slice(from, to))).toEqual(parts);
+});
+
 test("catalog completion preserves names, quotes and scopes while ranking system objects below user tables", async () => {
     const column = (schema: string, table: string, name: string, kind = "table") => ({
         schema,
@@ -53,6 +66,7 @@ test("catalog completion preserves names, quotes and scopes while ranking system
             column("pg_catalog", "pg_type", "typname"),
             column("information_schema", "columns", "column_name", "view"),
         ],
+        [{ name: "customer_score", schema: "sales", kind: "function", arguments: "integer", resultType: "integer" }],
     );
     async function suggestions(doc: string, pos = doc.length) {
         const state = EditorState.create({ doc, extensions: extension });
@@ -61,6 +75,18 @@ test("catalog completion preserves names, quotes and scopes while ranking system
         const results = await Promise.all(sources.map((source) => Promise.resolve(source(context))));
         return results.flatMap((r) => r?.options ?? []);
     }
+    expect(await suggestions("SELECT cus FROM customers", 10)).toContainEqual(
+        expect.objectContaining({ label: "customer_name", detail: "text" }),
+    );
+    expect(await suggestions("SELECT sales.cus")).toContainEqual(
+        expect.objectContaining({ label: "customer_score", apply: "customer_score" }),
+    );
+    expect(await suggestions("SELECT cus")).toContainEqual(
+        expect.objectContaining({ label: "customer_score", apply: "sales.customer_score" }),
+    );
+    expect(await suggestions("SELECT * FROM customers; SELECT cus")).not.toContainEqual(
+        expect.objectContaining({ label: "customer_name" }),
+    );
     const top = await suggestions("SELECT pg_");
     expect(top.filter((option) => option.label === "pg_class")).toEqual([expect.objectContaining({ detail: "table" })]);
     expect(top.find((option) => option.label === "pg_type")).toMatchObject({ detail: "pg_catalog table", boost: -5 });

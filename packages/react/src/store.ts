@@ -499,7 +499,25 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
         if (get().page < (get().pages.at(-1)?.number ?? 0)) set({ page: get().page + 1 });
         else await fetchStoredPage();
     }
-    return { store, start, connect, refresh, run, stop, next, addTab, selectTab, closeTab, closeOtherTabs, renameTab };
+    async function checkSyntax(connection: Connection, statements: string[]) {
+        const result = await client.request("query.checkSyntax", { connectionId: connection.connectionId, statements });
+        return result.isOk() ? result.value : null;
+    }
+    return {
+        store,
+        start,
+        connect,
+        refresh,
+        checkSyntax,
+        run,
+        stop,
+        next,
+        addTab,
+        selectTab,
+        closeTab,
+        closeOtherTabs,
+        renameTab,
+    };
 }
 export type Explorer = ReturnType<typeof createExplorer>;
 

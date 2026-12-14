@@ -1,7 +1,7 @@
 import { PostgreSQL, sql, schemaCompletionSource, type SQLNamespace } from "@codemirror/lang-sql";
 import type { Completion, CompletionContext } from "@codemirror/autocomplete";
 import { syntaxTree } from "@codemirror/language";
-import type { CatalogColumn } from "@uidex-kit/protocol";
+import type { CatalogColumn, CatalogRoutine } from "@uidex-kit/protocol";
 import { formatDialect, postgresql } from "sql-formatter";
 
 // CodeMirror's highlighting tokenizer splits identifiers at internal dollar signs and
@@ -28,6 +28,7 @@ function* sqlTokens(input: string) {
                 depth += delimiter[0] === "/*" ? 1 : -1;
             }
             tokens.lastIndex = depth ? input.length : delimiters.lastIndex;
+            if (depth) kind = "token"; // An unterminated comment is itself a syntax error.
         } else if (token.endsWith("'") || token === '"') {
             const quote = token.at(-1);
             escapeString = token.length === 2 || (token === "'" && previousString && escapeString);
@@ -58,17 +59,39 @@ function* sqlTokens(input: string) {
 export function statementRanges(text: string) {
     const ranges: { from: number; to: number }[] = [];
     let from: number | undefined;
-    let depth = 0;
+    let previous = "";
+    let createPrefix = false;
+    let definition: "routine" | "rule" | undefined;
+    let atomicDepth = 0;
+    let ruleDepth = 0;
     for (const token of sqlTokens(text)) {
         if (token.kind !== "token" && token.kind !== "string") continue;
-        if (token.text === ";" && !depth) {
+        // SQL routine bodies and CREATE RULE action lists can contain real statement
+        // terminators. An unfinished ordinary expression must not swallow the next query.
+        const word = token.text.toUpperCase();
+        if (from === undefined) {
+            createPrefix = word === "CREATE";
+            definition = undefined;
+        } else if (createPrefix && word !== "OR" && word !== "REPLACE") {
+            if (word === "FUNCTION" || word === "PROCEDURE") definition = "routine";
+            if (word === "RULE") definition = "rule";
+            createPrefix = false;
+        }
+        if (definition === "routine") {
+            if ((previous === "BEGIN" && word === "ATOMIC") || (atomicDepth && word === "CASE")) atomicDepth++;
+            else if (atomicDepth && word === "END") atomicDepth--;
+        }
+        if (definition === "rule") {
+            if (word === "(" && (ruleDepth || ["DO", "INSTEAD", "ALSO"].includes(previous))) ruleDepth++;
+            else if (ruleDepth && word === ")") ruleDepth--;
+        }
+        previous = word;
+        if (token.text === ";" && !atomicDepth && !ruleDepth) {
             if (from !== undefined) ranges.push({ from, to: token.to });
             from = undefined;
             continue;
         }
         from ??= token.from;
-        if (token.text === "(" || token.text === "[") depth++;
-        if (token.text === ")" || token.text === "]") depth = Math.max(0, depth - 1);
     }
     if (from !== undefined) ranges.push({ from, to: text.length });
     return ranges;
@@ -122,7 +145,11 @@ function quote(name: string) {
     return /^[a-z_][a-z0-9_]*$/.test(name) && !keywords.has(name) ? name : '"' + name.replaceAll('"', '""') + '"';
 }
 
-export function postgresSupport(catalog: readonly CatalogColumn[], builtIns: readonly CatalogColumn[]) {
+export function postgresSupport(
+    catalog: readonly CatalogColumn[],
+    builtIns: readonly CatalogColumn[],
+    routines: readonly CatalogRoutine[] = [],
+) {
     const namespace = Object.create(null) as Record<string, SQLNamespace>;
     const storedName = Symbol("catalog identifier");
     function completion(label: string, detail: string, boost: number) {
@@ -177,6 +204,53 @@ export function postgresSupport(catalog: readonly CatalogColumn[], builtIns: rea
         if (token.name !== "Keyword" || token.from !== start) return null;
         return { from, options: tableOptions, validFor: /^[\p{L}\p{N}_$]*$/u };
     }
+    function identifier(raw: string) {
+        return raw.startsWith('"') ? raw.slice(1, -1).replaceAll('""', '"') : raw.toLowerCase();
+    }
+    function completeExpression(context: CompletionContext) {
+        const { state, pos } = context;
+        const node = syntaxTree(state).resolveInner(pos, -1);
+        if (/Comment|String|QuotedIdentifier/.test(node.name)) return null;
+        const prefix = context.matchBefore(/[\p{L}\p{N}_$]*$/u);
+        const from = prefix?.from ?? pos;
+        if (!context.explicit && from === pos && node.name !== ".") return null;
+        const qualified = state.sliceDoc(Math.max(0, from - 1), from) === ".";
+        const path = qualified && node.parent?.name === "CompositeIdentifier" ? node.parent.firstChild : null;
+        const schema = path ? identifier(state.sliceDoc(path.from, path.to)) : undefined;
+        const options: Completion[] = [];
+        for (const routine of routines) {
+            if (qualified && schema !== routine.schema) continue;
+            options.push({
+                label: routine.name,
+                type: "function",
+                detail: routine.kind + " (" + routine.arguments + ")",
+                apply:
+                    (qualified || routine.schema === "public" ? "" : quote(routine.schema) + ".") + quote(routine.name),
+            });
+        }
+        if (!qualified) {
+            let scope = node.parent;
+            while (scope && scope.name !== "Statement" && scope.name !== "Parens") scope = scope.parent;
+            for (let child = scope?.firstChild; child; child = child.nextSibling) {
+                if (
+                    child.name !== "Keyword" ||
+                    !/^(from|join|update|into)$/i.test(state.sliceDoc(child.from, child.to))
+                )
+                    continue;
+                let target = child.nextSibling;
+                while (target?.name.endsWith("Comment")) target = target.nextSibling;
+                if (!target || !target.name.endsWith("Identifier")) continue;
+                const first = target.firstChild ?? target;
+                const last = target.lastChild ?? target;
+                const schema =
+                    target.name !== "CompositeIdentifier" ? "public" : identifier(state.sliceDoc(first.from, first.to));
+                const name = identifier(state.sliceDoc(last.from, last.to)).replaceAll(".", "\\.");
+                const relation = tables.get(schema)?.[name];
+                if (relation) options.push(...relation.children);
+            }
+        }
+        return options.length ? { from, options, validFor: /^[\p{L}\p{N}_$]*$/u } : null;
+    }
     const schemaSource = schemaCompletionSource({ dialect: PostgreSQL, schema: namespace, defaultSchema: "public" });
     async function completeIdentifier(context: CompletionContext) {
         const result = await schemaSource(context);
@@ -197,6 +271,7 @@ export function postgresSupport(catalog: readonly CatalogColumn[], builtIns: rea
         sql({ dialect: PostgreSQL, upperCaseKeywords: true }),
         PostgreSQL.language.data.of({ autocomplete: completeIdentifier }),
         PostgreSQL.language.data.of({ autocomplete: completeTable }),
+        PostgreSQL.language.data.of({ autocomplete: completeExpression }),
     ];
 }
 

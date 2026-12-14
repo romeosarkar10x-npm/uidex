@@ -1,5 +1,5 @@
 import { acceptCompletion, autocompletion, closeCompletion, completionKeymap } from "@codemirror/autocomplete";
-import { getCM, vim } from "@replit/codemirror-vim";
+import { getCM } from "@replit/codemirror-vim";
 import { useVimPreference } from "../useVimPreference.js";
 import { postgresSupport } from "../sql.js";
 
@@ -15,12 +15,15 @@ import {
 } from "@codemirror/commands";
 
 import { Compartment, EditorState, Prec, Transaction } from "@codemirror/state";
-import { drawSelection, EditorView, keymap, lineNumbers, placeholder, runScopeHandlers } from "@codemirror/view";
+import { EditorView, keymap, lineNumbers, placeholder, runScopeHandlers } from "@codemirror/view";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import type { Explorer } from "../store.js";
 import type { MenuPoint } from "./ActionMenu.js";
 import { editorAppearance, statementAt, statementList } from "./sqlEditorExtensions.js";
+import { sqlDiagnostics } from "./sqlDiagnostics.js";
+import { vimEditorExtensions } from "./vimEditorExtensions.js";
+
 function rememberEditor(state: EditorState) {
     return { doc: state.doc, selection: state.selection, history: state.field(historyField) };
 }
@@ -46,6 +49,7 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
         const parent = container.current;
         if (!parent) return;
         const language = new Compartment();
+        const diagnostics = new Compartment();
         const state = explorer.store.getState();
         const cached = cache.get(tab);
         const restore = cached?.doc.toString() === state.draft ? cached : undefined;
@@ -65,10 +69,10 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
                 ...(restore && { selection: restore.selection }),
                 extensions: [
                     editorAppearance,
-                    lineNumbers(),
+                    diagnostics.of(sqlDiagnostics(explorer, state.connection)),
                     history(),
                     ...(restore ? [historyField.init(() => restore.history)] : []),
-                    language.of(postgresSupport(state.catalog, state.builtIns)),
+                    language.of(postgresSupport(state.catalog, state.builtIns, state.routines)),
                     EditorView.lineWrapping,
                     placeholder("SELECT … — several statements run as one transaction"),
                     access.of([]),
@@ -88,6 +92,9 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
                                 return openMenu(view, pos, point);
                             },
                             keydown(event, view) {
+                                const vimState = getCM(view)?.state.vim;
+                                if (vimState && !vimState.insertMode && runScopeHandlers(view, event, "sql-vim"))
+                                    return true;
                                 if (event.key === "Enter" && runScopeHandlers(view, event, "sql-run")) return true;
                                 if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
                                     const pos = view.state.selection.main.head;
@@ -127,6 +134,26 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
                         }),
                     ),
                     keymap.of([
+                        {
+                            scope: "sql-vim",
+                            key: "Shift-Enter",
+                            run: (view) => {
+                                if (getCM(view)?.state.vim?.visualMode) return false;
+                                trigger.current?.(false);
+                                return true;
+                            },
+                        },
+                        {
+                            scope: "sql-vim",
+                            key: "Mod-c",
+                            run: (view) => {
+                                const { from, to } = view.state.selection.main;
+                                void copyText(
+                                    from === to ? view.state.doc.lineAt(from).text : view.state.sliceDoc(from, to),
+                                );
+                                return true;
+                            },
+                        },
                         {
                             scope: "sql-run",
                             key: "Mod-Enter",
@@ -171,8 +198,10 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
         view.current = editor;
         const off = explorer.store.subscribe((s, previous) => {
             if (s.activeTab !== state.activeTab) return;
-            if (s.catalog !== previous.catalog || s.builtIns !== previous.builtIns)
-                editor.dispatch({ effects: language.reconfigure(postgresSupport(s.catalog, s.builtIns)) });
+            if (s.connection !== previous.connection)
+                editor.dispatch({ effects: diagnostics.reconfigure(sqlDiagnostics(explorer, s.connection)) });
+            if (s.catalog !== previous.catalog || s.builtIns !== previous.builtIns || s.routines !== previous.routines)
+                editor.dispatch({ effects: language.reconfigure(postgresSupport(s.catalog, s.builtIns, s.routines)) });
             if (s.draft !== editor.state.doc.toString())
                 editor.dispatch({
                     changes: { from: 0, to: editor.state.doc.length, insert: s.draft },
@@ -191,12 +220,20 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
     useEffect(() => {
         view.current?.dispatch({
             effects: access.reconfigure([
+                enabled && vimEnabled ? vimEditorExtensions : lineNumbers(),
                 enabled
                     ? [
-                          ...(vimEnabled ? [Prec.high(vim({ status: true })), drawSelection()] : []),
                           autocompletion({ icons: false, defaultKeymap: false, interactionDelay: 0 }),
                           Prec.highest(
                               keymap.of([
+                                  {
+                                      scope: "sql-vim",
+                                      key: "Mod-Shift-v",
+                                      run: () => {
+                                          void paste(true);
+                                          return true;
+                                      },
+                                  },
                                   ...completionKeymap.filter(
                                       (binding) => binding.key !== "Enter" && binding.key !== "Escape",
                                   ),
@@ -214,10 +251,10 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
             ]),
         });
     }, [access, enabled, explorer, vimEnabled]);
-    async function copyStatement(text: string) {
+    async function copyText(text: string, message = "Copied to clipboard") {
         try {
             await navigator.clipboard.writeText(text);
-            setClipboardStatus("Current SQL copied");
+            setClipboardStatus(message);
         } catch {
             setClipboardStatus("Couldn't copy to the clipboard");
         }
@@ -257,7 +294,7 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
         selection,
         trigger,
         clipboardStatus,
-        copyStatement,
+        copyText,
         paste,
         formatProblem,
         setFormatProblem,

@@ -5,10 +5,9 @@ export { statementRanges } from "../sql.js";
 import { useEffect, useMemo, useRef } from "react";
 import { useStore } from "zustand";
 import { useSqlEditorView, type EditorCache } from "./useSqlEditorView.js";
-import { setVimPreference } from "../useVimPreference.js";
 import { statementAt } from "./sqlEditorExtensions.js";
 import { FormatIcon, PlayIcon, StopIcon } from "../icons.js";
-import { ActionMenu } from "./ActionMenu.js";
+import { SqlEditorMenu } from "./SqlEditorMenu.js";
 import { QueryTimer } from "./QueryTimer.js";
 import { tabLabel, type Explorer } from "../store.js";
 
@@ -39,6 +38,7 @@ function ProfileEditor({ explorer, cache, tab }: { explorer: Explorer; cache: Ed
     const runningElsewhere = useStore(explorer.store, (s) =>
         s.runningTab !== null && s.runningTab !== s.activeTab ? tabLabel(s.tabNames, s.runningTab) : null,
     );
+    const syntaxDiagnostics = useStore(explorer.store, (s) => !!s.connection?.capabilities.syntaxDiagnostics);
     const catalogBusy = useStore(explorer.store, (s) => s.catalogBusy);
     const connectionBusy = catalogBusy || runningElsewhere !== null;
     const scripts = useStore(explorer.store, (s) => !!s.connection?.capabilities.scripts);
@@ -54,7 +54,7 @@ function ProfileEditor({ explorer, cache, tab }: { explorer: Explorer; cache: Ed
         selection,
         trigger,
         clipboardStatus,
-        copyStatement,
+        copyText,
         paste,
         formatProblem,
         setFormatProblem,
@@ -69,7 +69,8 @@ function ProfileEditor({ explorer, cache, tab }: { explorer: Explorer; cache: Ed
     const currentAllowed = !!target && (!multiSelection || scripts);
     const allAllowed = !!draft.trim() && (scripts || ranges.length === 1);
     const mac = /Mac|iPhone|iPad/.test(navigator.userAgent);
-    const shortcut = mac ? "⌘Enter" : "Ctrl+Enter";
+    const modEnter = mac ? "⌘Enter" : "Ctrl+Enter";
+    const shortcut = vimEnabled ? `Shift+Enter in Normal mode, ${modEnter} in any mode` : modEnter;
     const run = (all: boolean) => {
         if (!enabled || busy || connectionBusy || (all ? !allAllowed : !currentAllowed)) return;
         const start = all ? 0 : selected ? selection.from : (part?.from ?? 0);
@@ -106,48 +107,39 @@ function ProfileEditor({ explorer, cache, tab }: { explorer: Explorer; cache: Ed
             <span className="uidex:sr-only" id={instructions}>
                 Suggestions show while typing. Control+Space opens suggestions, arrows pick one, and Tab takes it. Enter
                 starts a new line. Command or Control and Enter runs the selection or the statement at the cursor.
-                {scripts && " With Shift, it runs all the SQL as one transaction."} Tab indents. To move focus out of
-                the editor, press Escape, then Tab. Shift+F10 opens actions for the current statement.
+                {scripts && " Holding Shift with Command or Control and Enter runs all SQL in one transaction."}
+                {vimEnabled &&
+                    ' In Vim Normal mode, Shift+Enter runs the current statement. Use "+yy to copy a line, "+y to copy a visual selection, and "+p to paste from the clipboard.'}
+                Tab indents. To move focus out of the editor, press Escape, then Tab. Shift+F10 opens actions for the
+                current statement.
             </span>
             <div
                 data-disabled={!enabled || undefined}
                 className="uidex:data-disabled:opacity-60 uidex:data-disabled:cursor-not-allowed uidex:data-disabled:[&_.cm-content]:cursor-not-allowed uidex:[contain:size] uidex:min-h-[3rem] uidex:flex-1 uidex:overflow-hidden uidex:bg-[#fcfdfd]"
                 ref={container}
             />
-            {menu && (
-                <ActionMenu
+            {menu && view.current && (
+                <SqlEditorMenu
                     point={menu}
-                    label="Current SQL"
-                    actions={[
-                        { value: "copy", label: "Copy current SQL", disabled: !menu.range },
-                        { value: "paste", label: "Paste", disabled: !enabled },
-                        { value: "plain", label: "Paste as plain text", disabled: !enabled },
-                        { value: "format", label: "Format current SQL", disabled: !enabled || busy || !menu.range },
-                        { value: "minify", label: "Minify current SQL", disabled: !enabled || busy || !menu.range },
-                        {
-                            value: "vim",
-                            label: vimEnabled ? "Disable Vim mode" : "Enable Vim mode",
-                            title: "Applies to all SQL editors in this browser",
-                            divider: true,
-                        },
-                    ]}
+                    editor={view.current}
+                    mac={mac}
+                    enabled={enabled}
+                    vimEnabled={vimEnabled}
+                    selected={selected}
+                    hasStatement={!!menu.range}
+                    canFormat={enabled && !busy && !!menu.range}
+                    canRun={enabled && !busy && !connectionBusy && currentAllowed}
+                    canRunAll={enabled && !busy && !connectionBusy && allAllowed}
+                    syntaxDiagnostics={syntaxDiagnostics}
                     onClose={closeMenu}
-                    onPick={(action) => {
-                        if (action === "vim") {
-                            setVimPreference(!vimEnabled);
-                            return;
-                        }
-                        if (action === "paste" || action === "plain") {
-                            void paste(action === "plain");
-                            return;
-                        }
-                        if (!menu.range) return;
-                        if (action === "copy") {
-                            const text = draft.slice(menu.range.from, menu.range.to).trimEnd();
-                            void copyStatement(text);
-                        } else {
-                            editSql("statement", action === "format" ? formatSql : minifySql, menu.range);
-                        }
+                    onRun={run}
+                    onPaste={(plain) => void paste(plain)}
+                    onFormat={(minify) => {
+                        editSql("statement", minify ? minifySql : formatSql, menu.range);
+                    }}
+                    onCopy={() => {
+                        if (menu.range)
+                            void copyText(draft.slice(menu.range.from, menu.range.to).trimEnd(), "Current SQL copied");
                     }}
                 />
             )}
