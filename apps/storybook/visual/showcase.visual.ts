@@ -146,6 +146,67 @@ test("Vim shows relative lines and block cursors, uses the clipboard and runs th
     await expect(menu.getByRole("menuitem", { name: "Run statement" })).toHaveText(/Ctrl\+Enter/);
 });
 
+test("Vim cursor trails follow large jumps and respect the browser motion preference", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await openStory(page, "sql-editor--blank");
+    const editor = page.getByRole("textbox");
+    const trail = page.locator("[data-vim-cursor-trail]");
+    const toggle = async (name: string) => {
+        await editor.click({ button: "right" });
+        await page.getByRole("menuitem", { name }).click();
+    };
+    await toggle("Enable Vim mode");
+    await expect(trail).toHaveCount(0);
+    await toggle("Enable cursor trails");
+    await expect(trail).toHaveAttribute("aria-hidden", "true");
+    await page.reload();
+    await expect(trail).toHaveCount(1);
+    await editor.press("i");
+    await editor.fill("SELECT 1234567890;\n".repeat(99) + "SELECT 100;");
+    await editor.press("Escape");
+
+    // Wait for the editor to paint each starting position before the next key.
+    const painted = () =>
+        page.evaluate(async () => {
+            const nextFrame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve));
+            await nextFrame();
+            await nextFrame();
+        });
+    const jump = async (keys: string) => {
+        await painted();
+        await Promise.all([
+            page.waitForFunction(
+                () => document.querySelector("[data-vim-cursor-trail]")?.getAnimations().length,
+                undefined,
+                { timeout: 3000 },
+            ),
+            editor.press(keys),
+        ]);
+        await expect.poll(() => trail.evaluate((el) => el.getAnimations().length)).toBe(0);
+    };
+    await editor.pressSequentially("gg0");
+    await jump("$");
+    await editor.press("h");
+    await painted();
+    expect(await trail.evaluate((el) => el.getAnimations().length)).toBe(0);
+    await jump("G");
+    await expect(page.locator(".uidex-vim-position")).toHaveText(/Ln 100\/100/);
+    const block = await page.locator(".cm-fat-cursor").first().boundingBox();
+    const endpoint = await trail.boundingBox();
+    if (!block || !endpoint) throw new Error("Missing Vim cursor or trail endpoint");
+    expect(Math.abs(endpoint.x - block.x - block.width / 2)).toBeLessThan(2);
+    expect(Math.abs(endpoint.y - block.y - block.height / 2)).toBeLessThan(2);
+    await editor.pressSequentially("0i");
+    await jump("End");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await editor.press("Home");
+    await painted();
+    await expect(trail).toBeHidden();
+    expect(await trail.evaluate((el) => el.getAnimations().length)).toBe(0);
+    await toggle("Disable cursor trails");
+    await expect(trail).toHaveCount(0);
+});
+
 test("Vim preference follows SQL tabs, reloads and other open windows", async ({ page, context }) => {
     await openStory(page, "sql-editor--editor-tabs");
     const other = await context.newPage();

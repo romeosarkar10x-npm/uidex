@@ -2,7 +2,7 @@ import { startCompletion } from "@codemirror/autocomplete";
 import { openLintPanel } from "@codemirror/lint";
 import type { EditorView } from "@codemirror/view";
 import { getCM } from "@replit/codemirror-vim";
-import { setVimPreference } from "../useVimPreference.js";
+import { vimMode, vimCursorTrails } from "../useVimPreference.js";
 import { ActionMenu, type MenuPoint } from "./ActionMenu.js";
 
 interface SqlEditorMenuProps {
@@ -42,6 +42,7 @@ export function SqlEditorMenu({
     onPaste,
     onFormat,
 }: SqlEditorMenuProps) {
+    const trailsEnabled = vimCursorTrails.useEnabled();
     const mode = getCM(editor)?.state.vim;
     const vimCommands = mode && !mode.insertMode;
     return (
@@ -94,6 +95,15 @@ export function SqlEditorMenu({
                         title: "Applies to all SQL editors in this browser",
                         divider: true,
                     },
+                    ...(vimEnabled
+                        ? [
+                              {
+                                  value: "trails" as const,
+                                  label: trailsEnabled ? "Disable cursor trails" : "Enable cursor trails",
+                                  title: "Show a trail after large Vim cursor movements in all SQL editors",
+                              },
+                          ]
+                        : []),
                 ]}
                 onClose={onClose}
                 onPick={(action) => {
@@ -120,7 +130,10 @@ export function SqlEditorMenu({
                             startCompletion(editor);
                             break;
                         case "vim":
-                            setVimPreference(!vimEnabled);
+                            vimMode.setEnabled(!vimEnabled);
+                            break;
+                        case "trails":
+                            vimCursorTrails.setEnabled(!trailsEnabled);
                             break;
                     }
                 }}

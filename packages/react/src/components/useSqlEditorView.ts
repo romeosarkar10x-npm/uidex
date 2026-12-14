@@ -1,6 +1,6 @@
 import { acceptCompletion, autocompletion, closeCompletion, completionKeymap } from "@codemirror/autocomplete";
 import { getCM } from "@replit/codemirror-vim";
-import { useVimPreference } from "../useVimPreference.js";
+import { vimMode, vimCursorTrails } from "../useVimPreference.js";
 import { postgresSupport } from "../sql.js";
 
 import {
@@ -22,6 +22,7 @@ import type { Explorer } from "../store.js";
 import type { MenuPoint } from "./ActionMenu.js";
 import { editorAppearance, statementAt, statementList } from "./sqlEditorExtensions.js";
 import { sqlDiagnostics } from "./sqlDiagnostics.js";
+import { cursorTrail } from "./cursorTrail.js";
 import { vimEditorExtensions } from "./vimEditorExtensions.js";
 
 function rememberEditor(state: EditorState) {
@@ -30,7 +31,8 @@ function rememberEditor(state: EditorState) {
 export type EditorCache = Map<number, ReturnType<typeof rememberEditor>>;
 
 export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: number, enabled: boolean) {
-    const vimEnabled = useVimPreference();
+    const vimEnabled = vimMode.useEnabled();
+    const trailsEnabled = vimCursorTrails.useEnabled();
     const [formatProblem, setFormatProblem] = useState(false);
     const instructions = useId();
     const container = useRef<HTMLDivElement>(null);
@@ -221,6 +223,7 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
         view.current?.dispatch({
             effects: access.reconfigure([
                 enabled && vimEnabled ? vimEditorExtensions : lineNumbers(),
+                enabled && vimEnabled && trailsEnabled ? cursorTrail : [],
                 enabled
                     ? [
                           autocompletion({ icons: false, defaultKeymap: false, interactionDelay: 0 }),
@@ -250,7 +253,7 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
                 }),
             ]),
         });
-    }, [access, enabled, explorer, vimEnabled]);
+    }, [access, enabled, explorer, vimEnabled, trailsEnabled]);
     async function copyText(text: string, message = "Copied to clipboard") {
         try {
             await navigator.clipboard.writeText(text);
