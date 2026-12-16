@@ -75,3 +75,32 @@ test("local API checks the request origin and never returns passwords", async ({
     const list = await fetch(endpoint);
     expect(await list.json()).toMatchObject([{ name: input.name, remember: true }]);
 });
+
+test("only configured frontend origins can use the cross-origin API", async ({ onTestFinished }) => {
+    const dir = mkdtempSync(join(tmpdir(), "uidex-cors-"));
+    const origin = "https://example.github.io";
+    const host = await startHost({ dir, port: 0, allowedOrigins: [origin] });
+    onTestFinished(async () => {
+        await host.close();
+        rmSync(dir, { recursive: true, force: true });
+    });
+    const url = host.origin + "/api/profiles";
+    const headers = {
+        Origin: origin,
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers": "content-type",
+    };
+    const preflight = await fetch(url, { method: "OPTIONS", headers });
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers.get("Access-Control-Allow-Origin")).toBe(origin);
+    expect(preflight.headers.get("Access-Control-Allow-Methods")).toContain("DELETE");
+    expect(preflight.headers.get("Access-Control-Allow-Headers")).toContain("Content-Type");
+    for (const method of ["GET", "OPTIONS", "DELETE"]) {
+        const denied = await fetch(url, { method, headers: { ...headers, Origin: origin + ".example.org" } });
+        expect(denied.status).toBe(403);
+        expect(denied.headers.has("Access-Control-Allow-Origin")).toBe(false);
+    }
+    const invalid = await fetch(url, { method: "POST", headers: { Origin: origin } });
+    expect(invalid.status).toBe(415);
+    expect(invalid.headers.get("Access-Control-Allow-Origin")).toBe(origin);
+});

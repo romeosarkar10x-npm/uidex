@@ -4,6 +4,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { extname, resolve, sep } from "node:path";
 import { postgresDriver } from "@uidex-kit/driver-postgres";
 import { attachWebSocket } from "@uidex-kit/transport-ws/node";
+import { normalizeOrigin } from "../origin.ts";
 import { object, openProfiles, RequestError, type Profile } from "./profiles.ts";
 
 async function body(request: IncomingMessage) {
@@ -45,7 +46,13 @@ const types: Record<string, string> = {
     ".woff2": "font/woff2",
 };
 
-export async function startHost(options: { dir: string; dist: string; port: number }) {
+export async function startHost(options: {
+    dir: string;
+    dist?: string;
+    port: number;
+    allowedOrigins?: readonly string[];
+}) {
+    const allowedOrigins = new Set(options.allowedOrigins?.map(normalizeOrigin));
     const profiles = openProfiles(options.dir);
     const tickets = new Map<string, { profile: Profile; password: string; timer: NodeJS.Timeout }>();
     let port: number;
@@ -61,13 +68,18 @@ export async function startHost(options: { dir: string; dist: string; port: numb
     function revokeProfile(id: string) {
         for (const [token, ticket] of tickets) if (ticket.profile.id === id) revoke(token);
     }
-    function sameOrigin(request: IncomingMessage) {
-        return validHost(request) && request.headers.origin === `http://${String(request.headers.host)}`;
+    function allowedOrigin(request: IncomingMessage) {
+        const origin = request.headers.origin;
+        return (
+            !!origin &&
+            validHost(request) &&
+            (origin === `http://${String(request.headers.host)}` || allowedOrigins.has(origin))
+        );
     }
     async function api(request: IncomingMessage, path: string) {
         const method = request.method;
         if (method === "GET" && path === "/api/profiles") return profiles.list();
-        if (!sameOrigin(request)) throw new RequestError(403, "Open this app on its local address.");
+        if (!allowedOrigin(request)) throw new RequestError(403, "This host or browser origin is not allowed.");
         if (method === "POST" && path === "/api/profiles") return profiles.save(await body(request));
         const id = /^\/api\/profiles\/([\w-]+)$/.exec(path)?.[1];
         if (method === "PUT" && id) {
@@ -108,17 +120,27 @@ export async function startHost(options: { dir: string; dist: string; port: numb
         response.setHeader("Referrer-Policy", "no-referrer");
         response.setHeader(
             "Content-Security-Policy",
-            `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws://localhost:${String(port)} ws://127.0.0.1:${String(port)}; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`,
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https: wss: http://localhost:* ws://localhost:* http://127.0.0.1:* ws://127.0.0.1:*; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
         );
-        if (!validHost(request) || (request.headers.origin && !sameOrigin(request)))
-            throw new RequestError(403, "Open this app on its local address.");
+        if (!validHost(request) || (request.headers.origin && !allowedOrigin(request)))
+            throw new RequestError(403, "This host or browser origin is not allowed.");
         const path = (request.url ?? "").split("?")[0] ?? "";
         if (path.startsWith("/api/")) {
+            response.setHeader("Vary", "Origin");
+            if (request.headers.origin) response.setHeader("Access-Control-Allow-Origin", request.headers.origin);
+            if (request.method === "OPTIONS") {
+                if (!allowedOrigin(request)) throw new RequestError(403, "A trusted browser origin is required.");
+                response.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE");
+                response.setHeader("Access-Control-Allow-Headers", "Content-Type");
+                response.writeHead(204).end();
+                return;
+            }
             const result = await api(request, path);
             response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(result));
             return;
         }
         if (request.method !== "GET" && request.method !== "HEAD") throw new RequestError(405, "Method not allowed.");
+        if (!options.dist) throw new RequestError(404, "Endpoint not found.");
         const root = resolve(options.dist);
         const file = resolve(root, "." + (path === "/" ? "/index.html" : path));
         if (!path.startsWith("/") || !file.startsWith(root + sep)) throw new RequestError(404, "File not found.");
@@ -140,7 +162,7 @@ export async function startHost(options: { dir: string; dist: string; port: numb
                 );
         });
     });
-    const closeSockets = attachWebSocket(server, sameOrigin, (token) => {
+    const closeSockets = attachWebSocket(server, allowedOrigin, (token) => {
         const login = tickets.get(token);
         if (!login) return undefined;
         revoke(token);
