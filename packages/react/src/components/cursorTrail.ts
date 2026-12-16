@@ -3,7 +3,7 @@ import { ViewPlugin } from "@codemirror/view";
 export const cursorTrail = ViewPlugin.define((view) => {
     const trail = view.dom.ownerDocument.createElement("div");
     trail.className =
-        "uidex:absolute uidex:z-[1] uidex:pointer-events-none uidex:w-px uidex:h-[8px] uidex:origin-left uidex:bg-current uidex:opacity-0 uidex:rounded-none uidex:motion-reduce:hidden uidex:[clip-path:polygon(0_0,100%_45%,100%_55%,0_100%)]";
+        "uidex:absolute uidex:z-[1] uidex:pointer-events-none uidex:w-px uidex:origin-left uidex:opacity-0 uidex:rounded-none uidex:motion-reduce:hidden uidex:[clip-path:polygon(0_0,100%_45%,100%_55%,0_100%)]";
     trail.dataset.vimCursorTrail = "";
     trail.setAttribute("aria-hidden", "true");
     view.dom.append(trail);
@@ -24,14 +24,26 @@ export const cursorTrail = ViewPlugin.define((view) => {
         }
         const head = view.state.selection.main.head;
         // Read after CodeMirror has laid out and scrolled the destination into view.
-        const cursor = view.coordsAtPos(head);
+        if (!view.coordsAtPos(head)) return;
+        const block = view.scrollDOM.querySelector(
+            view.scrollDOM.classList.contains("cm-vimMode")
+                ? ".cm-fat-cursor.cm-cursor-primary"
+                : ".cm-cursor.cm-cursor-primary",
+        );
+        const cursor = block?.getBoundingClientRect();
         const scroller = view.scrollDOM.getBoundingClientRect();
-        if (!cursor || cursor.bottom <= scroller.top || cursor.top >= scroller.bottom) {
+        if (
+            !block ||
+            !cursor?.width ||
+            !cursor.height ||
+            cursor.bottom <= scroller.top ||
+            cursor.top >= scroller.bottom
+        ) {
             animation?.cancel();
             return;
         }
         const editor = view.dom.getBoundingClientRect();
-        const x = (cursor.left - editor.left) / view.scaleX + view.defaultCharacterWidth / 2;
+        const x = (cursor.left + cursor.width / 2 - editor.left) / view.scaleX;
         const y = ((cursor.top + cursor.bottom) / 2 - editor.top) / view.scaleY;
         previous = { head, x, y };
         if (!from || (from.head === head && from.x === x && from.y === y)) return;
@@ -41,12 +53,19 @@ export const cursorTrail = ViewPlugin.define((view) => {
         const dy = from.y - y;
         if (Math.abs(dx) < 2 * view.defaultCharacterWidth && Math.abs(dy) < 1.5 * view.defaultLineHeight) return;
 
+        const length = Math.hypot(dx, dy);
+        // Project the block onto the axis perpendicular to the jump.
+        const thickness =
+            ((Math.abs(dx) * cursor.height) / view.scaleY + (Math.abs(dy) * cursor.width) / view.scaleX) / length;
+        const style = editorWindow.getComputedStyle(block);
+        trail.style.backgroundColor = style.backgroundColor;
+        trail.style.height = String(thickness) + "px";
         trail.style.left = String(x) + "px";
         trail.style.top = String(y) + "px";
         const direction = `translateY(-50%) rotate(${String(Math.atan2(dy, dx))}rad)`;
         animation = trail.animate(
             [
-                { transform: `${direction} scaleX(${String(Math.hypot(dx, dy))})`, opacity: 0.4 },
+                { transform: `${direction} scaleX(${String(length)})`, opacity: style.opacity },
                 { transform: `${direction} scaleX(0)`, opacity: 0 },
             ],
             { duration: 180, easing: "ease-out" },

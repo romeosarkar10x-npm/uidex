@@ -172,24 +172,42 @@ test("Vim cursor trails follow large jumps and respect the browser motion prefer
             await nextFrame();
             await nextFrame();
         });
-    const jump = async (keys: string) => {
+    const jump = async (keys: string, thickness?: "width" | "height") => {
         await painted();
-        await Promise.all([
+        const [startOpacity] = await Promise.all([
             page.waitForFunction(
-                () => document.querySelector("[data-vim-cursor-trail]")?.getAnimations().length,
+                () => {
+                    const effect = document.querySelector("[data-vim-cursor-trail]")?.getAnimations()[0]?.effect;
+                    return effect instanceof KeyframeEffect && effect.getKeyframes()[0]?.opacity;
+                },
                 undefined,
                 { timeout: 3000 },
             ),
             editor.press(keys),
         ]);
+        const block = page.locator(
+            ".cm-vimMode .cm-fat-cursor.cm-cursor-primary, .cm-scroller:not(.cm-vimMode) .cm-cursor.cm-cursor-primary",
+        );
+        const style = await block.evaluate((el) => {
+            const { backgroundColor, opacity } = getComputedStyle(el);
+            const { width, height } = el.getBoundingClientRect();
+            return { backgroundColor, opacity, width, height };
+        });
+        await expect(trail).toHaveCSS("background-color", style.backgroundColor);
+        expect(Number(await startOpacity.jsonValue())).toBeCloseTo(Number(style.opacity));
+        if (thickness) {
+            const actual = await trail.evaluate((el) => parseFloat(getComputedStyle(el).height));
+            expect(actual).toBeCloseTo(style[thickness], 1);
+        }
         await expect.poll(() => trail.evaluate((el) => el.getAnimations().length)).toBe(0);
     };
     await editor.pressSequentially("gg0");
-    await jump("$");
+    await jump("$", "height");
     await editor.press("h");
     await painted();
     expect(await trail.evaluate((el) => el.getAnimations().length)).toBe(0);
-    await jump("G");
+    await jump("0", "height");
+    await jump("G", "width");
     await expect(page.locator(".uidex-vim-position")).toHaveText(/Ln 100\/100/);
     const block = await page.locator(".cm-fat-cursor").first().boundingBox();
     const endpoint = await trail.boundingBox();
@@ -197,7 +215,7 @@ test("Vim cursor trails follow large jumps and respect the browser motion prefer
     expect(Math.abs(endpoint.x - block.x - block.width / 2)).toBeLessThan(2);
     expect(Math.abs(endpoint.y - block.y - block.height / 2)).toBeLessThan(2);
     await editor.pressSequentially("0i");
-    await jump("End");
+    await jump("End", "height");
     await page.emulateMedia({ reducedMotion: "reduce" });
     await editor.press("Home");
     await painted();
