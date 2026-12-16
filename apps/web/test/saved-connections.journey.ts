@@ -4,6 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
+import { preview } from "vite";
 import { expect, test, type Page } from "@playwright/test";
 import { startPostgres } from "../../../packages/driver-postgres/test/fixture.js";
 
@@ -12,10 +13,10 @@ let closePostgres: (() => Promise<void>) | undefined;
 let dataDir: string;
 let host: ChildProcess | undefined;
 
-async function startHost() {
+async function startHost(env: NodeJS.ProcessEnv = {}) {
     const child = spawn(process.execPath, ["host.ts"], {
         cwd: new URL("../", import.meta.url),
-        env: { ...process.env, UIDEX_PORT: "0", UIDEX_DATA_DIR: dataDir },
+        env: { ...process.env, UIDEX_PORT: "0", UIDEX_DATA_DIR: dataDir, ...env },
         stdio: ["ignore", "pipe", "inherit"],
     });
     host = child;
@@ -38,6 +39,8 @@ test.beforeAll(async () => {
     postgres = await startPostgres();
     closePostgres = () => postgres.close();
 });
+
+test.afterEach(stopHost);
 
 test.afterAll(async () => {
     try {
@@ -78,7 +81,7 @@ async function saveProfile(page: Page, name: string, config: typeof postgres.rea
     await dialog.getByLabel("Database", { exact: true }).fill(config.database);
     await dialog.getByLabel("Username", { exact: true }).fill(config.user);
     await dialog.getByLabel("Password", { exact: true }).fill(config.password);
-    await dialog.getByLabel("Remember password on this computer").setChecked(remember);
+    await dialog.getByLabel("Remember password on the backend").setChecked(remember);
     await button(page, "Test connection").click();
     await expect(dialog.getByText("Connection successful.", { exact: true })).toBeVisible();
     await button(page, "Save connection").click();
@@ -213,4 +216,41 @@ test("saved connections support refresh, shared links, browser history and faile
     await button(page, "Run statement").click();
     await expect(page.getByRole("gridcell", { name: "replacement result", exact: true })).toBeVisible();
     await expect(button(page, "Next page")).toHaveCount(0);
+});
+
+test("a Pages project site runs SQL through a separately configured backend", async ({ page, request }) => {
+    const site = await preview({
+        configFile: false,
+        base: "/uidex_kit/",
+        build: { outDir: "dist/pages" },
+        preview: { host: "127.0.0.1", port: 0 },
+    });
+    try {
+        const address = site.httpServer.address();
+        if (!address || typeof address === "string") throw new Error("Missing frontend port");
+        const frontend = "http://127.0.0.1:" + String(address.port);
+        const backend = await startHost({ UIDEX_API_ONLY: "1", UIDEX_ALLOWED_ORIGINS: frontend });
+        expect((await request.get(backend)).status()).toBe(404);
+        await page.goto(frontend + "/uidex_kit/");
+        await page.getByLabel("Backend URL").fill(backend);
+        await button(page, "Use backend").click();
+        await saveProfile(page, "Pages reader", postgres.reader, true);
+        await button(page, "Connect").click();
+        await queryIdentity(page, postgres.reader.user, "from Pages");
+        await page.reload();
+        await queryIdentity(page, postgres.reader.user, "after Pages refresh");
+        await button(page, "Connections").click();
+        await button(page, "Backend settings").click();
+        await expect(page.getByLabel("Backend URL")).toHaveValue(backend);
+        await page.getByLabel("Backend URL").fill(frontend);
+        await button(page, "Use backend").click();
+        await expect(page.getByRole("alert")).toBeVisible();
+        await button(page, "Backend settings").click();
+        await page.getByLabel("Backend URL").fill(backend);
+        await button(page, "Use backend").click();
+        await expect(page.getByRole("navigation", { name: "Saved connections" })).toContainText("Pages reader");
+    } finally {
+        await page.close();
+        await site.close();
+    }
 });

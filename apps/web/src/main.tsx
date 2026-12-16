@@ -5,6 +5,8 @@ import "@uidex-kit/react/style.css";
 import type { Profile } from "../server/profiles.ts";
 import { Dialog, ProfileDialog } from "./ProfileDialog.js";
 import { navigateToConnection, useConnectionRoute } from "./connectionRoute.js";
+import { backendOrigin } from "./backend.js";
+import { BackendSettings } from "./BackendSettings.js";
 import { OpenConnection } from "./OpenConnection.js";
 import { api, message, type Session } from "./session.js";
 import { button, dangerButton, dialogActions, iconButton, primaryButton } from "./styles.js";
@@ -22,7 +24,7 @@ function App() {
     const [loading, setLoading] = useState(true);
     const [selected, select] = useState("");
     const [error, setError] = useState("");
-    const [dialog, setDialog] = useState<"new" | "edit" | "delete" | null>(null);
+    const [dialog, setDialog] = useState<"new" | "edit" | "delete" | "backend" | null>(null);
     const [busy, setBusy] = useState(false);
     const [session, setSession] = useState<Session>();
     const [reopening, setReopening] = useState<Session>();
@@ -52,7 +54,7 @@ function App() {
         }
     }
     useEffect(() => {
-        void load();
+        if (backendOrigin) void load();
     }, []);
     function closeDialog() {
         setDialog(null);
@@ -103,9 +105,20 @@ function App() {
                 </div>
                 <span className="web:h-[22px] web:w-px web:bg-line" />
                 <span className="web:text-[14px] web:text-muted web:max-[651px]:text-[12px]">PostgreSQL workspace</span>
-                {(!manager || active) && (
+                {backendOrigin && manager && (
                     <button
                         className={`${button} web:ml-auto`}
+                        disabled={busy || running}
+                        onClick={() => {
+                            setDialog("backend");
+                        }}
+                    >
+                        Backend settings
+                    </button>
+                )}
+                {backendOrigin && (!manager || active) && (
+                    <button
+                        className={`${button} ${manager ? "" : "web:ml-auto"}`}
                         disabled={busy}
                         onClick={() => {
                             navigateToConnection(manager && active ? active.id : null);
@@ -121,7 +134,18 @@ function App() {
                     </button>
                 )}
             </header>
-            {manager && (
+            {!backendOrigin && (
+                <main className="web:mx-auto web:w-full web:max-w-[440px] web:box-border web:p-6">
+                    <h1 className="web:text-xl">Connect to a backend</h1>
+                    <BackendSettings />
+                </main>
+            )}
+            {dialog === "backend" && (
+                <Dialog title="Backend settings" busy={false} onClose={closeDialog}>
+                    <BackendSettings onCancel={closeDialog} />
+                </Dialog>
+            )}
+            {backendOrigin && manager && (
                 <main className="web:grid web:grid-cols-[clamp(210px,23vw,300px)_minmax(0,1fr)] web:min-h-[calc(100svh-60px)] web:max-[651px]:grid-cols-1 web:max-[651px]:grid-rows-[auto_1fr]">
                     <aside className="web:box-border web:py-6 web:px-3 web:bg-[#f0f4f2] web:border-0 web:border-r web:border-solid web:border-line web:max-[651px]:border-r-0 web:max-[651px]:border-b web:max-[651px]:p-[10px]">
                         <div className="web:flex web:min-h-9 web:items-center web:justify-between web:px-2 web:gap-3">
@@ -291,7 +315,7 @@ function App() {
                     onConnected={acceptSession}
                 />
             )}
-            {!manager && !requested && (
+            {backendOrigin && !manager && !requested && (
                 <main className="web:m-auto web:p-6">
                     {loading ? (
                         <p role="status">Loading connections…</p>
@@ -352,7 +376,7 @@ function App() {
             {manager && dialog === "delete" && profile && (
                 <Dialog title={`Delete ${profile.name}?`} busy={busy} onClose={closeDialog}>
                     <p className="web:text-muted">
-                        This removes the saved profile and its saved password from this computer.
+                        This removes the saved profile and its saved password from the backend.
                         {active?.id === profile.id && " The active workspace will close."}
                     </p>
                     {error && <p role="alert">{error}</p>}

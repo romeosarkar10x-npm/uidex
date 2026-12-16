@@ -212,7 +212,7 @@ export function ProfileDialog({
                             name="remember"
                             defaultChecked={profile?.remember}
                         />
-                        Remember password on this computer
+                        Remember password on the backend
                     </label>
                     <label className={checkLabel}>
                         <input className={checkbox} type="checkbox" name="tls" defaultChecked={profile?.tls} />

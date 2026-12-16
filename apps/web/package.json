@@ -5,8 +5,9 @@
     "scripts": {
         "start": "node host.ts",
         "build": "vite build",
+        "build:pages": "vite build --mode pages --base ./ --outDir dist/pages",
         "typecheck": "tsc --noEmit",
-        "journeys": "playwright test"
+        "journeys": "pnpm run build:pages && playwright test"
     },
     "devDependencies": {
         "@fontsource-variable/space-grotesk": "^5.3.1",

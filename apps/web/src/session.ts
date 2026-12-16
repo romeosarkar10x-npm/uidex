@@ -1,12 +1,21 @@
 import { DatabaseClient } from "@uidex-kit/client";
 import { connectWebSocket } from "@uidex-kit/transport-ws/browser";
+import { backendOrigin } from "./backend.js";
 import type { Profile } from "../server/profiles.ts";
 
+function backendEndpoint(path: string) {
+    if (!backendOrigin) throw new Error("Choose a backend in Backend settings.");
+    return new URL(path, backendOrigin);
+}
+
 export async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> {
-    const response = await fetch("/api/" + path, {
+    const response = await fetch(backendEndpoint("/api/" + path), {
+        redirect: "error",
         method,
         ...(body === undefined ? {} : { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }),
     });
+    if (!response.headers.get("content-type")?.includes("application/json"))
+        throw new Error("The server did not return a UIDEX API response. Check the backend URL.");
     if (!response.ok) {
         const error = (await response.json()) as { error?: string };
         throw new Error(error.error || "The request failed.");
@@ -21,12 +30,13 @@ export function message(error: unknown) {
 export async function openSession(profile: Profile, password?: string) {
     const { createExplorer } = await import("@uidex-kit/react");
     const { token } = await api<{ token: string }>("session", "POST", { id: profile.id, password });
-    const endpoint = new URL("/rpc", location.href);
-    endpoint.protocol = location.protocol === "https:" ? "wss:" : "ws:";
+    const endpoint = backendEndpoint("/rpc");
+    endpoint.protocol = endpoint.protocol === "https:" ? "wss:" : "ws:";
     const socket = await connectWebSocket(endpoint.href, token);
     if (socket.isErr()) throw new Error(socket.error.message);
     const client = new DatabaseClient(socket.value);
-    const explorer = createExplorer(client, "", { draftStorageKey: `uidex:web:sql:v1:${profile.id}` });
+    const scope = backendOrigin === location.origin ? "" : String(backendOrigin) + ":";
+    const explorer = createExplorer(client, "", { draftStorageKey: `uidex:web:sql:v1:${scope}${profile.id}` });
     const stop = explorer.start();
     function close() {
         stop();

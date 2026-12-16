@@ -18,7 +18,7 @@ Open **Connections** to add, edit, delete or switch profiles. The current worksp
 
 ## Local storage
 
-The host stores profiles in `$XDG_DATA_HOME/uidex-kit` or `~/.local/share/uidex-kit` when `XDG_DATA_HOME` is unset. **Remember password on this computer** stores an AES-256-GCM encrypted password in `profiles.sqlite`. The host keeps the encryption key alongside it in `credentials.key`. Both files are restricted to the account running the host on systems that support POSIX file modes. A process that can read both files can recover remembered passwords.
+The host stores profiles in `$XDG_DATA_HOME/uidex-kit` or `~/.local/share/uidex-kit` when `XDG_DATA_HOME` is unset. **Remember password on the backend** stores an AES-256-GCM encrypted password in `profiles.sqlite`. The host keeps the encryption key alongside it in `credentials.key`. Both files are restricted to the account running the host on systems that support POSIX file modes. A process that can read both files can recover remembered passwords.
 
 With the checkbox cleared, the app uses the password entered in the form for the first connection attempt and prompts on later connections. A blank password supports PostgreSQL servers configured for passwordless access. The browser stores SQL drafts separately for each profile.
 
@@ -27,3 +27,18 @@ Set `UIDEX_PORT` to change the listening port or `UIDEX_DATA_DIR` to choose a di
 ```sh
 UIDEX_PORT=8790 UIDEX_DATA_DIR="$HOME/.uidex-dev" pnpm web
 ```
+
+## GitHub Pages frontend
+
+In the repository’s **Settings → Pages**, select **GitHub Actions** as the source. The **Deploy web frontend to GitHub Pages** workflow runs on pushes to `main` and supports manual runs. It uploads the browser files from `apps/web/dist/pages`. To produce the same static files locally, run `pnpm build:pages`.
+
+On the backend machine, build the server dependencies and start the API. Replace the example origin with the frontend’s exact origin. A project site such as `https://example.github.io/uidex_kit/` has the origin `https://example.github.io`. Every project under that origin shares the browser permission.
+
+```sh
+pnpm --filter @uidex-kit/driver-postgres... --filter @uidex-kit/transport-ws... run build
+UIDEX_API_ONLY=1 UIDEX_ALLOWED_ORIGINS=https://example.github.io pnpm --filter @uidex-kit/web start
+```
+
+`UIDEX_ALLOWED_ORIGINS` accepts comma-separated HTTPS origins or HTTP loopback origins. The host checks these origins for both HTTP and WebSocket requests. The default listener stays on loopback. For a remote backend, use an HTTPS address reachable from the browser and forward `/api/*` and the WebSocket upgrade on `/rpc` to the local Node port. Configure the proxy to send the upstream `Host` (for example `127.0.0.1:8788`) and preserve the browser’s `Origin`. The host has no user login. Restrict remote access to trusted users through a private network such as a VPN. CORS controls browser access and does not authenticate clients.
+
+Open the Pages site and enter the **Backend URL**, such as `https://api.example.com`. The browser remembers the address for that frontend and uses it for HTTP and WebSocket requests. Change it under **Connections → Backend settings**. A shared connection link requires the recipient to use the same backend. With the bundled `pnpm web` setup, the frontend defaults to its own origin.
