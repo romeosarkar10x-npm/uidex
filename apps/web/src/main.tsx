@@ -105,6 +105,16 @@ function App() {
                 </div>
                 <span className="web:h-[22px] web:w-px web:bg-line" />
                 <span className="web:text-[14px] web:text-muted web:max-[651px]:text-[12px]">PostgreSQL workspace</span>
+                {import.meta.env.MODE === "pages" && (
+                    <a
+                        className="web:text-sm web:text-accent web:underline"
+                        href="./storybook/"
+                        target="_blank"
+                        rel="noreferrer"
+                    >
+                        Storybook
+                    </a>
+                )}
                 {backendOrigin && manager && (
                     <button
                         className={`${button} web:ml-auto`}
