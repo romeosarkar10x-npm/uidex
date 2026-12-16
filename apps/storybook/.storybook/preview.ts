@@ -2,6 +2,8 @@ import type { Preview } from "@storybook/react-vite";
 import "@uidex-kit/react/style.css";
 import "../stories/showcase.css";
 
+document.documentElement.classList.add("uidex:scrollbars");
+
 export default {
     loaders: [
         async () => {

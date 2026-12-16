@@ -16,3 +16,38 @@
     --font-interface: var(--ux-font-sans, "Work Sans", system-ui, sans-serif);
     --font-code: var(--ux-font-mono, ui-monospace, monospace);
 }
+
+@utility scrollbars {
+    @media (forced-colors: none) {
+        @supports selector(::-webkit-scrollbar) {
+            &::-webkit-scrollbar,
+            & *::-webkit-scrollbar {
+                width: 10px;
+                height: 10px;
+            }
+            &::-webkit-scrollbar-track,
+            & *::-webkit-scrollbar-track,
+            &::-webkit-scrollbar-corner,
+            & *::-webkit-scrollbar-corner {
+                background: var(--uidex-color-soft);
+            }
+            &::-webkit-scrollbar-thumb,
+            & *::-webkit-scrollbar-thumb {
+                background: #67877e;
+                border: 2px solid var(--uidex-color-soft);
+                border-radius: 0;
+            }
+            &::-webkit-scrollbar-thumb:hover,
+            & *::-webkit-scrollbar-thumb:hover {
+                background: var(--uidex-color-accent);
+            }
+        }
+        @supports not selector(::-webkit-scrollbar) {
+            &,
+            & * {
+                scrollbar-color: #67877e var(--uidex-color-soft);
+                scrollbar-width: thin;
+            }
+        }
+    }
+}
