@@ -1,4 +1,6 @@
 import { memo, useId, useLayoutEffect, useRef, useState } from "react";
+import { ResultExportMenu } from "./ResultExportMenu.js";
+import type { ExportRows } from "./resultExport.js";
 import { ResultColumnHeaders } from "./ResultColumnHeaders.js";
 import { VirtualResultRows } from "./VirtualResultRows.js";
 import { integer, rowHeight } from "./resultGridStyles.js";
@@ -10,6 +12,7 @@ import { useResultSelection } from "./useResultSelection.js";
 export interface ResultGridProps {
     data: Pick<QueryPage, "columns" | "rows"> &
         Partial<Pick<QueryPage, "done"> & Pick<StatementResult, "rowCount" | "truncated">>;
+    exportRows?: ExportRows | undefined;
     offset?: number;
     label?: string;
     target?: string | null;
@@ -173,18 +176,21 @@ export const ResultGrid = memo(function ResultGrid(props: ResultGridProps) {
             data-component="ResultGrid"
             className={`${surface} uidex:flex uidex:flex-col uidex:w-full uidex:min-w-0 uidex:min-h-[6rem] uidex:flex-1 uidex:max-h-[100dvh]`}
         >
-            <label className="uidex:flex uidex:items-center uidex:self-end uidex:gap-1 uidex:text-[12px] uidex:text-muted">
-                <input
-                    type="checkbox"
-                    className="uidex:appearance-none uidex:grid uidex:place-content-center uidex:size-[14px] uidex:border uidex:border-solid uidex:border-line uidex:bg-surface uidex:checked:border-accent uidex:checked:bg-accent uidex:checked:after:content-[''] uidex:checked:after:w-[4px] uidex:checked:after:h-[7px] uidex:checked:after:-translate-y-px uidex:checked:after:rotate-45 uidex:checked:after:border-solid uidex:checked:after:border-white uidex:checked:after:[border-width:0_2px_2px_0] uidex:forced-colors:appearance-auto"
-                    checked={trim}
-                    onChange={(e) => {
-                        setTrim(e.target.checked);
-                        setOverrides(new Map());
-                    }}
-                />
-                Trim long values
-            </label>
+            <div className="uidex:flex uidex:items-center uidex:flex-wrap uidex:justify-between uidex:gap-1">
+                <ResultExportMenu {...props} />
+                <label className="uidex:flex uidex:items-center uidex:gap-1 uidex:text-[12px] uidex:text-muted">
+                    <input
+                        type="checkbox"
+                        className="uidex:appearance-none uidex:grid uidex:place-content-center uidex:size-[14px] uidex:border uidex:border-solid uidex:border-line uidex:bg-surface uidex:checked:border-accent uidex:checked:bg-accent uidex:checked:after:content-[''] uidex:checked:after:w-[4px] uidex:checked:after:h-[7px] uidex:checked:after:-translate-y-px uidex:checked:after:rotate-45 uidex:checked:after:border-solid uidex:checked:after:border-white uidex:checked:after:[border-width:0_2px_2px_0] uidex:forced-colors:appearance-auto"
+                        checked={trim}
+                        onChange={(e) => {
+                            setTrim(e.target.checked);
+                            setOverrides(new Map());
+                        }}
+                    />
+                    Trim long values
+                </label>
+            </div>
             <ResultTable key={source.revision} {...props} trim={trim} overrides={overrides} resize={resize} />
         </div>
     );

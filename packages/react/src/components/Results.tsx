@@ -19,6 +19,9 @@ export function Results({ explorer }: { explorer: Explorer }) {
     const problem = useStore(explorer.store, (s) => s.problem);
     const last = pages.at(-1);
     const page = pages.find((p) => p.number === current);
+    const source = last?.source;
+    const exportRows = useMemo(() => source?.rows.bind(source), [source]);
+    const canFetch = phase === "more" || (!!source?.complete && !last?.data.done && phase !== "paging");
     const affected = last?.data.affectedRows;
     if (problem)
         return (
@@ -60,9 +63,16 @@ export function Results({ explorer }: { explorer: Explorer }) {
                         </li>
                     </ol>
                     {!!page.data.columns.length && (
-                        <ResultGrid data={page.data} target={targets[0] ?? null} offset={page.offset} />
+                        <ResultGrid
+                            exportRows={
+                                source?.complete || phase === "more" || phase === "paging" ? exportRows : undefined
+                            }
+                            data={page.data}
+                            target={targets[0] ?? null}
+                            offset={page.offset}
+                        />
                     )}
-                    {(pages.length > 1 || phase === "more" || phase === "paging") && (
+                    {(pages.length > 1 || canFetch || phase === "paging") && (
                         <div className="uidex:flex uidex:flex-wrap uidex:items-center uidex:gap-[8px] uidex:my-[12px] uidex:justify-end">
                             <IconButton
                                 label="Previous page"
@@ -76,7 +86,7 @@ export function Results({ explorer }: { explorer: Explorer }) {
                             <span>Page {current}</span>
                             <IconButton
                                 label="Next page"
-                                disabled={current === last.number && phase !== "more"}
+                                disabled={current === last.number && !canFetch}
                                 onClick={() => void explorer.next()}
                             >
                                 <ChevronRightIcon />

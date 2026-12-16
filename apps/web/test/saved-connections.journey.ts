@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -208,6 +208,25 @@ test("saved connections support refresh, shared links, browser history and faile
     await expect(page.getByRole("gridcell", { name: "101", exact: true })).toBeVisible();
     await expect(timer).toHaveText(duration);
     await expect(resize).toHaveAttribute("aria-valuenow", resizedWidth ?? "");
+
+    await editor.fill("SELECT generate_series(1, 650) AS n");
+    await button(page, "Run statement").click();
+    for (let i = 1; i < 5; i++) await button(page, "Next page").click();
+    await expect(page.getByText("Page 5", { exact: true })).toBeVisible();
+    await button(page, "Export result").click();
+    const file = page.waitForEvent("download");
+    await page.getByRole("menuitem", { name: "CSV", exact: true }).click();
+    const download = await file;
+    const path = await download.path();
+    if (!path) throw new Error("CSV download failed");
+    expect(download.suggestedFilename()).toBe("result.csv");
+    expect((await readFile(path, "utf8")).trimEnd().split("\r\n")).toEqual([
+        "n",
+        ...Array.from({ length: 650 }, (_, i) => String(i + 1)),
+    ]);
+    await expect(page.getByText("Page 5", { exact: true })).toBeVisible();
+    await button(page, "Next page").click();
+    await expect(page.getByRole("gridcell", { name: "501", exact: true })).toBeVisible();
 
     await editor.fill("SELECT generate_series(1, 201) AS n");
     await editor.press("Control+Enter");

@@ -10,7 +10,7 @@ export interface CopySource {
 }
 
 const quoteLiteral = (value: string) => "'" + value.replaceAll("'", "''") + "'";
-const quoteIdentifier = (name: string) =>
+export const quoteIdentifier = (name: string) =>
     /^[a-z_][a-z0-9_]*$/.test(name) ? name : '"' + name.replaceAll('"', '""') + '"';
 
 function arrayLiteral(array: Value[]): string {
@@ -36,7 +36,7 @@ function literal(value: Value): string {
     return quoteLiteral(typeof value === "string" ? value : JSON.stringify(value));
 }
 
-function cellLiteral(cell: Cell, typeId: number): string {
+export function cellLiteral(cell: Cell, typeId: number): string {
     // For JSON columns PostgreSQL already sent a valid literal, including JSON strings and JSON null.
     if ((typeId === 114 || typeId === 3802) && typeof cell === "string") return quoteLiteral(cell);
     if (
@@ -49,7 +49,7 @@ function cellLiteral(cell: Cell, typeId: number): string {
     return literal(resultValue(cell, typeId));
 }
 
-function field(value: Value, separator: string) {
+export function delimitedField(value: Value, separator: string) {
     const text = value === null ? "" : resultText(value);
     return text.includes(separator) || /["\r\n]/.test(text) ? '"' + text.replaceAll('"', '""') + '"' : text;
 }
@@ -68,7 +68,7 @@ export function selectedAxes(selected: ReadonlySet<string>) {
 export const countLabel = (count: number, noun: string) =>
     count.toLocaleString("en-US") + " " + noun + (count === 1 ? "" : "s");
 
-function uniqueKeys(names: string[]) {
+export function uniqueKeys(names: string[]) {
     const used = new Set<string>(),
         reserved = new Set(names);
     return names.map((name) => {
@@ -117,8 +117,11 @@ export function formatCopy(source: CopySource, format: CopyFormat) {
         return { text, status: "Copied " + countLabel(rowIds.length, "INSERT") + " into " + target };
     }
     const sep = format === "csv" ? "," : "\t";
-    const lines = rowIds.map((r) => colIds.map((c) => (selected(r, c) ? field(value(r, c), sep) : "")).join(sep));
-    if (format === "csv" || format === "headers") lines.unshift(names.map((name) => field(name, sep)).join(sep));
+    const lines = rowIds.map((r) =>
+        colIds.map((c) => (selected(r, c) ? delimitedField(value(r, c), sep) : "")).join(sep),
+    );
+    if (format === "csv" || format === "headers")
+        lines.unshift(names.map((name) => delimitedField(name, sep)).join(sep));
     const amounts = {
         csv: rowCount + " as CSV",
         headers: count + " with column names",

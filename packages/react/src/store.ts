@@ -1,10 +1,18 @@
 import type { DatabaseClient } from "@uidex-kit/client";
 import type { AccessMode, CatalogColumn, Params, QueryPage, Reply, RpcError } from "@uidex-kit/protocol";
 import { createDrafts, type DraftOptions, type TabDrafts } from "./drafts.js";
+import { ResultPages } from "./resultPages.js";
 import { createStore } from "zustand/vanilla";
 
 type Connection = Reply<"connection.open">;
+class PageFetchError extends Error {
+    constructor(readonly problem: RpcError) {
+        super(problem.message);
+    }
+}
+
 interface Page {
+    source?: ResultPages;
     number: number;
     offset: number;
     data: QueryPage;
@@ -95,7 +103,7 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
     let generation = 0;
     let catalogRequest = 0;
     let active: Execution | null = null;
-    let stored: { tab: number; handle: Params<"query.close"> } | null = null;
+    let stored: { tab: number; handle: Params<"query.close">; source: ResultPages } | null = null;
 
     // The public store presents the selected worksheet to existing host components.
     const background = new Map<number, QueryState>();
@@ -141,9 +149,9 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
     }
     function releaseStored() {
         if (!stored) return;
-        const { tab, handle } = stored;
+        const { tab, handle, source } = stored;
         stored = null;
-        void client.request("query.close", handle);
+        if (!source.complete) void client.request("query.close", handle);
         updateQuery(tab, { phase: "done" });
     }
     function removeTabs(removed: number[], preferred: number) {
@@ -372,20 +380,30 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
             else finish("failed", result.error);
             return;
         }
-        appendPage(run.tab, result.value);
+        const handle = run.handle;
+        const source = result.value.done
+            ? undefined
+            : new ResultPages(result.value, async () => {
+                  if (stored?.handle !== handle) throw new Error("The remaining results are no longer available.");
+                  const next = await client.request("query.fetch", { ...handle, limit: 100 });
+                  if (next.isErr()) throw new PageFetchError(next.error);
+                  return next.value;
+              });
+        appendPage(run.tab, result.value, source);
         if (result.value.done) finish("done");
         else if (run.cancelled) finish("stopped");
         else if (query(run.tab).phase !== "stopping") {
-            stored = { tab: run.tab, handle: run.handle };
+            if (source) stored = { tab: run.tab, handle, source };
             finish("more");
         }
         void refresh();
     }
 
-    function appendPage(tab: number, data: QueryPage) {
+    function appendPage(tab: number, data: QueryPage, source?: ResultPages) {
         const { pages } = query(tab);
         const last = pages.at(-1);
         const page = {
+            ...(source && { source }),
             number: (last?.number ?? 0) + 1,
             offset: (last?.offset ?? 0) + (last?.data.rows.length ?? 0),
             data,
@@ -394,19 +412,33 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
     }
 
     async function fetchStoredPage() {
-        const resultSet = stored;
-        if (!resultSet || resultSet.tab !== get().activeTab || get().phase !== "more") return;
-        updateQuery(resultSet.tab, { phase: "paging" });
-        const result = await client.request("query.fetch", { ...resultSet.handle, limit: 100 });
-        if (stored !== resultSet) return;
-        if (result.isErr()) {
-            releaseStored();
-            updateQuery(resultSet.tab, { phase: "failed", problem: result.error });
+        const state = get();
+        const last = state.pages.at(-1);
+        const source = last?.source;
+        if (!source || last.data.done || state.phase === "paging" || (!source.complete && stored?.source !== source))
             return;
+        updateQuery(state.activeTab, { phase: "paging" });
+        const stillCurrent = () => get().tabs.includes(state.activeTab) && query(state.activeTab).pages.at(-1) === last;
+        try {
+            const page = await source.read(last.number);
+            if (!stillCurrent() || (stored?.source !== source && !source.complete)) return;
+            appendPage(state.activeTab, page, source);
+            if (page.done && stored?.source === source) stored = null;
+            updateQuery(state.activeTab, { phase: page.done ? "done" : "more" });
+        } catch (error) {
+            if (!stillCurrent() || stored?.source !== source) return;
+            releaseStored();
+            updateQuery(state.activeTab, {
+                phase: "failed",
+                problem:
+                    error instanceof PageFetchError
+                        ? error.problem
+                        : {
+                              kind: "database",
+                              message: error instanceof Error ? error.message : "Could not fetch results.",
+                          },
+            });
         }
-        appendPage(resultSet.tab, result.value);
-        if (result.value.done) stored = null;
-        updateQuery(resultSet.tab, { phase: result.value.done ? "done" : "more" });
     }
 
     async function stop() {

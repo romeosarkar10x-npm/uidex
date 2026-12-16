@@ -42,6 +42,7 @@
         "postgres-array": "2.0.0",
         "react-icons": "^5.7.0",
         "sql-formatter": "^15.10.0",
+        "string-width": "^9.0.0",
         "zustand": "^5.0.0"
     },
     "devDependencies": {
