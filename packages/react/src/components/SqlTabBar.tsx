@@ -74,7 +74,7 @@ export function SqlTabBar({
                                 aria-controls={prefix + "-panel"}
                                 aria-haspopup="menu"
                                 aria-expanded={menu?.tab === tab}
-                                title={name}
+                                data-uidex-tip={name}
                                 className={`${tableAction} uidex:h-full uidex:max-w-[min(32ch,50vw)] uidex:pl-4 uidex:pr-1 uidex:aria-selected:font-semibold`}
                                 onClick={() => {
                                     explorer.selectTab(tab);
@@ -111,7 +111,7 @@ export function SqlTabBar({
                                 tabIndex={tab === active ? 0 : -1}
                                 className={`${tableAction} uidex:h-[32px] uidex:w-[28px] uidex:p-1 uidex:[@media(hover:hover)_and_(pointer:fine)]:opacity-0 uidex:group-hover:opacity-100 uidex:group-focus-within:opacity-100 uidex:pointer-coarse:h-[44px] uidex:pointer-coarse:w-[44px]`}
                                 aria-label={`Close ${name}`}
-                                title={`Close ${name}`}
+                                data-uidex-tip={`Close ${name}`}
                                 disabled={connecting || tab === running}
                                 onClick={() => {
                                     close(tab);
@@ -152,7 +152,7 @@ export function SqlTabBar({
                 className={tableAction}
                 disabled={connecting}
                 aria-label="New SQL tab"
-                title="New SQL tab"
+                data-uidex-tip="New SQL tab"
                 onClick={add}
             >
                 <PlusIcon />

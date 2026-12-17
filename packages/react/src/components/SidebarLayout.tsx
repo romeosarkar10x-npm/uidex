@@ -81,7 +81,7 @@ export function SidebarLayout({
                 ref={toggle}
                 className={`${button} uidex:absolute uidex:z-4 uidex:top-[10px] uidex:left-[10px]`}
                 aria-expanded={visible}
-                title={visible ? "Hide tables" : "Show tables"}
+                data-uidex-tip={visible ? "Hide tables" : "Show tables"}
                 aria-label={visible ? "Hide tables" : "Show tables"}
                 onClick={() => {
                     if (narrow) float(!floating);
@@ -144,7 +144,7 @@ export function SidebarLayout({
                     aria-valuenow={width}
                     aria-valuemin={200}
                     aria-valuemax={560}
-                    title="Drag left to close, double-click to reset width"
+                    data-uidex-tip="Drag left to close, double-click to reset width"
                     onDoubleClick={() => {
                         resize(288, true);
                     }}

@@ -1,3 +1,4 @@
+import { Tooltip } from "./Tooltip.js";
 import { createPortal } from "react-dom";
 import { ResultToolbarSlot } from "./resultToolbarSlot.js";
 import { type ReactNode, memo, useContext, useId, useLayoutEffect, useRef, useState } from "react";
@@ -187,6 +188,7 @@ export const ResultGrid = memo(function ResultGrid(props: ResultGridProps) {
             data-component="ResultGrid"
             className={`${surface} uidex:flex uidex:flex-col uidex:w-full uidex:min-w-0 uidex:min-h-[6rem] uidex:flex-1 uidex:max-h-[100dvh]`}
         >
+            <Tooltip />
             {slot ? slot.element && createPortal(controls, slot.element) : controls}
             <ResultTable key={source.revision} {...props} overrides={overrides} resize={resize} />
         </div>

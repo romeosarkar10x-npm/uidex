@@ -1,3 +1,4 @@
+import { Tooltip } from "./Tooltip.js";
 import { surface } from "./styles.js";
 import { IconButton } from "./IconButton.js";
 import { useEffect, useId, useRef, type ReactNode } from "react";
@@ -65,6 +66,7 @@ export function DatabaseDialog({
                         >
                             Database
                         </h1>
+                        <Tooltip />
                         {headerActions}
                         <IconButton label="Close" onClick={onClose}>
                             <CloseIcon />

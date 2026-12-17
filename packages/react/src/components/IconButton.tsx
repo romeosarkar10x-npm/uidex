@@ -14,7 +14,7 @@ export function IconButton({ label, title = label, className, variant = "default
             {...props}
             data-component="IconButton"
             aria-label={label}
-            title={title}
+            data-uidex-tip={title}
         />
     );
 }

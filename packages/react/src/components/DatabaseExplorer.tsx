@@ -1,3 +1,4 @@
+import { Tooltip } from "./Tooltip.js";
 import { surface } from "./styles.js";
 import { StatusNote } from "./StatusNote.js";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
@@ -78,6 +79,7 @@ export function DatabaseExplorerView({
             data-component="DatabaseExplorerView"
             className={`${surface} ${fillHeight ? "uidex:h-full uidex:flex uidex:flex-col uidex:flex-1 uidex:min-h-0 uidex:[&>[data-component=SidebarLayout]]:flex-1 uidex:[&>[data-component=SidebarLayout]]:min-h-0" : ""} uidex:w-full uidex:min-w-0 uidex:overflow-hidden uidex:@container uidex:border uidex:border-solid uidex:border-line`}
         >
+            <Tooltip />
             {showConnectionBar && (
                 <ConnectionBar explorer={explorer} profileLabel={profileLabel} lockWhileRunning={lockWhileRunning} />
             )}

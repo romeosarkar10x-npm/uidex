@@ -29,7 +29,7 @@ const relativeNumbers = gutter({
 function cursorPosition(view: EditorView) {
     const dom = document.createElement("div");
     dom.className = "uidex-vim-position";
-    dom.title = "Line and display column. A caret after the last character occupies one additional column.";
+    dom.dataset.uidexTip = "Line and display column. A caret after the last character occupies one additional column.";
     function render() {
         const { doc, selection, tabSize } = view.state;
         const line = doc.lineAt(selection.main.head);

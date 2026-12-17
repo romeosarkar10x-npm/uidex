@@ -569,7 +569,7 @@ test("sparse selection copies through the keyboard and context menu", async ({ p
     await expect(menu.getByRole("menuitem")).toHaveCount(8);
     await expect(menu).toHaveScreenshot("result-copy-menu.png");
     await expect(menu.getByRole("menuitem", { name: "Copy as SQL INSERT" })).toHaveAttribute(
-        "title",
+        "data-uidex-tip",
         /Into table_name/,
     );
     await menu.getByRole("menuitem", { name: "Copy as JSON" }).click();
@@ -616,7 +616,7 @@ test("modal keeps the executed SQL target and dismisses menu, selection, then di
     await grid.getByRole("gridcell", { name: "Aster Studio" }).click({ button: "right" });
     const menu = page.getByRole("menu");
     await expect(menu.getByRole("menuitem", { name: "Copy as SQL INSERT" })).toHaveAttribute(
-        "title",
+        "data-uidex-tip",
         "Into sales.customers",
     );
     await menu.getByRole("menuitem").first().press("End");
@@ -770,4 +770,38 @@ test("table columns slide in and out unless reduced motion is requested", async 
     await table.click();
     await expect(page.getByRole("list", { name: "Columns of customers" })).toBeVisible();
     expect(await row.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+});
+
+test("toolbar tooltips follow hover and keyboard focus without moving focus", async ({ page }) => {
+    await openStory(page, "sql-editor--multiple-statements");
+    const run = page.getByRole("button", { name: "Run statement" });
+    await expect(run).toBeEnabled();
+    await run.hover();
+    const tooltip = page.getByRole("tooltip");
+    await expect(tooltip).toContainText("Ctrl+Enter");
+    await expect(run).toHaveAccessibleDescription(/Ctrl\+Enter/);
+    await tooltip.hover();
+    await expect(tooltip).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(tooltip).toHaveCount(0);
+    await page.mouse.move(1, 1);
+    await run.focus();
+    await page.keyboard.press("Tab");
+    const all = page.getByRole("button", { name: "Run all" });
+    await expect(all).toBeFocused();
+    await expect(tooltip).toContainText("one transaction");
+    await page.keyboard.press("Escape");
+    await expect(tooltip).toHaveCount(0);
+    await expect(all).toBeFocused();
+});
+
+test("clipped cell tooltip fits the viewport and closes on scroll", async ({ page }) => {
+    await page.goto("/iframe.html?viewMode=story&id=results-standalone-grid--long-cell-values");
+    const cell = page.getByRole("gridcell").filter({ hasText: "Long event description" }).first();
+    await cell.hover();
+    const tooltip = page.getByRole("tooltip");
+    await expect(tooltip).toContainText("Long event description");
+    await expect(tooltip).toBeInViewport({ ratio: 1 });
+    await page.getByRole("region", { name: "Scrollable result rows" }).evaluate((el) => (el.scrollTop = 100));
+    await expect(tooltip).toHaveCount(0);
 });

@@ -1,3 +1,4 @@
+import { Tooltip } from "@uidex-kit/react/tooltip";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { ArrowLeft, Cable, Database, FolderOpen, Layers3, Pencil, Plus, Server, Trash2 } from "lucide-react";
@@ -175,12 +176,13 @@ function App() {
                 <main className="web:grid web:grid-cols-[clamp(210px,23vw,300px)_minmax(0,1fr)] web:min-h-[calc(100svh-60px)] web:max-[651px]:grid-cols-1 web:max-[651px]:grid-rows-[auto_1fr]">
                     <aside className="web:box-border web:py-6 web:px-3 web:bg-[#f0f4f2] web:border-0 web:border-r web:border-solid web:border-line web:max-[651px]:border-r-0 web:max-[651px]:border-b web:max-[651px]:p-[10px]">
                         <div className="web:flex web:min-h-9 web:items-center web:justify-between web:px-2 web:gap-3">
+                            <Tooltip />
                             <h1 className="web:text-[16px] web:m-0 web:font-[650]">Connections</h1>
                             {profiles.length > 0 && (
                                 <button
                                     className={iconButton}
                                     aria-label="New connection"
-                                    title="New connection"
+                                    data-uidex-tip="New connection"
                                     disabled={busy}
                                     onClick={() => {
                                         setError("");

@@ -1,3 +1,4 @@
+import { Tooltip } from "./Tooltip.js";
 import { ResultToolbarSlot } from "./resultToolbarSlot.js";
 import { button, buttonBase } from "./styles.js";
 import { isolateHistory } from "@codemirror/commands";
@@ -28,6 +29,7 @@ export function SqlEditor({ explorer, fillHeight = false }: { explorer: Explorer
             data-component="SqlEditor"
             className={`uidex:flex uidex:flex-col ${fillHeight ? "uidex:flex-1 uidex:min-h-0" : "uidex:h-[max(15rem,calc(100cqh_-_22rem))]"}`}
         >
+            <Tooltip />
             <ProfileEditor key={JSON.stringify([profileKey, tab])} explorer={explorer} cache={cache} tab={tab} />
         </div>
     );
@@ -151,7 +153,7 @@ function ProfileEditor({ explorer, cache, tab }: { explorer: Explorer; cache: Ed
                         className={button}
                         type="button"
                         onClick={() => void explorer.stop()}
-                        title="Stop the running query"
+                        data-uidex-tip="Stop the running query"
                         disabled={phase === "stopping"}
                     >
                         <StopIcon />
@@ -163,7 +165,7 @@ function ProfileEditor({ explorer, cache, tab }: { explorer: Explorer; cache: Ed
                             className={`${buttonBase} uidex:bg-accent uidex:text-white uidex:border uidex:border-solid uidex:border-accent uidex:enabled:hover:bg-[#104b40]`}
                             type="button"
                             disabled={!enabled || connectionBusy || !currentAllowed}
-                            title={`Runs ${selected ? "the selected SQL" : "the statement at the cursor"} (${shortcut})`}
+                            data-uidex-tip={`Runs ${selected ? "the selected SQL" : "the statement at the cursor"} (${shortcut})`}
                             onClick={() => {
                                 run(false);
                             }}
@@ -175,7 +177,7 @@ function ProfileEditor({ explorer, cache, tab }: { explorer: Explorer; cache: Ed
                             className={button}
                             type="button"
                             disabled={!enabled || connectionBusy || !allAllowed}
-                            title={`Runs all the SQL, as one transaction (${mac ? "⌘⇧Enter" : "Ctrl+Shift+Enter"})`}
+                            data-uidex-tip={`Runs all the SQL, as one transaction (${mac ? "⌘⇧Enter" : "Ctrl+Shift+Enter"})`}
                             onClick={() => {
                                 run(true);
                             }}
@@ -189,7 +191,7 @@ function ProfileEditor({ explorer, cache, tab }: { explorer: Explorer; cache: Ed
                             onClick={() => {
                                 editSql("statement");
                             }}
-                            title={`Formats the statement at the cursor (undo with ${mac ? "⌘Z" : "Ctrl+Z"})`}
+                            data-uidex-tip={`Formats the statement at the cursor (undo with ${mac ? "⌘Z" : "Ctrl+Z"})`}
                         >
                             <FormatIcon /> Format statement
                         </button>
@@ -200,7 +202,7 @@ function ProfileEditor({ explorer, cache, tab }: { explorer: Explorer; cache: Ed
                             onClick={() => {
                                 editSql("all");
                             }}
-                            title={`Formats all the SQL in the editor (undo with ${mac ? "⌘Z" : "Ctrl+Z"})`}
+                            data-uidex-tip={`Formats all the SQL in the editor (undo with ${mac ? "⌘Z" : "Ctrl+Z"})`}
                         >
                             Format all
                         </button>

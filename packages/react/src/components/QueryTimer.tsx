@@ -39,7 +39,7 @@ export function QueryTimer({ explorer }: { explorer: Explorer }) {
                 />
             )}
             {databaseMs != null && (
-                <span title="Statement duration measured by the database">
+                <span data-uidex-tip="Statement duration measured by the database">
                     DB {databaseMs < 1 ? databaseMs.toFixed(3) + " ms" : duration(databaseMs)} ·{" "}
                 </span>
             )}

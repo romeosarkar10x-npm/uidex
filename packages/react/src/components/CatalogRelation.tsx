@@ -26,7 +26,7 @@ export function CatalogRelation({
             <button
                 className="uidex:flex uidex:items-center uidex:w-full uidex:min-h-[34px] uidex:gap-1 uidex:px-1 uidex:py-1 uidex:rounded-none uidex:border-0 uidex:bg-transparent uidex:font-code uidex:text-[14px] uidex:text-ink uidex:hover:bg-[#dcebe7] uidex:hover:text-accent uidex:aria-expanded:text-accent uidex:cursor-pointer"
                 type="button"
-                title={name}
+                data-uidex-tip={name}
                 aria-expanded={open}
                 aria-haspopup="menu"
                 onClick={() => {
@@ -79,7 +79,7 @@ export function CatalogRelation({
                             <li
                                 className="uidex:flex uidex:gap-[4px] uidex:py-[3px] uidex:font-code uidex:text-[13px] uidex:leading-[1.5]"
                                 key={c.column}
-                                title={[
+                                data-uidex-tip={[
                                     c.column,
                                     c.dataType,
                                     c.nullable ? "nullable" : "not null",
@@ -92,13 +92,12 @@ export function CatalogRelation({
                                         className="uidex:self-center uidex:text-[#865714]"
                                         role="img"
                                         aria-label="Primary key"
-                                        title="Primary key"
                                     />
                                 )}
                                 {!c.nullable && !c.primaryKey && (
                                     <abbr
-                                        className="uidex:font-interface uidex:text-[10px] uidex:text-muted"
-                                        title="NOT NULL"
+                                        className="uidex:font-interface uidex:text-[10px] uidex:text-muted uidex:underline uidex:decoration-dotted"
+                                        aria-label="NOT NULL"
                                     >
                                         NN
                                     </abbr>

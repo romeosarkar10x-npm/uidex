@@ -77,7 +77,7 @@ function EditorSplit({ explorer }: { explorer: Explorer }) {
                 aria-valuemax={80}
                 aria-valuenow={percent}
                 aria-valuetext={String(percent) + "% editor height"}
-                title="Drag to resize the editor, double-click to reset"
+                data-uidex-tip="Drag to resize the editor, double-click to reset"
                 className="uidex:flex uidex:h-[10px] uidex:flex-none uidex:items-center uidex:justify-center uidex:touch-none uidex:cursor-row-resize uidex:bg-soft uidex:[border-bottom:1px_solid_var(--uidex-color-line)] uidex:hover:bg-[#d7e8e3] uidex:focus-visible:bg-[#d7e8e3]"
                 onDoubleClick={() => {
                     resize(48);

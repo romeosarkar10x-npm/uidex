@@ -62,7 +62,6 @@ export function TableList({ explorer, onOpenTab }: { explorer: Explorer; onOpenT
                 <IconButton
                     className="uidex:ml-auto"
                     label="Refresh the tables"
-                    title="Refresh the tables"
                     disabled={!enabled || refreshing}
                     onClick={() => void explorer.refresh()}
                 >

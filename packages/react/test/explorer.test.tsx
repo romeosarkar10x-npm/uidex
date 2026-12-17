@@ -461,7 +461,7 @@ describe("DatabaseExplorer", () => {
         fireEvent.click(button);
         const total = await screen.findByText(/^Total /);
         expect(total.textContent).not.toContain("DB");
-        expect(screen.queryByTitle("Statement duration measured by the database")).toBeNull();
+        expect(document.querySelector('[data-uidex-tip="Statement duration measured by the database"]')).toBeNull();
         root.unmount();
         f.client.dispose();
     });

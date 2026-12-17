@@ -29,7 +29,7 @@ function ColumnResizeHandle({
             aria-valuenow={width}
             aria-valuetext={String(width) + " pixels"}
             tabIndex={0}
-            title="Drag or use arrow keys to resize. Double-click to fit."
+            data-uidex-tip="Drag or use arrow keys to resize. Double-click to fit."
             className="uidex:absolute uidex:right-0 uidex:inset-y-0 uidex:w-[8px] uidex:touch-none uidex:cursor-col-resize uidex:hover:bg-accent/40 uidex:focus-visible:bg-accent/40"
             onClick={(e) => {
                 e.stopPropagation();
@@ -85,7 +85,11 @@ export function ResultColumnHeaders({
                     data-grid-column={-1}
                     className={`${cellClasses} uidex:sticky uidex:top-0 uidex:left-0 uidex:z-2 uidex:text-right uidex:text-muted uidex:bg-soft`}
                 >
-                    <button type="button" title="Select every cell" className={`${headerButton} uidex:justify-end`}>
+                    <button
+                        type="button"
+                        data-uidex-tip="Select every cell"
+                        className={`${headerButton} uidex:justify-end`}
+                    >
                         #
                     </button>
                 </th>
@@ -107,7 +111,7 @@ export function ResultColumnHeaders({
                             aria-sort={direction}
                             className={`${cellClasses} uidex:sticky uidex:top-0 uidex:z-1 uidex:text-left ${selected.has(i) ? selectedBackground + " uidex:text-accent" : "uidex:bg-soft"}`}
                         >
-                            <button type="button" className={headerButton} title={column.name}>
+                            <button type="button" className={headerButton} data-uidex-tip={column.name}>
                                 <span className="uidex:truncate">{column.name}</span>
                                 <Icon
                                     aria-hidden="true"
