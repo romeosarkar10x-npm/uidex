@@ -709,7 +709,7 @@ test("modal keeps the executed SQL target and dismisses menu, selection, then di
     await expect(page.getByRole("dialog")).toBeHidden();
 });
 
-test("fits the whole page once, clips long text, and resizes only from the header", async ({ page, context }) => {
+test("fills the grid, gives wide values more room, and resizes from a body divider", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.goto("/iframe.html?viewMode=story&id=results-standalone-grid--long-cell-values");
     const grid = page.getByRole("grid", { name: "Event payloads" });
@@ -724,29 +724,35 @@ test("fits the whole page once, clips long text, and resizes only from the heade
     const sizes = () =>
         grid.getByRole("columnheader").evaluateAll((headers) => headers.map((h) => h.getBoundingClientRect().width));
     const before = await sizes();
+    const [, idWidth = 0, payloadWidth = 0] = before;
+    expect(before.reduce((total, width) => total + width, 0)).toBe(await region.evaluate((el) => el.clientWidth));
+    expect(payloadWidth).toBeGreaterThan(idWidth);
     await region.evaluate((el) => {
         el.scrollTop = el.scrollHeight;
         el.scrollLeft = 0;
     });
-    await expect(grid.getByRole("rowheader", { name: "100", exact: true })).toBeAttached();
+    const lastRow = grid.getByRole("row").filter({ has: page.getByRole("rowheader", { name: "100", exact: true }) });
+    const lastId = lastRow.getByRole("gridcell").first();
+    await expect(lastId).toBeVisible();
     expect(await sizes()).toEqual(before);
     const handle = grid.getByRole("separator", { name: "Resize id", exact: true });
-    await handle.scrollIntoViewIfNeeded();
-    const box = await handle.boundingBox();
-    if (!box) throw new Error("Missing header resize handle");
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    const box = await lastId.boundingBox();
+    if (!box) throw new Error("Missing result cell");
+    const divider = { x: box.x + box.width - 4, y: box.y + box.height / 2 };
+    await page.mouse.move(divider.x, divider.y);
     await page.mouse.down();
-    await page.mouse.move(box.x + box.width / 2 + 35, box.y + box.height / 2);
+    await page.mouse.move(divider.x + 35, divider.y);
     await page.mouse.up();
-    await expect.poll(async () => (await sizes())[1]).toBe((before[1] ?? 0) + 35);
+    await expect.poll(async () => (await sizes())[1]).toBe(idWidth + 35);
     await expect(grid.getByRole("columnheader", { name: "id", exact: true })).not.toHaveAttribute("aria-sort");
     await handle.press("Home");
     expect(await sizes()).toEqual(before);
     await expect(page.getByRole("checkbox", { name: "Trim long values" })).toHaveCount(0);
-    expect(Math.max(...before)).toBe(320);
     const payloadHandle = grid.getByRole("separator", { name: "Resize payload", exact: true });
-    await payloadHandle.press("ArrowRight");
-    await expect(payloadHandle).toHaveAttribute("aria-valuenow", "320");
+    const steps = Math.max(1, Math.ceil((321 - payloadWidth) / 64));
+    for (let step = 0; step < steps; step++) await payloadHandle.press("Shift+ArrowRight");
+    await expect(payloadHandle).toHaveAttribute("aria-valuenow", String(payloadWidth + steps * 64));
+    await payloadHandle.press("Home");
     await region.evaluate((el) => {
         el.scrollTop = 0;
     });

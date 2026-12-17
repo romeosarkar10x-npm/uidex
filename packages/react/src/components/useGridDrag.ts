@@ -12,14 +12,14 @@ function scrollSpeed(value: number, min: number, max: number) {
     return Math.sign(outside) * Math.min(40, Math.ceil(Math.abs(outside) / 4));
 }
 
-export function useGridDrag(gridRef: RefObject<HTMLTableElement | null>) {
+export function useGridDrag(gridRef: RefObject<HTMLTableElement | null>, boxRef: RefObject<HTMLDivElement | null>) {
     const cancel = useRef<(() => void) | null>(null);
     useEffect(() => () => cancel.current?.(), []);
 
     return (origin: GridCell, pointerId: number, extend: (to: GridCell) => void) => {
         cancel.current?.();
         const table = gridRef.current;
-        const box = table?.parentElement;
+        const box = boxRef.current;
         if (!table || !box) return;
         let last = origin;
         let point: { x: number; y: number; target: EventTarget | null } | null = null;
@@ -39,8 +39,13 @@ export function useGridDrag(gridRef: RefObject<HTMLTableElement | null>) {
             if (dy) box.scrollTop += dy;
             const x = origin.column < 0 ? (rect.left + left) / 2 : Math.max(left + 1, Math.min(right - 1, point.x));
             const y = Math.max(top + 1, Math.min(bottom - 1, point.y));
-            const hit = box.clientWidth && box.clientHeight ? table.ownerDocument.elementFromPoint(x, y) : point.target;
-            const cell = gridCellAt(hit, table);
+            const cell =
+                box.clientWidth && box.clientHeight
+                    ? table.ownerDocument
+                          .elementsFromPoint(x, y)
+                          .map((hit) => gridCellAt(hit, table))
+                          .find(Boolean)
+                    : gridCellAt(point.target, table);
             if (cell && cell.row >= 0) {
                 if (origin.column < 0) cell.column = -1;
                 if ((origin.column < 0 || cell.column >= 0) && (cell.row !== last.row || cell.column !== last.column)) {

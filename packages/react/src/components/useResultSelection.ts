@@ -33,7 +33,7 @@ export function useResultSelection(
     const [sort, setSort] = useState<ResultSort>(null);
     const [selection, setSelection] = useState(emptySelection);
     const reveal = useRef<GridCell | null>(null);
-    const trackDrag = useGridDrag(gridRef);
+    const trackDrag = useGridDrag(gridRef, boxRef);
     const order = useMemo(() => sortRows(data.rows, sort, data.columns), [data.rows, data.columns, sort]);
     const shownRows = useMemo(() => order.map((index) => data.rows[index] ?? []), [order, data.rows]);
     const copy = useResultCopy({

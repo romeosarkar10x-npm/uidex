@@ -26,7 +26,7 @@ export const ResultRow = memo(function ResultRow({
                 role="rowheader"
                 data-grid-row={shown}
                 data-grid-column={-1}
-                className={`${cellClasses} uidex:sticky uidex:left-0 uidex:text-right uidex:text-muted ${selectionMask.includes("1") ? selectedBackground : "uidex:bg-soft"}`}
+                className={`${cellClasses} uidex:sticky uidex:left-0 uidex:z-2 uidex:text-right uidex:text-muted ${selectionMask.includes("1") ? selectedBackground : "uidex:bg-soft"}`}
             >
                 {integer.format(original + 1)}
             </th>

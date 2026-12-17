@@ -4,10 +4,11 @@ import { ResultToolbarSlot } from "./resultToolbarSlot.js";
 import { type ReactNode, memo, useContext, useId, useLayoutEffect, useRef, useState } from "react";
 import { ResultExportMenu } from "./ResultExportMenu.js";
 import type { ExportRows } from "./resultExport.js";
+import { ColumnResizeHandle } from "./ColumnResizeHandle.js";
 import { ResultColumnHeaders } from "./ResultColumnHeaders.js";
 import { VirtualResultRows } from "./VirtualResultRows.js";
 import { integer, rowHeight } from "./resultGridStyles.js";
-import { useResultColumns, minColumnWidth, maxColumnWidth } from "./useResultColumns.js";
+import { fitResultColumns, useResultColumns, minColumnWidth } from "./useResultColumns.js";
 import type { QueryPage, StatementResult } from "@uidex-kit/protocol";
 import { surface } from "./styles.js";
 
@@ -57,18 +58,12 @@ function ResultTable({
         };
     }, []);
     const gutter = Math.max(40, integer.format(offset + data.rows.length).length * 10 + 16);
-    const baseWidths = preferred.map((width, i) => overrides.get(i) ?? width);
-    const spare = Math.max(0, viewport.width - gutter - baseWidths.reduce((a, b) => a + b, 0));
-    let remaining = spare;
-    let count = preferred.length - overrides.size;
-    const widths = baseWidths.map((width, i) => {
-        if (overrides.has(i)) return width;
-        const extra = Math.min(maxColumnWidth - width, Math.floor(remaining / count));
-        remaining -= extra;
-        count--;
-        return width + extra;
+    const widths = fitResultColumns(preferred, overrides, viewport.width - gutter);
+    let tableWidth = gutter;
+    const boundaries = widths.map((width) => {
+        tableWidth += width;
+        return { width, right: tableWidth };
     });
-    const tableWidth = gutter + widths.reduce((a, b) => a + b, 0);
     const [first, setFirst] = useState(0);
     const { order, shownRows, sort, selection, selectedColumns, activeId, copy, events } = useResultSelection(
         data,
@@ -103,43 +98,57 @@ function ResultTable({
                     setFirst(Math.floor(top / rowHeight));
                 }}
             >
-                <table
-                    style={{ width: tableWidth }}
-                    ref={gridRef}
-                    role="grid"
-                    aria-label={label}
-                    tabIndex={0}
-                    aria-multiselectable="true"
-                    aria-activedescendant={activeId}
-                    aria-rowcount={rows + 1}
-                    aria-colcount={data.columns.length + 1}
-                    className="uidex:select-none uidex:cursor-default uidex:font-code uidex:text-[13px] uidex:leading-[18px] uidex:border-spacing-0 uidex:table-fixed uidex:focus:[&_[data-active]]:outline-2 uidex:focus:[&_[data-active]]:outline-solid uidex:focus:[&_[data-active]]:outline-accent uidex:focus:[&_[data-active]]:-outline-offset-2"
-                    {...events}
+                <div
+                    className="uidex:relative uidex:min-h-full"
+                    style={{ width: Math.max(tableWidth, viewport.width) }}
                 >
-                    <colgroup>
-                        <col style={{ width: gutter }} />
-                        {widths.map((width, i) => (
-                            <col key={i} style={{ width }} />
-                        ))}
-                    </colgroup>
-                    <ResultColumnHeaders
-                        columns={data.columns}
-                        widths={widths}
-                        sort={sort}
-                        selected={selectedColumns}
-                        resize={resize}
-                    />
-                    <VirtualResultRows
-                        id={id}
-                        columns={data.columns}
-                        shownRows={shownRows}
-                        order={order}
-                        offset={offset}
-                        selection={selection}
-                        first={first}
-                        height={viewport.height}
-                    />
-                </table>
+                    <table
+                        ref={gridRef}
+                        role="grid"
+                        aria-label={label}
+                        tabIndex={0}
+                        aria-multiselectable="true"
+                        aria-activedescendant={activeId}
+                        aria-rowcount={rows + 1}
+                        aria-colcount={data.columns.length + 1}
+                        className="uidex:w-full uidex:select-none uidex:cursor-default uidex:font-code uidex:text-[13px] uidex:leading-[18px] uidex:border-spacing-0 uidex:table-fixed uidex:focus:[&_[data-active]]:outline-2 uidex:focus:[&_[data-active]]:outline-solid uidex:focus:[&_[data-active]]:outline-accent uidex:focus:[&_[data-active]]:-outline-offset-2"
+                        {...events}
+                    >
+                        <colgroup>
+                            <col style={{ width: gutter }} />
+                            {widths.map((width, i) => (
+                                <col key={i} style={{ width }} />
+                            ))}
+                        </colgroup>
+                        <ResultColumnHeaders
+                            columns={data.columns}
+                            widths={widths}
+                            sort={sort}
+                            selected={selectedColumns}
+                            resize={resize}
+                        />
+                        <VirtualResultRows
+                            id={id}
+                            columns={data.columns}
+                            shownRows={shownRows}
+                            order={order}
+                            offset={offset}
+                            selection={selection}
+                            first={first}
+                            height={viewport.height}
+                        />
+                    </table>
+                    {boundaries.map(({ width, right }, index) => (
+                        <ColumnResizeHandle
+                            key={index}
+                            boundary={right}
+                            width={width}
+                            resize={(value) => {
+                                resize(index, value);
+                            }}
+                        />
+                    ))}
+                </div>
             </div>
             <footer className="uidex:flex uidex:items-center uidex:gap-2 uidex:text-[12px] uidex:text-muted">
                 <span role="status" aria-live="polite">
@@ -187,8 +196,8 @@ export const ResultGrid = memo(function ResultGrid(props: ResultGridProps) {
     function resize(i: number, width?: number) {
         setOverrides((prev) => {
             const next = new Map(prev);
-            if (width === undefined) next.delete(i);
-            else next.set(i, Math.min(maxColumnWidth, Math.max(minColumnWidth, Math.round(width))));
+            next.delete(i);
+            if (width !== undefined) next.set(i, Math.max(minColumnWidth, Math.round(width)));
             return next;
         });
     }

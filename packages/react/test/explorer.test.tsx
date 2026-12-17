@@ -120,7 +120,9 @@ describe("DatabaseExplorer", () => {
         const executions = () => f.calls.filter((call) => call.method === "query.execute");
         f.hold.add("query.fetch");
         await user.dblClick(table);
-        await waitFor(() => expect(f.pending.has("query.fetch")).toBe(true));
+        await waitFor(() => {
+            expect(f.pending.has("query.fetch")).toBe(true);
+        });
         expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy();
         f.pending.get("query.fetch")?.();
         expect(table.getAttribute("aria-expanded")).toBe("true");
