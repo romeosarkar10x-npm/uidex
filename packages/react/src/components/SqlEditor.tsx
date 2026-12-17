@@ -20,9 +20,9 @@ export function SqlEditor({ explorer, fillHeight = false }: { explorer: Explorer
     const firstProfile = useRef("");
     if (!firstProfile.current) firstProfile.current = profile;
     const profileKey = profile === firstProfile.current ? "" : profile;
-    const cache = useMemo<EditorCache>(() => new Map(), [explorer, profileKey]);
+    const cache = useMemo<EditorCache>(() => ({ tabs: new Map(), focusTab: null }), [explorer, profileKey]);
     useEffect(() => {
-        for (const key of cache.keys()) if (!tabs.includes(key)) cache.delete(key);
+        for (const key of cache.tabs.keys()) if (!tabs.includes(key)) cache.tabs.delete(key);
     }, [cache, tabs]);
     return (
         <div
@@ -114,8 +114,11 @@ function ProfileEditor({ explorer, cache, tab }: { explorer: Explorer; cache: Ed
                 {scripts && " Holding Shift with Command or Control and Enter runs all SQL in one transaction."}
                 {vimEnabled &&
                     ' Use "+yy to copy a line, "+y to copy a visual selection, and "+p to paste. In Insert mode, press Ctrl+R then + to paste from the clipboard.'}
-                {vimEnabled ? "Tab jumps forward in Normal mode and indents in Insert mode." : "Tab indents."} To move
-                focus out of the editor, press Escape, then Tab. Shift+F10 opens actions for the current statement.
+                {vimEnabled
+                    ? "In Normal mode, gt or Ctrl+N selects the next SQL tab, gT or Ctrl+P selects the previous one, and Tab jumps forward. Tab indents in Insert mode."
+                    : "Tab indents."}{" "}
+                To move focus out of the editor, press Escape, then Tab. Shift+F10 opens actions for the current
+                statement.
             </span>
             <div
                 data-disabled={!enabled || undefined}

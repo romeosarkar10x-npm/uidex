@@ -117,6 +117,36 @@ test("Vim editing and query shortcuts work from the SQL context menu", async ({ 
     await expect(page.getByRole("button", { name: "Run statement" })).toBeFocused();
 });
 
+test("Vim Normal mode switches SQL tabs in both directions and keeps editor focus", async ({ page }) => {
+    await openStory(page, "sql-editor--editor-tabs");
+    const editor = page.getByRole("textbox");
+    await page.getByRole("tab", { name: "SQL 2" }).click();
+    await editor.fill("SELECT 2;");
+    await page.getByRole("button", { name: "New SQL tab" }).click();
+    await editor.fill("SELECT 3;");
+    await editor.press("Shift+F10");
+    await page.getByRole("menuitem", { name: "Enable Vim mode" }).click();
+    const active = async (index: number) => {
+        await expect(page.getByRole("tab", { name: "SQL " + String(index), selected: true })).toBeInViewport();
+        await expect(editor).toBeFocused();
+        await expect(page.getByText("--NORMAL--", { exact: true })).toBeVisible();
+    };
+    await page.keyboard.type("gt");
+    await active(1);
+    await page.keyboard.press("g");
+    await page.keyboard.press("Shift+t");
+    await active(3);
+    await expect(editor).toHaveText("SELECT 3;");
+    await page.keyboard.press("Control+p");
+    await active(2);
+    await expect(editor).toHaveText("SELECT 2;");
+    await page.keyboard.press("Control+n");
+    await active(3);
+    await page.keyboard.press("A");
+    await page.keyboard.type("gtgT");
+    await expect(editor).toHaveText("SELECT 3;gtgT");
+});
+
 test("Vim Tab jumps forward in Normal mode and only indents in Insert mode", async ({ page }) => {
     await openStory(page, "sql-editor--blank");
     const editor = page.getByRole("textbox");

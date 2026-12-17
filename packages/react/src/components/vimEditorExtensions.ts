@@ -1,6 +1,6 @@
 import { countColumn, Prec } from "@codemirror/state";
 import { drawSelection, EditorView, gutter, GutterMarker, showPanel, type ViewUpdate } from "@codemirror/view";
-import { vim } from "@replit/codemirror-vim";
+import { vim, type vimState } from "@replit/codemirror-vim";
 
 class LineNumber extends GutterMarker {
     constructor(readonly number: number) {
@@ -71,3 +71,26 @@ export const vimEditorExtensions = [
     showPanel.of(cursorPosition),
     theme,
 ];
+
+export function vimTabDirection(event: KeyboardEvent, mode: vimState) {
+    const { keyBuffer, operator } = mode.inputState;
+    if (
+        mode.insertMode ||
+        mode.visualMode ||
+        mode.exMode ||
+        operator ||
+        event.altKey ||
+        event.metaKey ||
+        event.isComposing
+    )
+        return 0;
+    if (event.ctrlKey && !event.shiftKey && !keyBuffer.length) {
+        if (event.key === "n") return 1;
+        if (event.key === "p") return -1;
+    }
+    if (!event.ctrlKey && keyBuffer.length === 1 && keyBuffer[0] === "g") {
+        if (event.key === "t") return event.shiftKey ? -1 : 1;
+        if (event.key === "T") return -1;
+    }
+    return 0;
+}

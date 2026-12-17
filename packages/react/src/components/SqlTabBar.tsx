@@ -29,8 +29,12 @@ export function SqlTabBar({
     const tabId = (tab: number) => prefix + "-tab-" + String(tab);
     const focusTab = useRef(false);
     useLayoutEffect(() => {
+        const button = document.getElementById(prefix + "-tab-" + String(active));
+        const strip = button?.closest('[role="tablist"]');
+        if (strip && strip.scrollWidth > strip.clientWidth)
+            button?.scrollIntoView({ block: "nearest", inline: "nearest" });
         if (focusTab.current) {
-            document.getElementById(prefix + "-tab-" + String(active))?.focus();
+            button?.focus();
             focusTab.current = false;
         }
     }, [prefix, active, tabs]);

@@ -23,12 +23,15 @@ import type { MenuPoint } from "./ActionMenu.js";
 import { editorAppearance, statementAt, statementList } from "./sqlEditorExtensions.js";
 import { sqlDiagnostics } from "./sqlDiagnostics.js";
 import { cursorTrail } from "./cursorTrail.js";
-import { vimEditorExtensions } from "./vimEditorExtensions.js";
+import { vimEditorExtensions, vimTabDirection } from "./vimEditorExtensions.js";
 
 function rememberEditor(state: EditorState) {
     return { doc: state.doc, selection: state.selection, history: state.field(historyField) };
 }
-export type EditorCache = Map<number, ReturnType<typeof rememberEditor>>;
+export interface EditorCache {
+    tabs: Map<number, ReturnType<typeof rememberEditor>>;
+    focusTab: number | null;
+}
 
 export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: number, enabled: boolean) {
     const vimEnabled = vimMode.useEnabled();
@@ -45,7 +48,7 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
         view.current?.focus();
     }, []);
     const access = useMemo(() => new Compartment(), []);
-    const [selection, select] = useState(() => cache.get(tab)?.selection.main ?? { from: 0, to: 0, head: 0 });
+    const [selection, select] = useState(() => cache.tabs.get(tab)?.selection.main ?? { from: 0, to: 0, head: 0 });
     const trigger = useRef<((all: boolean) => void) | null>(null);
     useEffect(() => {
         const parent = container.current;
@@ -53,7 +56,7 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
         const language = new Compartment();
         const diagnostics = new Compartment();
         const state = explorer.store.getState();
-        const cached = cache.get(tab);
+        const cached = cache.tabs.get(tab);
         const restore = cached?.doc.toString() === state.draft ? cached : undefined;
         let escapeUntil = 0;
         function openMenu(editor: EditorView, pos: number, point: MenuPoint) {
@@ -96,6 +99,17 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
                             keydown(event, view) {
                                 const cm = getCM(view);
                                 const vimState = cm?.state.vim;
+                                const direction = vimState && vimTabDirection(event, vimState);
+                                if (direction) {
+                                    const { tabs } = explorer.store.getState();
+                                    const next = tabs[(tabs.indexOf(tab) + direction + tabs.length) % tabs.length];
+                                    Vim.handleKey(cm, "<Esc>", "user");
+                                    if (next !== undefined && next !== tab) {
+                                        cache.focusTab = next;
+                                        explorer.selectTab(next);
+                                    }
+                                    return true;
+                                }
                                 if (
                                     event.key === "+" &&
                                     cm &&
@@ -243,7 +257,7 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
         });
         return () => {
             off();
-            cache.set(tab, rememberEditor(editor.state));
+            cache.tabs.set(tab, rememberEditor(editor.state));
             editor.destroy();
             view.current = null;
         };
@@ -282,7 +296,11 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
                 }),
             ]),
         });
-    }, [access, enabled, explorer, vimEnabled, trailsEnabled]);
+        if (cache.focusTab === tab) {
+            cache.focusTab = null;
+            view.current?.focus();
+        }
+    }, [access, enabled, explorer, vimEnabled, trailsEnabled, cache, tab]);
     async function copyText(text: string, message = "Copied to clipboard") {
         try {
             await navigator.clipboard.writeText(text);
