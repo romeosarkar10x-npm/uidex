@@ -111,7 +111,7 @@ function ProfileEditor({ explorer, cache, tab }: { explorer: Explorer; cache: Ed
                 starts a new line. {shortcut} runs the selection or the statement at the cursor.
                 {scripts && " Holding Shift with Command or Control and Enter runs all SQL in one transaction."}
                 {vimEnabled &&
-                    ' Use "+yy to copy a line, "+y to copy a visual selection, and "+p to paste from the clipboard.'}
+                    ' Use "+yy to copy a line, "+y to copy a visual selection, and "+p to paste. In Insert mode, press Ctrl+R then + to paste from the clipboard.'}
                 Tab indents. To move focus out of the editor, press Escape, then Tab. Shift+F10 opens actions for the
                 current statement.
             </span>

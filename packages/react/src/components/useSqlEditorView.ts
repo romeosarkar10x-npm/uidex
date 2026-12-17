@@ -94,7 +94,20 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
                                 return openMenu(view, pos, point);
                             },
                             keydown(event, view) {
-                                const vimState = getCM(view)?.state.vim;
+                                const cm = getCM(view);
+                                const vimState = cm?.state.vim;
+                                if (
+                                    event.key === "+" &&
+                                    cm &&
+                                    vimState?.insertMode &&
+                                    vimState.inputState.keyBuffer.join("") === "<C-r>"
+                                ) {
+                                    // Vim reads internal registers synchronously. Only + needs the browser clipboard.
+                                    vimState.inputState.keyBuffer.length = 0;
+                                    cm.signal("vim-command-done", undefined);
+                                    void paste(true);
+                                    return true;
+                                }
                                 if (vimState && !vimState.insertMode && runScopeHandlers(view, event, "sql-vim"))
                                     return true;
                                 if (event.key === "Enter" && runScopeHandlers(view, event, "sql-run")) return true;
@@ -267,7 +280,7 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
     }
     async function paste(plain: boolean) {
         const editor = view.current;
-        if (!editor || !enabled) return;
+        if (!editor) return;
         const request = ++clipboardRequest.current;
         try {
             const text = await navigator.clipboard.readText();

@@ -161,6 +161,27 @@ test("Vim shows relative lines and block cursors, uses the clipboard and runs th
     await expect(menu.getByRole("menuitem", { name: "Run statement" })).toHaveText(/Ctrl\+Enter/);
 });
 
+test("Vim Insert mode reads the live clipboard for Ctrl+R then + and preserves named registers", async ({
+    page,
+    context,
+}) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await openStory(page, "sql-editor--blank");
+    const editor = page.getByRole("textbox");
+    await editor.fill("abc");
+    await editor.press("Shift+F10");
+    await page.getByRole("menuitem", { name: "Enable Vim mode" }).click();
+    await editor.pressSequentially('0"aylA');
+    await page.evaluate(() => navigator.clipboard.writeText("first\nsecond"));
+    await editor.press("Control+r");
+    await editor.press("Shift++");
+    await expect(editor.locator(".cm-line")).toHaveText(["abcfirst", "second"]);
+    await editor.press("Control+r");
+    await editor.press("a");
+    await editor.press("Shift++");
+    await expect(editor.locator(".cm-line")).toHaveText(["abcfirst", "seconda+"]);
+});
+
 test("Vim cursor trails follow large jumps and respect the browser motion preference", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await openStory(page, "sql-editor--blank");

@@ -55,7 +55,7 @@ export function SqlEditorMenu({
                     {
                         value: "paste",
                         label: "Paste",
-                        hint: vimCommands ? '"+p' : mac ? "⌘V" : "Ctrl+V",
+                        hint: vimCommands ? '"+p' : vimEnabled ? "Ctrl+R then +" : mac ? "⌘V" : "Ctrl+V",
                         disabled: !enabled,
                     },
                     {
