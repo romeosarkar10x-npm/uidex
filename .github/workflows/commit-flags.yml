@@ -1,0 +1,36 @@
+name: Read latest commit flags
+
+on:
+    workflow_call:
+        outputs:
+            ci:
+                value: ${{ jobs.flags.outputs.ci }}
+            cd:
+                value: ${{ jobs.flags.outputs.cd }}
+
+permissions:
+    contents: read
+
+jobs:
+    flags:
+        runs-on: ubuntu-latest
+        outputs:
+            ci: ${{ steps.flags.outputs.ci }}
+            cd: ${{ steps.flags.outputs.cd }}
+        steps:
+            # For pull requests, inspect the contributor's commit, not the merge commit.
+            - uses: actions/checkout@v4
+              with:
+                  ref: ${{ github.event.pull_request.head.sha || github.sha }}
+                  persist-credentials: false
+            - id: flags
+              shell: bash
+              run: |
+                  message=$(git log -1 --format=%B)
+                  for stage in ci cd; do
+                      enabled=true
+                      if [[ "$message" == *"[skip-$stage]"* ]]; then
+                          enabled=false
+                      fi
+                      echo "$stage=$enabled" >> "$GITHUB_OUTPUT"
+                  done

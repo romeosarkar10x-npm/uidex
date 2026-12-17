@@ -10,7 +10,14 @@ concurrency:
     cancel-in-progress: false
 
 jobs:
+    flags:
+        uses: ./.github/workflows/commit-flags.yml
+        permissions:
+            contents: read
+
     build:
+        needs: flags
+        if: needs.flags.outputs.cd == 'true'
         runs-on: ubuntu-latest
         permissions:
             contents: read
