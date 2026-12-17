@@ -50,6 +50,7 @@ export function DatabaseExplorerView({
     explorer,
     fillHeight = false,
     showConnectionBar = true,
+    autoFocusEditor = false,
     profileLabel,
     lockWhileRunning = false,
     children,
@@ -58,13 +59,22 @@ export function DatabaseExplorerView({
     explorer: Explorer;
     fillHeight?: boolean;
     showConnectionBar?: boolean;
+    autoFocusEditor?: boolean;
     profileLabel?: string;
     lockWhileRunning?: boolean;
     children?: ((explorer: Explorer) => ReactNode) | undefined;
 }) {
     const notice = useStore(explorer.store, (s) => s.notice);
+    const root = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        if (!autoFocusEditor || document.activeElement !== document.body) return;
+        root.current
+            ?.querySelector<HTMLElement>('[data-component="SqlEditor"] [contenteditable="true"]')
+            ?.focus({ preventScroll: true });
+    }, [autoFocusEditor, explorer]);
     return (
         <div
+            ref={root}
             data-component="DatabaseExplorerView"
             className={`${surface} ${fillHeight ? "uidex:h-full uidex:flex uidex:flex-col uidex:flex-1 uidex:min-h-0 uidex:[&>[data-component=SidebarLayout]]:flex-1 uidex:[&>[data-component=SidebarLayout]]:min-h-0" : ""} uidex:w-full uidex:min-w-0 uidex:overflow-hidden uidex:@container uidex:border uidex:border-solid uidex:border-line`}
         >

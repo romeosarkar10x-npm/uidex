@@ -377,6 +377,7 @@ function App() {
                             key={session.profile.id}
                             fillHeight
                             showConnectionBar={false}
+                            autoFocusEditor={!!workspaceOpen}
                             explorer={session.explorer}
                         />
                     </Suspense>

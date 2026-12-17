@@ -122,6 +122,7 @@ test("saved connections support refresh, shared links, browser history and faile
 
     await page.reload();
     const sql = page.getByRole("textbox", { name: "SQL to run against the database" });
+    await expect(sql).toBeFocused();
     await expect(sql).toContainText("before switch");
     await expect(page.getByRole("gridcell")).toHaveCount(0);
     await sql.fill("SELECT * FROM demo.books WHERE ");
@@ -143,10 +144,12 @@ test("saved connections support refresh, shared links, browser history and faile
     await page.goBack();
     await expect(page.getByRole("heading", { name: "Connections" })).toBeVisible();
     await page.goForward();
+    await expect(sql).toBeFocused();
     await expect(page.getByRole("gridcell", { name: "after refresh", exact: true })).toBeVisible();
 
     const shared = await browser.newPage();
     await shared.goto(writerUrl);
+    await expect(shared.getByRole("textbox", { name: "SQL to run against the database" })).toBeFocused();
     await queryIdentity(shared, postgres.writer.user, "from a shared link");
     await shared.goto(home + "/?connection=deleted");
     await expect(shared.getByRole("alert")).toHaveText("This saved connection could not be found.");
@@ -182,6 +185,7 @@ test("saved connections support refresh, shared links, browser history and faile
     await password.fill(postgres.reader.password);
     await prompt.getByRole("button", { name: "Connect", exact: true }).click();
     await expect(page).toHaveURL(readerUrl);
+    await expect(sql).toBeFocused();
     await expect(sql).toContainText("after successful switch");
     const editor = page.getByRole("textbox", { name: "SQL to run against the database" });
     await editor.fill("SELECT generate_series(1, 100) AS n");
