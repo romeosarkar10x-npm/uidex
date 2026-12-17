@@ -126,7 +126,7 @@ describe("DatabaseExplorer", () => {
         expect(screen.queryByRole("navigation", { name: "Result pages" })).toBeNull();
         expect(f.calls.filter(({ method }) => method === "query.fetch")).toHaveLength(2);
         const first = screen.getByRole("tab", { name: '"sales"."Order Events" Data', selected: true });
-        const sql = 'SELECT * FROM "sales"."Order Events";';
+        const sql = 'SELECT * FROM "sales"."Order Events" LIMIT 2000;';
         expect(executions().map(({ params }) => params)).toEqual([expect.objectContaining({ sql })]);
 
         const scroll = screen.getByRole("region", { name: "Scrollable result rows" });

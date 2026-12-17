@@ -4,7 +4,7 @@ const quote = (name: string) => '"' + name.replaceAll('"', '""') + '"';
 
 export function relationSelect({ schema, table }: Pick<CatalogColumn, "schema" | "table">) {
     const qualified = quote(schema) + "." + quote(table);
-    return { qualified, select: "SELECT * FROM " + qualified + ";" };
+    return { qualified, select: "SELECT * FROM " + qualified + " LIMIT 2000;" };
 }
 
 export function catalogScripts(columns: CatalogColumn[]) {
