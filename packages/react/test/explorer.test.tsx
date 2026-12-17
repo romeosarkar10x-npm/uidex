@@ -505,6 +505,8 @@ describe("DatabaseExplorer", () => {
         const resultTabs = within(await screen.findByRole("tablist", { name: "Results" }));
         const tabs = resultTabs.getAllByRole("tab");
         expect(tabs.map((t) => t.textContent)).toEqual(["2 · SELECT 1", "3 · SELECT 1"]);
+        expect(screen.queryByRole("list", { name: "Statements" })).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: "Statements (3)" }));
         expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toContain("UPDATE · 1 row");
         expect(screen.getByRole("gridcell", { name: "first" })).toBeTruthy();
         fireEvent.keyDown(resultTabs.getByRole("tab", { selected: true }), { key: "ArrowRight" });

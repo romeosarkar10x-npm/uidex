@@ -1,6 +1,6 @@
+import type { QueryPage } from "@uidex-kit/protocol";
 import { useMemo } from "react";
 import { resultTargets } from "./resultTargets.js";
-import { statementLog } from "./styles.js";
 import { StatusNote } from "./StatusNote.js";
 import { ResultPagination } from "./ResultPagination.js";
 import { useStore } from "zustand";
@@ -21,7 +21,7 @@ export function Results({ explorer }: { explorer: Explorer }) {
     const source = last?.source;
     const exportRows = useMemo(() => source?.rows.bind(source), [source]);
     const canFetch = phase === "more" || (!!source?.complete && !last?.data.done && phase !== "paging");
-    const affected = last?.data.affectedRows;
+    const summary = last && <ResultSummary page={last.data} offset={last.offset} />;
     if (problem)
         return (
             <pre
@@ -48,21 +48,11 @@ export function Results({ explorer }: { explorer: Explorer }) {
             {statements && <ScriptResults statements={statements} targets={targets} />}
             {last && page && (
                 <div className="uidex:flex uidex:min-h-0 uidex:flex-1 uidex:flex-col">
-                    <ol className={statementLog} aria-label="Statements">
-                        <li>
-                            {affected != null
-                                ? affected.toLocaleString("en-US") +
-                                  " " +
-                                  (affected === 1 ? "row affected" : "rows affected")
-                                : last.data.columns.length
-                                  ? (last.offset + last.data.rows.length).toLocaleString("en-US") +
-                                    " rows " +
-                                    (last.data.done ? "returned" : "loaded")
-                                  : "Done"}
-                        </li>
-                    </ol>
-                    {!!page.data.columns.length && (
+                    {!page.data.columns.length ? (
+                        summary
+                    ) : (
                         <ResultGrid
+                            summary={summary}
                             pagination={
                                 (pages.length > 1 || canFetch || phase === "paging") && (
                                     <ResultPagination
@@ -87,5 +77,25 @@ export function Results({ explorer }: { explorer: Explorer }) {
                 </div>
             )}
         </div>
+    );
+}
+
+function ResultSummary({ page, offset }: { page: QueryPage; offset: number }) {
+    const affected = page.affectedRows;
+    const rows = offset + page.rows.length;
+    return (
+        <small
+            role="status"
+            data-component="ResultSummary"
+            className="uidex:px-1 uidex:py-1 uidex:text-muted uidex:tabular-nums"
+        >
+            {affected != null
+                ? affected.toLocaleString("en-US") + (affected === 1 ? " row affected" : " rows affected")
+                : page.columns.length
+                  ? rows.toLocaleString("en-US") +
+                    (rows === 1 ? " row " : " rows ") +
+                    (page.done ? "returned" : "loaded")
+                  : "Done"}
+        </small>
     );
 }

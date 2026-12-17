@@ -8,5 +8,3 @@ export const button = `${buttonBase} uidex:border uidex:border-solid uidex:borde
 export const tableAction = `${buttonBase} uidex:min-w-0 uidex:border-0 uidex:bg-transparent uidex:enabled:hover:bg-soft`;
 export const panelHeader =
     "uidex:h-[54px] uidex:flex uidex:flex-none uidex:items-center uidex:gap-[8px] uidex:px-[14px] uidex:[border-bottom:1px_solid_var(--uidex-color-line)]";
-export const statementLog =
-    "uidex:my-0 uidex:max-h-[8rem] uidex:overflow-auto uidex:bg-soft uidex:py-[8px] uidex:pr-[8px] uidex:pl-[36px] uidex:font-code uidex:border uidex:border-solid uidex:border-line";

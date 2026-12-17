@@ -15,6 +15,7 @@ import { useResultSelection } from "./useResultSelection.js";
 export interface ResultGridProps {
     data: Pick<QueryPage, "columns" | "rows"> &
         Partial<Pick<QueryPage, "done"> & Pick<StatementResult, "rowCount" | "truncated">>;
+    summary?: ReactNode;
     pagination?: ReactNode;
     exportRows?: ExportRows | undefined;
     offset?: number;
@@ -160,6 +161,7 @@ export const ResultGrid = memo(function ResultGrid(props: ResultGridProps) {
             aria-label="Result controls"
             className="uidex:flex uidex:flex-wrap uidex:items-center uidex:justify-end uidex:gap-2"
         >
+            {props.summary}
             {props.pagination}
             <ResultExportMenu {...props} />
         </div>

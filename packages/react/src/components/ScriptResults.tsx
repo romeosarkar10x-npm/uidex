@@ -1,4 +1,4 @@
-import { statementLog } from "./styles.js";
+import { Statements, StatementsToggle } from "./Statements.js";
 import { useState, useId } from "react";
 import type { StatementResult } from "@uidex-kit/protocol";
 import { ScriptResultTabs } from "./ScriptResultTabs.js";
@@ -9,6 +9,8 @@ export function ScriptResults({ statements, targets }: { statements: StatementRe
         .filter(({ statement }) => statement.columns.length);
     const [selected, select] = useState(0);
     const id = useId();
+    const logId = useId();
+    const [expanded, setExpanded] = useState(false);
 
     const current = sets[selected];
     if (!statements.length)
@@ -22,14 +24,7 @@ export function ScriptResults({ statements, targets }: { statements: StatementRe
             data-component="ScriptResults"
             className="uidex:flex uidex:min-h-0 uidex:min-w-0 uidex:flex-1 uidex:flex-col"
         >
-            <ol className={statementLog} aria-label="Statements">
-                {statements.map((s, i) => (
-                    <li key={i}>
-                        {s.command} · {s.rowCount.toLocaleString("en-US")} {s.rowCount === 1 ? "row" : "rows"}
-                        {s.truncated && ` · the first ${s.rows.length.toLocaleString("en-US")} shown`}
-                    </li>
-                ))}
-            </ol>
+            <Statements id={logId} statements={statements} hidden={!!current && !expanded} standalone={!current} />
             {sets.length > 1 && <ScriptResultTabs sets={sets} selected={selected} select={select} id={id} />}
             {current && (
                 <div
@@ -40,6 +35,16 @@ export function ScriptResults({ statements, targets }: { statements: StatementRe
                 >
                     <ResultGrid
                         key={selected}
+                        summary={
+                            <StatementsToggle
+                                id={logId}
+                                count={statements.length}
+                                expanded={expanded}
+                                onToggle={() => {
+                                    setExpanded((open) => !open);
+                                }}
+                            />
+                        }
                         data={current.statement}
                         target={targets[current.index] ?? null}
                         offset={0}

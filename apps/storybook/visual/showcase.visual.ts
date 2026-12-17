@@ -352,7 +352,28 @@ test("Run all exposes keyboard-selectable result sets", async ({ page }) => {
     const editor = page.locator('[data-component="SqlEditor"]');
     await expect(editor.getByRole("button", { name: "Export result" })).toBeVisible();
     await expect(page.locator('[data-component="ResultGrid"] [data-component="ResultExportMenu"]')).toHaveCount(0);
+    const toggle = editor.getByRole("button", { name: "Statements (2)" });
+    const log = page.getByRole("list", { name: "Statements" });
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(log).toBeHidden();
     await capture(page, "run-all.png");
+    await toggle.click();
+    await expect(log).toHaveAttribute("data-component", "Statements");
+    await expect(log.getByRole("listitem")).toHaveCount(2);
+    await toggle.press("Space");
+    await expect(log).toBeHidden();
+    await expect(tabs.last()).toHaveAttribute("aria-selected", "true");
+});
+
+test("script command outcomes remain available with and without a grid", async ({ page }) => {
+    await openStory(page, "results--mixed-statements");
+    await page.getByRole("button", { name: "Statements (2)" }).click();
+    const log = page.getByRole("list", { name: "Statements" });
+    await expect(log).toContainText("UPDATE · 1 row");
+    await expect(page.getByRole("grid")).toBeVisible();
+    await openStory(page, "results--commands-only");
+    await expect(log.getByRole("listitem")).toHaveCount(2);
+    await expect(page.getByRole("button", { name: /Statements \(/ })).toHaveCount(0);
 });
 test("wide rows stay inside the scrollable grid", async ({ page }) => {
     await openStory(page, "results--wide-rows");
