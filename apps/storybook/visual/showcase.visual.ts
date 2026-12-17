@@ -741,7 +741,13 @@ test("fills the grid, gives wide values more room, and resizes from a body divid
     const value = await payload.textContent();
     await payload.click();
     await grid.press("Control+c");
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("Long event description ".repeat(256));
+    const expected = JSON.stringify({ message: "Long event description ".repeat(256) });
+    const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+    await expect.poll(clipboard).toBe(expected);
+    await page.evaluate(() => navigator.clipboard.writeText(""));
+    await payload.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Copy", exact: true }).click();
+    await expect.poll(clipboard).toBe(expected);
     const sizes = () =>
         grid.getByRole("columnheader").evaluateAll((headers) => headers.map((h) => h.getBoundingClientRect().width));
     const before = await sizes();
@@ -902,13 +908,11 @@ test("toolbar tooltips follow hover and keyboard focus without moving focus", as
     await expect(all).toBeFocused();
 });
 
-test("clipped cell tooltip fits the viewport and closes on scroll", async ({ page }) => {
+test("clipped result cells do not open a tooltip", async ({ page }) => {
     await page.goto("/iframe.html?viewMode=story&id=results-standalone-grid--long-cell-values");
     const cell = page.getByRole("gridcell").filter({ hasText: "Long event description" }).first();
+    await page.clock.install();
     await cell.hover();
-    const tooltip = page.getByRole("tooltip");
-    await expect(tooltip).toContainText("Long event description");
-    await expect(tooltip).toBeInViewport({ ratio: 1 });
-    await page.getByRole("region", { name: "Scrollable result rows" }).evaluate((el) => (el.scrollTop = 100));
-    await expect(tooltip).toHaveCount(0);
+    await page.clock.fastForward(500);
+    await expect(page.getByRole("tooltip")).toHaveCount(0);
 });

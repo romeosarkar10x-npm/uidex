@@ -31,6 +31,7 @@ describe("copy result selections", () => {
         expect(formatCopy(single, "columns").text).toBe('"He said ""hi""\there"\nO\'Brien');
         expect(formatCopy(single, "names").text).toBe("a_2");
         expect(formatCopy(single, "sql").text).toContain("'O''Brien'");
+        expect(formatCopy({ ...sparse, selected: new Set(["0:2"]) }, "cells").text).toBe('He said "hi"\there');
     });
     it("decodes PostgreSQL JSON, multidimensional arrays and lossless numeric wrappers", () => {
         const source: CopySource = {
@@ -56,6 +57,9 @@ describe("copy result selections", () => {
         expect(formatCopy(source, "sql").text).toBe(
             `INSERT INTO table_name (json, arr, big) VALUES ('{"x":true}', '{{1,NULL},{2,3}}', 9007199254740993);`,
         );
+        for (const [column, text] of ['{"x":true}', "{{1,NULL},{2,3}}", "9007199254740993"].entries()) {
+            expect(formatCopy({ ...source, selected: new Set(["0:" + String(column)]) }, "cells").text).toBe(text);
+        }
     });
 });
 

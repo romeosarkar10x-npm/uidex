@@ -18,7 +18,7 @@ function ResultCopyMenu({
         {
             value: "cells",
             label: "Copy",
-            title: "Tab-separated, for a spreadsheet",
+            title: source.selected.size === 1 ? "Copy the full cell value" : "Tab-separated, for a spreadsheet",
             hint: /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘C" : "Ctrl+C",
         },
         { value: "headers", label: "Copy with column names" },

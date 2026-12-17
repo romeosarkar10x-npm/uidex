@@ -14,7 +14,6 @@ export function ResultCell({ cell, typeId }: { cell: Cell; typeId: number }) {
             data-component="ResultCell"
             aria-label={cell !== null && typeof cell === "object" ? cell.type + " " + text : undefined}
             className="uidex:block uidex:truncate"
-            data-uidex-tip=""
         >
             {text}
         </span>

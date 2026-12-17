@@ -92,6 +92,13 @@ export function formatCopy(source: CopySource, format: CopyFormat) {
     const value = (r: number, c: number) => resultValue(source.rows[r]?.[c] ?? null, source.columns[c]?.typeId ?? 0);
     const count = countLabel(source.selected.size, "cell");
     const rowCount = countLabel(rowIds.length, "row");
+    if (format === "cells" && source.selected.size === 1) {
+        const [row = -1] = rowIds;
+        const [column = -1] = colIds;
+        const cell = source.rows[row]?.[column];
+        const text = cell == null ? "" : typeof cell === "object" ? cell.value : String(cell);
+        return { text, status: "Copied " + count };
+    }
     if (format === "names")
         return { text: names.join(", "), status: "Copied " + countLabel(names.length, "column name") };
     if (format === "json") {
