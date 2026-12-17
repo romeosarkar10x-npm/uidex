@@ -5,7 +5,7 @@ import { useStore } from "zustand";
 import { groupCatalog, CatalogSchema } from "./CatalogSchema.js";
 import type { Explorer } from "../store.js";
 import { RefreshIcon } from "../icons.js";
-export function TableList({ explorer, onPick }: { explorer: Explorer; onPick: () => void }) {
+export function TableList({ explorer, onOpenTab }: { explorer: Explorer; onOpenTab: () => void }) {
     const columns = useStore(explorer.store, (s) => s.catalog);
     const refreshing = useStore(explorer.store, (s) => s.refreshing);
     const enabled = useStore(explorer.store, (s) => !!s.connection?.capabilities.catalog);
@@ -34,11 +34,9 @@ export function TableList({ explorer, onPick }: { explorer: Explorer; onPick: ()
             return next;
         });
     }
-    function pick(schema: string, name: string) {
-        // Qualify both identifiers so the preview always resolves the catalog object, including reserved words.
-        const quote = (id: string) => '"' + id.replaceAll('"', '""') + '"';
-        explorer.store.setState({ draft: "SELECT * FROM " + quote(schema) + "." + quote(name) + " LIMIT 100;" });
-        onPick();
+    function openTab(sql: string) {
+        explorer.addTab(sql);
+        onOpenTab();
     }
     return (
         <aside
@@ -91,7 +89,7 @@ export function TableList({ explorer, onPick }: { explorer: Explorer; onPick: ()
                             heading={headings}
                             expanded={expanded}
                             toggle={toggle}
-                            pick={pick}
+                            openTab={openTab}
                         />
                     ))
                 )}

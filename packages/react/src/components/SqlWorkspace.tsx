@@ -1,3 +1,4 @@
+import { ResultToolbarSlot } from "./resultToolbarSlot.js";
 import { useId, useRef, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
 import type { Explorer } from "../store.js";
@@ -15,6 +16,7 @@ interface SqlWorkspaceProps {
 export function SqlWorkspace({ explorer, sidebarDocked, sidebarFloating, children }: SqlWorkspaceProps) {
     const active = useStore(explorer.store, (s) => s.activeTab);
     const profile = useStore(explorer.store, (s) => s.profile);
+    const [element, attach] = useState<HTMLDivElement | null>(null);
     const prefix = useId();
     return (
         <div
@@ -31,7 +33,13 @@ export function SqlWorkspace({ explorer, sidebarDocked, sidebarFloating, childre
                 aria-labelledby={prefix + "-tab-" + String(active)}
                 className="uidex:flex-1 uidex:min-h-0 uidex:overflow-auto uidex:[container-type:size]"
             >
-                {children === undefined ? <EditorSplit explorer={explorer} /> : <div key={active}>{children}</div>}
+                {children === undefined ? (
+                    <ResultToolbarSlot.Provider value={{ element, attach }}>
+                        <EditorSplit explorer={explorer} />
+                    </ResultToolbarSlot.Provider>
+                ) : (
+                    <div key={active}>{children}</div>
+                )}
             </section>
         </div>
     );

@@ -65,9 +65,10 @@ test("browse and query a table, reject a reader write and commit an authorized u
     await connect(page, "reader");
     await expect(page.getByRole("option")).toHaveCount(1);
     const table = page.getByRole("button", { name: "books", exact: true });
-    await page.getByRole("button", { name: "Show the columns of books" }).click();
+    await table.click();
     await expect(page.getByRole("list", { name: "Columns of books" })).toContainText("title");
-    await table.press("Enter");
+    await table.press("Shift+F10");
+    await page.getByRole("menuitem", { name: "Open in new tab" }).click();
     await page.getByRole("button", { name: "Run statement" }).click();
     await expect(page.getByText("A Wizard of Earthsea", { exact: true })).toBeVisible();
     await run(page, "UPDATE demo.books SET title='forbidden' WHERE id=1");

@@ -3,13 +3,9 @@ import type { QueryPage } from "@uidex-kit/protocol";
 import { resultText, resultValue } from "./resultValue.js";
 
 export const minColumnWidth = 48;
-const trimmedWidth = 320;
+export const maxColumnWidth = 320;
 
-export function useResultColumns(
-    data: Pick<QueryPage, "rows" | "columns">,
-    table: RefObject<HTMLTableElement | null>,
-    trim: boolean,
-) {
+export function useResultColumns(data: Pick<QueryPage, "rows" | "columns">, table: RefObject<HTMLTableElement | null>) {
     const [font, setFont] = useState({ css: "13px monospace" });
     useLayoutEffect(() => {
         const el = table.current;
@@ -36,11 +32,11 @@ export function useResultColumns(
             let width = Math.max(minColumnWidth, Math.ceil(measure(column.name)) + 40);
             if (ctx) ctx.font = font.css;
             for (const row of data.rows) {
-                if (trim && width >= trimmedWidth) break;
+                if (width >= maxColumnWidth) break;
                 const value = resultText(resultValue(row[i] ?? null, column.typeId)).replace(/[\t\n\f\r ]+/g, " ");
                 width = Math.max(width, Math.ceil(measure(value)) + 16);
             }
-            return trim ? Math.min(trimmedWidth, width) : width;
+            return Math.min(maxColumnWidth, width);
         });
-    }, [data.rows, data.columns, font, trim]);
+    }, [data.rows, data.columns, font]);
 }

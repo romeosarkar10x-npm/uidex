@@ -159,7 +159,10 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
                         {
                             scope: "sql-run",
                             key: "Mod-Enter",
-                            run: () => {
+                            run: (view) => {
+                                const mode = getCM(view)?.state.vim;
+                                // Consume the key in Normal mode so CodeMirror doesn't insert a line either.
+                                if (mode && !mode.insertMode && !mode.visualMode) return true;
                                 trigger.current?.(false);
                                 return true;
                             },

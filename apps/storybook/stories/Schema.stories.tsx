@@ -13,7 +13,7 @@ async function showSidebar({ canvas, canvasElement }: Parameters<NonNullable<Sto
 export const BrowseTables: Story = {
     play: async (context) => {
         await showSidebar(context);
-        await userEvent.click(await context.canvas.findByRole("button", { name: "Show the columns of customers" }));
+        await userEvent.click(await context.canvas.findByRole("button", { name: "customers" }));
     },
 };
 export const EmptySchema: Story = { args: { emptySchema: true, sql: "SELECT 1;" }, play: showSidebar };

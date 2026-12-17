@@ -1,13 +1,15 @@
-import { field } from "./styles.js";
+import { field, surface } from "./styles.js";
 import { useStore } from "zustand";
 import { DatabaseIcon } from "../icons.js";
 import type { Explorer } from "../store.js";
 export function ConnectionBar({
     explorer,
+    inline = false,
     profileLabel,
     lockWhileRunning = false,
 }: {
     explorer: Explorer;
+    inline?: boolean;
     profileLabel?: string | undefined;
     lockWhileRunning?: boolean;
 }) {
@@ -24,11 +26,11 @@ export function ConnectionBar({
     return (
         <div
             data-component="ConnectionBar"
-            className="uidex:bg-soft uidex:flex uidex:items-center uidex:gap-[10px] uidex:py-[10px] uidex:px-[16px] uidex:@max-[481px]:p-[8px] uidex:[border-bottom:1px_solid_var(--uidex-color-line)]"
+            className={`uidex:flex uidex:items-center uidex:gap-[10px] ${inline ? surface + " uidex:min-w-0" : "uidex:bg-soft uidex:py-[10px] uidex:px-[16px] uidex:@max-[481px]:p-[8px] uidex:[border-bottom:1px_solid_var(--uidex-color-line)]"}`}
         >
-            <DatabaseIcon aria-hidden="true" />
+            {!inline && <DatabaseIcon aria-hidden="true" />}
             <label className="uidex:flex uidex:items-center uidex:gap-[10px] uidex:flex-wrap uidex:min-w-0 uidex:font-semibold">
-                Connection{" "}
+                <span className={inline ? "uidex:sr-only" : undefined}>Connection</span>
                 <select
                     className={`${field} uidex:px-[8px] uidex:py-[4px] uidex:max-w-full`}
                     value={choice}

@@ -17,6 +17,7 @@ const detailIcon =
 const detailTitle =
     "web:text-[clamp(24px,3vw,31px)] web:tracking-[-0.04em] web:leading-[1.15] web:wrap-anywhere web:mt-5 web:mb-2";
 
+const ConnectionBar = lazy(async () => ({ default: (await import("@uidex-kit/react")).ConnectionBar }));
 const DatabaseExplorerView = lazy(async () => ({ default: (await import("@uidex-kit/react")).DatabaseExplorerView }));
 const noopSubscribe = () => () => {};
 function App() {
@@ -96,15 +97,30 @@ function App() {
             data-component="App"
             className={`${manager ? "" : "web:flex web:h-dvh web:flex-col"} web:rounded-none web:[&_*]:rounded-none! web:[&_:where(button,input,select):focus-visible]:outline-3 web:[&_:where(button,input,select):focus-visible]:outline-solid web:[&_:where(button,input,select):focus-visible]:outline-[#237765] web:[&_:where(button,input,select):focus-visible]:outline-offset-2 web:[&_[role=alert]]:text-[#972e27] web:[&_[role=alert]]:wrap-anywhere`}
         >
-            <header className="web:shrink-0 web:box-border web:flex web:items-center web:gap-[18px] web:min-h-[60px] web:py-2 web:px-[22px] web:border-0 web:border-b web:border-solid web:border-line web:bg-white web:max-[651px]:px-3 web:max-[651px]:gap-[10px] web:max-[651px]:flex-wrap">
+            <header className="web:shrink-0 web:box-border web:flex web:items-center web:gap-3 web:min-h-[48px] web:py-1 web:px-3 web:border-0 web:border-b web:border-solid web:border-line web:bg-white web:gap-y-1 web:flex-wrap web:max-[651px]:gap-2">
                 <div className="web:flex web:items-center web:gap-[9px] web:text-[18px] web:font-[750] web:tracking-[0.04em]">
                     <span className="web:inline-grid web:place-items-center web:size-8 web:bg-accent web:text-white">
                         <Layers3 data-component="Layers3" size={20} aria-hidden="true" />
                     </span>
-                    UIDEX
+                    <span className={workspaceOpen ? "web:max-[651px]:sr-only" : undefined}>UIDEX</span>
                 </div>
                 <span className="web:h-[22px] web:w-px web:bg-line" />
-                <span className="web:text-[14px] web:text-muted web:max-[651px]:text-[12px]">PostgreSQL workspace</span>
+                {workspaceOpen ? (
+                    <div className="web:flex-1 web:min-w-0">
+                        <Suspense fallback={null}>
+                            <ConnectionBar
+                                inline
+                                explorer={session.explorer}
+                                profileLabel={session.profile.name}
+                                lockWhileRunning
+                            />
+                        </Suspense>
+                    </div>
+                ) : (
+                    <span className="web:text-[14px] web:text-muted web:max-[651px]:text-[12px]">
+                        PostgreSQL workspace
+                    </span>
+                )}
                 {import.meta.env.MODE === "pages" && (
                     <a
                         className="web:text-sm web:text-accent web:underline"
@@ -140,7 +156,7 @@ function App() {
                         ) : (
                             <FolderOpen data-component="FolderOpen" />
                         )}
-                        {manager ? "Back to workspace" : "Connections"}
+                        {manager ? "Back to workspace" : <span className="web:max-[651px]:sr-only">Connections</span>}
                     </button>
                 )}
             </header>
@@ -360,9 +376,8 @@ function App() {
                         <DatabaseExplorerView
                             key={session.profile.id}
                             fillHeight
-                            lockWhileRunning
+                            showConnectionBar={false}
                             explorer={session.explorer}
-                            profileLabel={session.profile.name}
                         />
                     </Suspense>
                 </main>

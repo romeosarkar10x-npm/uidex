@@ -2,10 +2,9 @@ import { useMemo } from "react";
 import { resultTargets } from "./resultTargets.js";
 import { statementLog } from "./styles.js";
 import { StatusNote } from "./StatusNote.js";
-import { IconButton } from "./IconButton.js";
+import { ResultPagination } from "./ResultPagination.js";
 import { useStore } from "zustand";
 import type { Explorer } from "../store.js";
-import { ChevronLeftIcon, ChevronRightIcon } from "../icons.js";
 import { ScriptResults } from "./ScriptResults.js";
 import { ResultGrid } from "./ResultGrid.js";
 export function Results({ explorer }: { explorer: Explorer }) {
@@ -64,6 +63,19 @@ export function Results({ explorer }: { explorer: Explorer }) {
                     </ol>
                     {!!page.data.columns.length && (
                         <ResultGrid
+                            pagination={
+                                (pages.length > 1 || canFetch || phase === "paging") && (
+                                    <ResultPagination
+                                        current={current}
+                                        canGoBack={current > (pages[0]?.number ?? 1)}
+                                        canGoForward={current < last.number || canFetch}
+                                        onPrevious={() => {
+                                            explorer.store.setState({ page: current - 1 });
+                                        }}
+                                        onNext={() => void explorer.next()}
+                                    />
+                                )
+                            }
                             exportRows={
                                 source?.complete || phase === "more" || phase === "paging" ? exportRows : undefined
                             }
@@ -71,27 +83,6 @@ export function Results({ explorer }: { explorer: Explorer }) {
                             target={targets[0] ?? null}
                             offset={page.offset}
                         />
-                    )}
-                    {(pages.length > 1 || canFetch || phase === "paging") && (
-                        <div className="uidex:flex uidex:flex-wrap uidex:items-center uidex:gap-[8px] uidex:my-[12px] uidex:justify-end">
-                            <IconButton
-                                label="Previous page"
-                                disabled={current === (pages[0]?.number ?? 1)}
-                                onClick={() => {
-                                    explorer.store.setState({ page: current - 1 });
-                                }}
-                            >
-                                <ChevronLeftIcon />
-                            </IconButton>
-                            <span>Page {current}</span>
-                            <IconButton
-                                label="Next page"
-                                disabled={current === last.number && !canFetch}
-                                onClick={() => void explorer.next()}
-                            >
-                                <ChevronRightIcon />
-                            </IconButton>
-                        </div>
                     )}
                 </div>
             )}

@@ -48,13 +48,13 @@ export function CatalogSchema({
     heading,
     expanded,
     toggle,
-    pick,
+    openTab,
 }: {
     schema: Schema;
     heading: boolean;
     expanded: Set<string>;
     toggle: (key: string) => void;
-    pick: (schema: string, name: string) => void;
+    openTab: (sql: string) => void;
 }) {
     const groups = new Map<string, CatalogObject[]>();
     for (const obj of schema.objects) {
@@ -82,9 +82,7 @@ export function CatalogSchema({
                                     onToggle={() => {
                                         toggle(id);
                                     }}
-                                    onPick={() => {
-                                        pick(schema.name, obj.name);
-                                    }}
+                                    openTab={openTab}
                                 />
                             );
                         }

@@ -131,7 +131,7 @@ export function SidebarLayout({
                 <TableList
                     key={connectionId ?? "closed"}
                     explorer={explorer}
-                    onPick={() => {
+                    onOpenTab={() => {
                         if (floating) dismiss();
                     }}
                 />
@@ -144,7 +144,7 @@ export function SidebarLayout({
                     aria-valuenow={width}
                     aria-valuemin={200}
                     aria-valuemax={560}
-                    title="Drag to resize, double-click to reset"
+                    title="Drag left to close, double-click to reset width"
                     onDoubleClick={() => {
                         resize(288, true);
                     }}
@@ -166,11 +166,27 @@ export function SidebarLayout({
                         if (e.button !== 0) return;
                         e.preventDefault();
                         e.currentTarget.setPointerCapture(e.pointerId);
-                        drag.current = { x: e.clientX, width };
+                        drag.current = { x: e.clientX, width: e.currentTarget.parentElement?.offsetWidth ?? width };
                         setDragging(true);
                     }}
                     onPointerMove={(e) => {
-                        if (drag.current) resize(drag.current.width + e.clientX - drag.current.x, false);
+                        if (!drag.current) return;
+                        const next = drag.current.width + e.clientX - drag.current.x;
+                        if (next >= 140) {
+                            resize(next, false);
+                            return;
+                        }
+                        // Keep the pre-drag width for reopening, even after reaching the minimum.
+                        resize(drag.current.width, false);
+                        drag.current = null;
+                        setDragging(false);
+                        e.currentTarget.releasePointerCapture(e.pointerId);
+                        if (narrow) dismiss();
+                        else {
+                            setOpen(false);
+                            onSidebarChange?.({ open: false, width: widthRef.current });
+                            toggle.current?.focus();
+                        }
                     }}
                     onPointerUp={endDrag}
                     onPointerCancel={endDrag}

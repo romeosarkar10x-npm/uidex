@@ -1,3 +1,4 @@
+import { button } from "./styles.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActionMenu, type MenuPoint } from "./ActionMenu.js";
 import type { ResultGridProps } from "./ResultGrid.js";
@@ -76,7 +77,7 @@ export function ResultExportMenu({ data, offset = 0, exportRows, target }: Resul
                 aria-haspopup="menu"
                 aria-expanded={!!point}
                 disabled={busy}
-                className="uidex:rounded-none uidex:px-2 uidex:py-0.5 uidex:text-xs uidex:font-semibold uidex:text-accent uidex:bg-surface uidex:border uidex:border-solid uidex:border-line uidex:cursor-pointer uidex:hover:bg-soft"
+                className={button}
                 onClick={(e) => {
                     const box = e.currentTarget.getBoundingClientRect();
                     setPoint({ x: box.left, y: box.bottom });

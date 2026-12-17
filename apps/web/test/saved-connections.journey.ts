@@ -89,6 +89,9 @@ async function saveProfile(page: Page, name: string, config: typeof postgres.rea
 }
 
 async function queryIdentity(page: Page, role: string, marker: string) {
+    const connection = page.getByRole("banner").getByRole("combobox", { name: "Connection" });
+    await expect(connection).toBeVisible();
+    await expect(page.locator('[data-component="ConnectionBar"]')).toHaveCount(1);
     const editor = page.getByRole("textbox", { name: "SQL to run against the database" });
     await editor.fill(`SELECT current_database(), current_user, '${marker}' AS marker`);
     await editor.press("Control+Enter");
@@ -201,12 +204,42 @@ test("saved connections support refresh, shared links, browser history and faile
     await expect(button(page, "Stop")).toHaveCount(0);
     await expect(button(page, "Close remaining results")).toHaveCount(0);
     await expect(button(page, "Run statement")).toBeEnabled();
+    const controls = page.locator('[data-component="SqlEditor"]').getByRole("group", { name: "Result controls" });
+    await expect(controls.getByRole("button", { name: "Previous page" })).toBeDisabled();
+    await expect(controls.getByRole("button", { name: "Next page" })).toBeEnabled();
+    await expect(controls.getByRole("button", { name: "Export result" })).toBeVisible();
+    await expect
+        .poll(() => viewport.evaluate((el) => Math.abs(window.innerHeight - el.getBoundingClientRect().bottom)))
+        .toBeLessThan(8);
+    const originalSize = page.viewportSize();
+    for (const width of [1024, 375]) {
+        await page.setViewportSize({ width, height: 760 });
+        await expect
+            .poll(() =>
+                controls.evaluate((el) => {
+                    const pager = el.querySelector("nav")?.getBoundingClientRect();
+                    const trigger = el.querySelector('[aria-haspopup="menu"]')?.getBoundingClientRect();
+                    return (
+                        pager &&
+                        trigger &&
+                        pager.top === trigger.top &&
+                        pager.right < trigger.left &&
+                        trigger.right <= window.innerWidth
+                    );
+                }),
+            )
+            .toBe(true);
+    }
+    if (originalSize) await page.setViewportSize(originalSize);
     const resize = page.getByRole("separator", { name: "Resize n", exact: true });
     await resize.press("ArrowLeft");
     const resizedWidth = await resize.getAttribute("aria-valuenow");
     await button(page, "Next page").click();
     await expect(page.getByRole("gridcell", { name: "101", exact: true })).toBeVisible();
     await expect(timer).toHaveText(duration);
+    await expect(controls.getByRole("button", { name: "Next page" })).toBeDisabled();
+    await controls.getByRole("button", { name: "Previous page" }).click();
+    await expect(controls).toContainText("Page 1");
     await expect(resize).toHaveAttribute("aria-valuenow", resizedWidth ?? "");
 
     await editor.fill("SELECT generate_series(1, 650) AS n");

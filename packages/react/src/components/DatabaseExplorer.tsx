@@ -49,6 +49,7 @@ export function DatabaseExplorer({
 export function DatabaseExplorerView({
     explorer,
     fillHeight = false,
+    showConnectionBar = true,
     profileLabel,
     lockWhileRunning = false,
     children,
@@ -56,6 +57,7 @@ export function DatabaseExplorerView({
 }: SidebarProps & {
     explorer: Explorer;
     fillHeight?: boolean;
+    showConnectionBar?: boolean;
     profileLabel?: string;
     lockWhileRunning?: boolean;
     children?: ((explorer: Explorer) => ReactNode) | undefined;
@@ -66,7 +68,9 @@ export function DatabaseExplorerView({
             data-component="DatabaseExplorerView"
             className={`${surface} ${fillHeight ? "uidex:h-full uidex:flex uidex:flex-col uidex:flex-1 uidex:min-h-0 uidex:[&>[data-component=SidebarLayout]]:flex-1 uidex:[&>[data-component=SidebarLayout]]:min-h-0" : ""} uidex:w-full uidex:min-w-0 uidex:overflow-hidden uidex:@container uidex:border uidex:border-solid uidex:border-line`}
         >
-            <ConnectionBar explorer={explorer} profileLabel={profileLabel} lockWhileRunning={lockWhileRunning} />
+            {showConnectionBar && (
+                <ConnectionBar explorer={explorer} profileLabel={profileLabel} lockWhileRunning={lockWhileRunning} />
+            )}
             {notice && <StatusNote>{notice}</StatusNote>}
             <SidebarLayout explorer={explorer} {...sidebar}>
                 {children?.(explorer)}

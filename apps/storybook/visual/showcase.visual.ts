@@ -26,14 +26,26 @@ test("inline explorer and schema navigation", async ({ page }, info) => {
     await openStory(page, "explorer--inline");
     await expect(page.getByRole("button", { name: "Run statement" })).toBeEnabled();
     if (info.project.name === "narrow") await page.getByRole("button", { name: "Show tables" }).click();
-    await page.getByRole("button", { name: "Show the columns of customers" }).click();
+    const table = page.getByRole("button", { name: "customers", exact: true });
+    const editor = page.locator(".cm-content");
+    const draft = await editor.textContent();
+    await table.hover();
+    await expect(table).toHaveCSS("background-color", "rgb(220, 235, 231)");
+    await table.click();
     await expect(page.getByRole("list", { name: "Columns of customers" })).toBeVisible();
     await expect(
         page.getByRole("list", { name: "Columns of customers" }).getByRole("img", { name: "Primary key" }),
     ).toBeVisible();
     await capture(page, "expanded-schema.png");
-    await page.getByRole("button", { name: "customers", exact: true }).click();
-    await expect(page.getByRole("textbox")).toContainText('"sales"."customers"');
+    await table.click();
+    await expect(table).toHaveAttribute("aria-expanded", "false");
+    await expect(editor).toHaveText(draft ?? "");
+    await table.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Open in new tab" }).click();
+    await expect(editor).toHaveText('SELECT * FROM "sales"."customers" LIMIT 100;');
+    await expect(page.getByRole("grid")).toHaveCount(0);
+    await page.getByRole("tab", { name: "SQL 1" }).click();
+    await expect(editor).toHaveText(draft ?? "");
 });
 test("editor tabs keep their drafts and the divider moves the toolbar", async ({ page }) => {
     await openStory(page, "sql-editor--editor-tabs");
@@ -131,6 +143,9 @@ test("Vim shows relative lines and block cursors, uses the clipboard and runs th
     await editor.press("Shift+F10");
     await expect(menu.getByRole("menuitem", { name: "Run statement" })).toHaveText(/Shift\+Enter/);
     await menu.press("Escape");
+    await editor.press("Control+Enter");
+    await expect(position).toHaveText("Ln 2/4  Col 1/9");
+    await expect(page.locator('[data-component="QueryTimer"]')).toHaveCount(0);
     await editor.press("Shift+Enter");
     await expect(page.getByRole("columnheader", { name: "?column?" })).toBeVisible();
     await editor.pressSequentially('"+yy');
@@ -313,6 +328,9 @@ test("Run all exposes keyboard-selectable result sets", async ({ page }) => {
     await expect(page.getByRole("columnheader", { name: "orders" })).toBeVisible();
     await expect(page.getByRole("columnheader", { name: "orders" })).toHaveCSS("font-family", /^"Space Mono"/);
     await expect(page.getByRole("gridcell", { name: "East", exact: true })).toHaveCSS("font-family", /^"Space Mono"/);
+    const editor = page.locator('[data-component="SqlEditor"]');
+    await expect(editor.getByRole("button", { name: "Export result" })).toBeVisible();
+    await expect(page.locator('[data-component="ResultGrid"] [data-component="ResultExportMenu"]')).toHaveCount(0);
     await capture(page, "run-all.png");
 });
 test("wide rows stay inside the scrollable grid", async ({ page }) => {
@@ -630,12 +648,16 @@ test("fits the whole page once, clips long text, and resizes only from the heade
     await expect(grid.getByRole("columnheader", { name: "id", exact: true })).not.toHaveAttribute("aria-sort");
     await handle.press("Home");
     expect(await sizes()).toEqual(before);
-    await page.getByRole("checkbox", { name: "Trim long values" }).uncheck();
+    await expect(page.getByRole("checkbox", { name: "Trim long values" })).toHaveCount(0);
+    expect(Math.max(...before)).toBe(320);
+    const payloadHandle = grid.getByRole("separator", { name: "Resize payload", exact: true });
+    await payloadHandle.press("ArrowRight");
+    await expect(payloadHandle).toHaveAttribute("aria-valuenow", "320");
     await region.evaluate((el) => {
         el.scrollTop = 0;
     });
     await expect(payload).toHaveText(value ?? "");
-    await expect.poll(() => payload.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await expect.poll(() => payload.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
 });
 
 test("large schemas distinguish relations and overloaded routines", async ({ page }) => {
@@ -660,4 +682,71 @@ test("script tabs scroll horizontally to the last result with the keyboard", asy
     await expect(tabs.last()).toHaveAttribute("aria-selected", "true");
     await expect.poll(() => list.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
     await expect(page.getByRole("columnheader", { name: "name", exact: true })).toBeVisible();
+});
+
+test("sidebar scripts copy without executing or changing the draft", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await openStory(page, "schema-sidebar--browse-tables");
+    const table = page.getByRole("button", { name: "customers", exact: true });
+    await expect(table).toHaveAttribute("aria-expanded", "true");
+    const editor = page.locator(".cm-content");
+    const draft = await editor.textContent();
+    for (const [label, sql] of [
+        ["Copy SELECT top 100", 'SELECT * FROM "sales"."customers" LIMIT 100;'],
+        ["Copy TRUNCATE", 'TRUNCATE TABLE "sales"."customers";'],
+        ["Copy DROP", 'DROP TABLE "sales"."customers";'],
+        ["Copy CREATE TABLE template", 'CREATE TABLE "sales"."customers" ('],
+    ] as const) {
+        await table.press("Shift+F10");
+        await page.getByRole("menuitem", { name: label, exact: true }).click();
+        await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain(sql);
+    }
+    await expect(editor).toHaveText(draft ?? "");
+    await expect(page.locator('[data-component="QueryTimer"]')).toHaveCount(0);
+});
+
+test("dragging the sidebar past its minimum closes it and remembers its width", async ({ page }) => {
+    await openStory(page, "schema-sidebar--browse-tables");
+    const handle = page.getByRole("separator", { name: "Resize the tables" });
+    const box = await handle.boundingBox();
+    if (!box) throw new Error("Missing sidebar handle");
+    const width = await handle.getAttribute("aria-valuenow");
+    await page.mouse.move(box.x + 4, box.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(box.x - 110, box.y + 10);
+    await expect(handle).toHaveAttribute("aria-valuenow", "200");
+    await page.mouse.move(box.x - 190, box.y + 10);
+    await page.mouse.up();
+    await page.getByRole("button", { name: "Show tables" }).click();
+    await expect(handle).toHaveAttribute("aria-valuenow", width ?? "");
+});
+
+test("table columns slide in and out unless reduced motion is requested", async ({ page }, info) => {
+    await openStory(page, "explorer--inline");
+    if (info.project.name === "narrow") await page.getByRole("button", { name: "Show tables" }).click();
+    const table = page.getByRole("button", { name: "customers", exact: true });
+    const row = table.locator("..");
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    for (const open of [true, false]) {
+        const heights = await row.evaluate(async (el) => {
+            const before = el.clientHeight;
+            el.querySelector("button")?.click();
+            await new Promise(requestAnimationFrame);
+            const transitions = el.getAnimations({ subtree: true });
+            await Promise.all(transitions.map((animation) => animation.finished));
+            return {
+                before,
+                after: el.clientHeight,
+                slide: transitions.some(
+                    (a) => a instanceof CSSTransition && a.transitionProperty === "grid-template-rows",
+                ),
+            };
+        });
+        expect(heights.slide).toBe(true);
+        expect(heights.after > heights.before).toBe(open);
+    }
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await table.click();
+    await expect(page.getByRole("list", { name: "Columns of customers" })).toBeVisible();
+    expect(await row.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
 });

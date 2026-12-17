@@ -1,8 +1,9 @@
+import { ResultToolbarSlot } from "./resultToolbarSlot.js";
 import { button, buttonBase } from "./styles.js";
 import { isolateHistory } from "@codemirror/commands";
 import { formatSql, minifySql, statementRanges } from "../sql.js";
 export { statementRanges } from "../sql.js";
-import { useEffect, useMemo, useRef } from "react";
+import { useContext, useEffect, useMemo, useRef } from "react";
 import { useStore } from "zustand";
 import { useSqlEditorView, type EditorCache } from "./useSqlEditorView.js";
 import { statementAt } from "./sqlEditorExtensions.js";
@@ -33,6 +34,7 @@ export function SqlEditor({ explorer, fillHeight = false }: { explorer: Explorer
 }
 
 function ProfileEditor({ explorer, cache, tab }: { explorer: Explorer; cache: EditorCache; tab: number }) {
+    const toolbarSlot = useContext(ResultToolbarSlot);
     const draft = useStore(explorer.store, (s) => s.draft);
     const enabled = useStore(explorer.store, (s) => !!s.connection?.capabilities.execute);
     const runningElsewhere = useStore(explorer.store, (s) =>
@@ -70,7 +72,7 @@ function ProfileEditor({ explorer, cache, tab }: { explorer: Explorer; cache: Ed
     const allAllowed = !!draft.trim() && (scripts || ranges.length === 1);
     const mac = /Mac|iPhone|iPad/.test(navigator.userAgent);
     const modEnter = mac ? "⌘Enter" : "Ctrl+Enter";
-    const shortcut = vimEnabled ? `Shift+Enter in Normal mode, ${modEnter} in any mode` : modEnter;
+    const shortcut = vimEnabled ? `Shift+Enter in Normal mode, ${modEnter} in Insert or Visual mode` : modEnter;
     const run = (all: boolean) => {
         if (!enabled || busy || connectionBusy || (all ? !allAllowed : !currentAllowed)) return;
         const start = all ? 0 : selected ? selection.from : (part?.from ?? 0);
@@ -106,10 +108,10 @@ function ProfileEditor({ explorer, cache, tab }: { explorer: Explorer; cache: Ed
         <div data-component="ProfileEditor" className="uidex:flex uidex:flex-col uidex:flex-1 uidex:min-h-0">
             <span className="uidex:sr-only" id={instructions}>
                 Suggestions show while typing. Control+Space opens suggestions, arrows pick one, and Tab takes it. Enter
-                starts a new line. Command or Control and Enter runs the selection or the statement at the cursor.
+                starts a new line. {shortcut} runs the selection or the statement at the cursor.
                 {scripts && " Holding Shift with Command or Control and Enter runs all SQL in one transaction."}
                 {vimEnabled &&
-                    ' In Vim Normal mode, Shift+Enter runs the current statement. Use "+yy to copy a line, "+y to copy a visual selection, and "+p to paste from the clipboard.'}
+                    ' Use "+yy to copy a line, "+y to copy a visual selection, and "+p to paste from the clipboard.'}
                 Tab indents. To move focus out of the editor, press Escape, then Tab. Shift+F10 opens actions for the
                 current statement.
             </span>
@@ -211,7 +213,10 @@ function ProfileEditor({ explorer, cache, tab }: { explorer: Explorer; cache: Ed
                     </span>
                 )}
                 {runningElsewhere !== null && <small role="status">{runningElsewhere} is using this connection.</small>}
-                <QueryTimer explorer={explorer} />
+                <div className="uidex:ml-auto uidex:flex uidex:has-[nav]:[&>small]:flex-[1_1_9rem] uidex:has-[nav]:[&>small]:text-right uidex:has-[nav]:[&>small]:text-balance uidex:has-[nav]:[&>small]:leading-tight uidex:has-[nav]:flex-auto uidex:has-[nav]:basis-[min(100%,25rem)] uidex:flex-wrap uidex:items-center uidex:justify-end uidex:gap-x-2 uidex:gap-y-0.5 uidex:has-[>:only-child:empty]:hidden">
+                    <QueryTimer explorer={explorer} />
+                    {toolbarSlot && <div ref={toolbarSlot.attach} className="uidex:empty:hidden" />}
+                </div>
             </div>
             {!scripts && ranges.length > 1 && (
                 <small>Run one statement at a time. Place the cursor in the statement to run.</small>

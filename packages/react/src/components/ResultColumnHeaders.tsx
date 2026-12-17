@@ -3,7 +3,7 @@ import type { QueryPage } from "@uidex-kit/protocol";
 import { ArrowDownIcon, ArrowUpIcon, ArrowUpDownIcon } from "../icons.js";
 import { cellClasses, selectedBackground } from "./resultGridStyles.js";
 import type { ResultSort } from "./resultSort.js";
-import { minColumnWidth } from "./useResultColumns.js";
+import { minColumnWidth, maxColumnWidth } from "./useResultColumns.js";
 
 const headerButton =
     "uidex:group uidex:w-full uidex:h-full uidex:flex uidex:items-center uidex:gap-1 uidex:cursor-default uidex:p-0 uidex:border-0 uidex:bg-transparent uidex:[font:inherit] uidex:text-inherit";
@@ -25,6 +25,7 @@ function ColumnResizeHandle({
             aria-orientation="vertical"
             aria-label={"Resize " + name}
             aria-valuemin={minColumnWidth}
+            aria-valuemax={maxColumnWidth}
             aria-valuenow={width}
             aria-valuetext={String(width) + " pixels"}
             tabIndex={0}

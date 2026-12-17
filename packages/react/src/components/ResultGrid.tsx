@@ -1,10 +1,12 @@
-import { memo, useId, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { ResultToolbarSlot } from "./resultToolbarSlot.js";
+import { type ReactNode, memo, useContext, useId, useLayoutEffect, useRef, useState } from "react";
 import { ResultExportMenu } from "./ResultExportMenu.js";
 import type { ExportRows } from "./resultExport.js";
 import { ResultColumnHeaders } from "./ResultColumnHeaders.js";
 import { VirtualResultRows } from "./VirtualResultRows.js";
 import { integer, rowHeight } from "./resultGridStyles.js";
-import { useResultColumns, minColumnWidth } from "./useResultColumns.js";
+import { useResultColumns, minColumnWidth, maxColumnWidth } from "./useResultColumns.js";
 import type { QueryPage, StatementResult } from "@uidex-kit/protocol";
 import { surface } from "./styles.js";
 
@@ -12,6 +14,7 @@ import { useResultSelection } from "./useResultSelection.js";
 export interface ResultGridProps {
     data: Pick<QueryPage, "columns" | "rows"> &
         Partial<Pick<QueryPage, "done"> & Pick<StatementResult, "rowCount" | "truncated">>;
+    pagination?: ReactNode;
     exportRows?: ExportRows | undefined;
     offset?: number;
     label?: string;
@@ -19,7 +22,6 @@ export interface ResultGridProps {
 }
 
 interface ColumnSettings {
-    trim: boolean;
     overrides: ReadonlyMap<number, number>;
     resize: (index: number, width?: number) => void;
 }
@@ -29,14 +31,13 @@ function ResultTable({
     offset = 0,
     label = "Result",
     target,
-    trim,
     overrides,
     resize,
 }: ResultGridProps & ColumnSettings) {
     const id = useId();
     const gridRef = useRef<HTMLTableElement>(null);
     const boxRef = useRef<HTMLDivElement>(null);
-    const preferred = useResultColumns(data, gridRef, trim);
+    const preferred = useResultColumns(data, gridRef);
     const [viewport, setViewport] = useState({ width: 0, height: 240 });
     useLayoutEffect(() => {
         const box = boxRef.current;
@@ -58,7 +59,7 @@ function ResultTable({
     let count = preferred.length - overrides.size;
     const widths = baseWidths.map((width, i) => {
         if (overrides.has(i)) return width;
-        const extra = Math.floor(remaining / count);
+        const extra = Math.min(maxColumnWidth - width, Math.floor(remaining / count));
         remaining -= extra;
         count--;
         return width + extra;
@@ -151,7 +152,17 @@ function ResultTable({
 }
 
 export const ResultGrid = memo(function ResultGrid(props: ResultGridProps) {
-    const [trim, setTrim] = useState(true);
+    const slot = useContext(ResultToolbarSlot);
+    const controls = (
+        <div
+            role="group"
+            aria-label="Result controls"
+            className="uidex:flex uidex:flex-wrap uidex:items-center uidex:justify-end uidex:gap-2"
+        >
+            {props.pagination}
+            <ResultExportMenu {...props} />
+        </div>
+    );
     const [overrides, setOverrides] = useState(new Map<number, number>());
     const signature = JSON.stringify(props.data.columns);
     const [previous, setPrevious] = useState(signature);
@@ -163,7 +174,7 @@ export const ResultGrid = memo(function ResultGrid(props: ResultGridProps) {
         setOverrides((prev) => {
             const next = new Map(prev);
             if (width === undefined) next.delete(i);
-            else next.set(i, Math.max(minColumnWidth, Math.round(width)));
+            else next.set(i, Math.min(maxColumnWidth, Math.max(minColumnWidth, Math.round(width))));
             return next;
         });
     }
@@ -176,22 +187,8 @@ export const ResultGrid = memo(function ResultGrid(props: ResultGridProps) {
             data-component="ResultGrid"
             className={`${surface} uidex:flex uidex:flex-col uidex:w-full uidex:min-w-0 uidex:min-h-[6rem] uidex:flex-1 uidex:max-h-[100dvh]`}
         >
-            <div className="uidex:flex uidex:items-center uidex:flex-wrap uidex:justify-between uidex:gap-1">
-                <ResultExportMenu {...props} />
-                <label className="uidex:flex uidex:items-center uidex:gap-1 uidex:text-[12px] uidex:text-muted">
-                    <input
-                        type="checkbox"
-                        className="uidex:appearance-none uidex:grid uidex:place-content-center uidex:size-[14px] uidex:border uidex:border-solid uidex:border-line uidex:bg-surface uidex:checked:border-accent uidex:checked:bg-accent uidex:checked:after:content-[''] uidex:checked:after:w-[4px] uidex:checked:after:h-[7px] uidex:checked:after:-translate-y-px uidex:checked:after:rotate-45 uidex:checked:after:border-solid uidex:checked:after:border-white uidex:checked:after:[border-width:0_2px_2px_0] uidex:forced-colors:appearance-auto"
-                        checked={trim}
-                        onChange={(e) => {
-                            setTrim(e.target.checked);
-                            setOverrides(new Map());
-                        }}
-                    />
-                    Trim long values
-                </label>
-            </div>
-            <ResultTable key={source.revision} {...props} trim={trim} overrides={overrides} resize={resize} />
+            {slot ? slot.element && createPortal(controls, slot.element) : controls}
+            <ResultTable key={source.revision} {...props} overrides={overrides} resize={resize} />
         </div>
     );
 });

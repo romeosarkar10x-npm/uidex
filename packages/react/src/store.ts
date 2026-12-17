@@ -133,9 +133,9 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
     function selectTab(tab: number) {
         activateTab(tab, get().tabs);
     }
-    function addTab() {
+    function addTab(draft = "") {
         const tab = nextTab++;
-        background.set(tab, freshQuery(""));
+        background.set(tab, freshQuery(draft));
         activateTab(tab, [...get().tabs, tab]);
         return tab;
     }

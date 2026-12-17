@@ -121,8 +121,9 @@ describe("DatabaseExplorer", () => {
         await waitFor(() => {
             expect(f.pending.has("query.fetch")).toBe(true);
         });
-        fireEvent.click(screen.getByRole("button", { name: "New SQL tab" }));
-        expect(screen.getByRole("tab", { name: "SQL 2", selected: true })).toBe(document.activeElement);
+        fireEvent.contextMenu(screen.getByRole("button", { name: "Order Events" }));
+        fireEvent.click(screen.getByRole("menuitem", { name: "Open in new tab" }));
+        expect(screen.getByRole("tab", { name: "SQL 2", selected: true })).toBeTruthy();
         const runningTab = screen.getByRole("tab", { name: "SQL 1" });
         fireEvent.contextMenu(runningTab);
         expect(screen.getByRole("menuitem", { name: "Close tab" }).hasAttribute("disabled")).toBe(true);
@@ -345,7 +346,7 @@ describe("DatabaseExplorer", () => {
         f.client.dispose();
     });
 
-    it("keeps a failed format intact and clears the message on the next table pick", async () => {
+    it("keeps a failed format and its message intact when expanding a table", async () => {
         const f = fixture();
         render(<DatabaseExplorer client={f.client} initialSql="SELEC FROM (" />);
         const table = await screen.findByRole("button", { name: "Order Events" });
@@ -353,7 +354,8 @@ describe("DatabaseExplorer", () => {
         expect(screen.getByRole("alert").textContent).toContain("Couldn't format");
         expect(screen.getByRole("textbox").textContent).toBe("SELEC FROM (");
         fireEvent.click(table);
-        expect(screen.queryByRole("alert")).toBeNull();
+        expect(screen.getByRole("alert").textContent).toContain("Couldn't format");
+        expect(screen.getByRole("textbox").textContent).toBe("SELEC FROM (");
         f.client.dispose();
     });
 
@@ -386,6 +388,9 @@ describe("DatabaseExplorer", () => {
         const table = await ui.findByRole("button", { name: "Order Events" });
         table.focus();
         await user.keyboard("{Enter}");
+        expect(table.getAttribute("aria-expanded")).toBe("true");
+        fireEvent.contextMenu(table);
+        fireEvent.click(ui.getByRole("menuitem", { name: "Open in new tab" }));
         const editor = ui.getByRole("textbox", { name: "SQL to run against the database" });
         expect(editor.textContent).toContain('"sales"."Order Events"');
         expect(within(renderB.container).getByRole("textbox").textContent).toContain("select 2");
