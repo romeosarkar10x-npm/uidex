@@ -8,9 +8,14 @@ interface ColumnSize {
     preferred: number;
 }
 
-export function fitResultColumns(sizes: ColumnSize[], overrides: ReadonlyMap<number, number>, available: number) {
+export function fitResultColumns(
+    sizes: ColumnSize[],
+    overrides: ReadonlyMap<number, number>,
+    available: number,
+    fixedLeft: readonly number[] = [],
+) {
     const columns = sizes.map(({ minimum, preferred }, index) => {
-        const override = overrides.get(index);
+        const override = overrides.get(index) ?? fixedLeft[index];
         return { index, width: override ?? minimum, need: preferred - minimum, automatic: override === undefined };
     });
     let spare = Math.max(0, available - columns.reduce((sum, { width }) => sum + width, 0));
@@ -21,17 +26,37 @@ export function fitResultColumns(sizes: ColumnSize[], overrides: ReadonlyMap<num
         column.width += extra;
         spare -= extra;
     });
-    // When all columns are fixed, preserve the most recent resize and let the others fill any gap.
-    const lastResized = Array.from(overrides.keys()).at(-1);
-    const stretch = automatic.length
-        ? automatic
-        : columns.filter(({ index }) => columns.length === 1 || index !== lastResized);
-    stretch.forEach((column, position) => {
-        const extra = Math.floor(spare / (stretch.length - position));
+    // Leave any trailing gap when the user explicitly shrinks the last column.
+    automatic.forEach((column, position) => {
+        const extra = Math.floor(spare / (automatic.length - position));
         column.width += extra;
         spare -= extra;
     });
     return columns.map(({ width }) => width);
+}
+
+const maxSamples = 128;
+const maxCharacters = 512;
+
+export function measureColumnValues(
+    rows: QueryPage["rows"],
+    index: number,
+    typeId: number,
+    measure: (text: string) => number,
+) {
+    let widest = 0;
+    const count = Math.min(rows.length, maxSamples);
+    // Spread the sample across the result, including the first and last rows.
+    for (let i = 0; i < count; i++) {
+        const row = Math.floor((i * (rows.length - 1)) / Math.max(1, count - 1));
+        const cell = rows[row]?.[index] ?? null;
+        const raw = typeof cell === "string" ? cell : cell && typeof cell === "object" ? cell.value : "";
+        // Check wire length before parsing JSON or arrays. Only sizing uses this estimate.
+        if (raw.length > maxCharacters) return Math.max(widest, measure("M".repeat(maxCharacters)));
+        const text = resultText(resultValue(cell, typeId)).slice(0, maxCharacters);
+        widest = Math.max(widest, measure(text.replace(/[\t\n\f\r ]+/g, " ")));
+    }
+    return widest;
 }
 
 export function useResultColumns(data: Pick<QueryPage, "rows" | "columns">, table: RefObject<HTMLTableElement | null>) {
@@ -59,12 +84,9 @@ export function useResultColumns(data: Pick<QueryPage, "rows" | "columns">, tabl
         return data.columns.map((column, i) => {
             if (ctx) ctx.font = "bold " + font.css;
             const minimum = Math.max(minColumnWidth, Math.ceil(measure(column.name)) + 40);
-            let preferred = minimum;
             if (ctx) ctx.font = font.css;
-            for (const row of data.rows) {
-                const value = resultText(resultValue(row[i] ?? null, column.typeId)).replace(/[\t\n\f\r ]+/g, " ");
-                preferred = Math.max(preferred, Math.ceil(measure(value)) + 16);
-            }
+            const content = measureColumnValues(data.rows, i, column.typeId, measure);
+            const preferred = Math.max(minimum, Math.ceil(content) + 16);
             return { minimum, preferred };
         });
     }, [data.rows, data.columns, font]);

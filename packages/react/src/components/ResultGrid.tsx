@@ -58,7 +58,8 @@ function ResultTable({
         };
     }, []);
     const gutter = Math.max(40, integer.format(offset + data.rows.length).length * 10 + 16);
-    const widths = fitResultColumns(preferred, overrides, viewport.width - gutter);
+    const [fixedLeft, setFixedLeft] = useState<number[]>([]);
+    const widths = fitResultColumns(preferred, overrides, viewport.width - gutter, fixedLeft);
     let tableWidth = gutter;
     const boundaries = data.columns.map(({ name }, index) => {
         const width = widths[index] ?? minColumnWidth;
@@ -99,7 +100,7 @@ function ResultTable({
                     setFirst(Math.floor(top / rowHeight));
                 }}
             >
-                <div className="uidex:relative" style={{ width: Math.max(tableWidth, viewport.width) }}>
+                <div className="uidex:relative" style={{ width: tableWidth }}>
                     <table
                         ref={gridRef}
                         role="grid"
@@ -137,6 +138,7 @@ function ResultTable({
                             boundary={right}
                             width={width}
                             resize={(value) => {
+                                setFixedLeft(value === undefined ? [] : widths.slice(0, index));
                                 resize(index, value);
                             }}
                         />

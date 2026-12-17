@@ -776,6 +776,21 @@ test("fills the grid, gives wide values more room, and resizes from a body divid
     expect(await sizes()).toEqual(before);
     await expect(page.getByRole("checkbox", { name: "Trim long values" })).toHaveCount(0);
     const payloadHandle = region.getByRole("separator", { name: "Resize payload", exact: true });
+    for (const [index, dividerHandle] of [
+        [2, payloadHandle],
+        [3, region.getByRole("separator", { name: "Resize source", exact: true })],
+    ] as const) {
+        const start = await dividerHandle.boundingBox();
+        if (!start) throw new Error("Missing divider");
+        await page.mouse.move(start.x + 4, divider.y);
+        await page.mouse.down();
+        await page.mouse.move(start.x + 4 - 24, divider.y, { steps: 4 });
+        await page.mouse.up();
+        await expect.poll(async () => (await dividerHandle.boundingBox())?.x).toBe(start.x - 24);
+        expect((await sizes()).slice(0, index)).toEqual(before.slice(0, index));
+        await dividerHandle.press("Home");
+        expect(await sizes()).toEqual(before);
+    }
     const steps = Math.max(1, Math.ceil((321 - payloadWidth) / 64));
     for (let step = 0; step < steps; step++) await payloadHandle.press("Shift+ArrowRight");
     await expect(payloadHandle).toHaveAttribute("aria-valuenow", String(payloadWidth + steps * 64));
