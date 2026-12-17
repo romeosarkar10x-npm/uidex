@@ -17,6 +17,7 @@ export function SqlEditor({ explorer, fillHeight = false }: { explorer: Explorer
     const profile = useStore(explorer.store, (s) => s.profile);
     const tab = useStore(explorer.store, (s) => s.activeTab);
     const tabs = useStore(explorer.store, (s) => s.tabs);
+    const isData = useStore(explorer.store, (s) => s.dataTabs.has(s.activeTab));
     const firstProfile = useRef("");
     if (!firstProfile.current) firstProfile.current = profile;
     const profileKey = profile === firstProfile.current ? "" : profile;
@@ -24,6 +25,7 @@ export function SqlEditor({ explorer, fillHeight = false }: { explorer: Explorer
     useEffect(() => {
         for (const key of cache.tabs.keys()) if (!tabs.includes(key)) cache.tabs.delete(key);
     }, [cache, tabs]);
+    if (isData) return null;
     return (
         <div
             data-component="SqlEditor"
@@ -40,7 +42,7 @@ function ProfileEditor({ explorer, cache, tab }: { explorer: Explorer; cache: Ed
     const draft = useStore(explorer.store, (s) => s.draft);
     const enabled = useStore(explorer.store, (s) => !!s.connection?.capabilities.execute);
     const runningElsewhere = useStore(explorer.store, (s) =>
-        s.runningTab !== null && s.runningTab !== s.activeTab ? tabLabel(s.tabNames, s.runningTab) : null,
+        s.runningTab !== null && s.runningTab !== s.activeTab ? tabLabel(s, s.runningTab) : null,
     );
     const syntaxDiagnostics = useStore(explorer.store, (s) => !!s.connection?.capabilities.syntaxDiagnostics);
     const catalogBusy = useStore(explorer.store, (s) => s.catalogBusy);

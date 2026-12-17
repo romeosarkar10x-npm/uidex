@@ -6,15 +6,24 @@ interface CatalogRelationMenuProps {
     columns: CatalogColumn[];
     point: MenuPoint;
     openTab: (sql: string) => void;
+    browse: (() => void) | undefined;
     onClose: () => void;
     onCopyError: () => void;
 }
 
-export function CatalogRelationMenu({ columns, point, openTab, onClose, onCopyError }: CatalogRelationMenuProps) {
+export function CatalogRelationMenu({
+    columns,
+    point,
+    openTab,
+    browse,
+    onClose,
+    onCopyError,
+}: CatalogRelationMenuProps) {
     const scripts = catalogScripts(columns);
-    type Action = "open" | keyof typeof scripts;
+    type Action = "browse" | "open" | keyof typeof scripts;
     const actions: MenuAction<Action>[] = [
-        { value: "open", label: "Open in new tab", title: "Prepare a SELECT query without running it" },
+        { value: "browse", label: "Browse data", disabled: !browse },
+        { value: "open", label: "Open SQL in new tab", title: "Prepare a SELECT query without running it" },
         { value: "name", label: "Copy name", divider: true },
         { value: "qualified", label: "Copy qualified name" },
         { value: "names", label: "Copy column names" },
@@ -31,6 +40,10 @@ export function CatalogRelationMenu({ columns, point, openTab, onClose, onCopyEr
     if (scripts.drop) actions.push({ value: "drop", label: "Copy DROP" });
 
     async function pick(action: Action) {
+        if (action === "browse") {
+            browse?.();
+            return;
+        }
         if (action === "open") {
             openTab(scripts.select);
             return;

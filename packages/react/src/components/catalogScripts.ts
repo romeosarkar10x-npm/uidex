@@ -2,10 +2,15 @@ import type { CatalogColumn } from "@uidex-kit/protocol";
 
 const quote = (name: string) => '"' + name.replaceAll('"', '""') + '"';
 
+export function relationPreview({ schema, table }: Pick<CatalogColumn, "schema" | "table">) {
+    const qualified = quote(schema) + "." + quote(table);
+    return { qualified, select: "SELECT * FROM " + qualified + " LIMIT 100;" };
+}
+
 export function catalogScripts(columns: CatalogColumn[]) {
     const first = columns[0];
     if (!first) throw new Error("Missing catalog columns");
-    const qualified = quote(first.schema) + "." + quote(first.table);
+    const { qualified, select } = relationPreview(first);
     const names = columns.map((c) => quote(c.column)).join(", ");
     const kind = first.kind ?? "table";
     const types = new Map([
@@ -22,7 +27,7 @@ export function catalogScripts(columns: CatalogColumn[]) {
         name: first.table,
         qualified,
         names,
-        select: "SELECT * FROM " + qualified + " LIMIT 100;",
+        select,
         count: "SELECT count(*) FROM " + qualified + ";",
         create:
             kind === "table" ? "CREATE TABLE " + qualified + " (\n    " + definitions.join(",\n    ") + "\n);" : null,

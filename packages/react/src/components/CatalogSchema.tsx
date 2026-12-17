@@ -49,12 +49,14 @@ export function CatalogSchema({
     expanded,
     toggle,
     openTab,
+    browseData,
 }: {
     schema: Schema;
     heading: boolean;
     expanded: Set<string>;
     toggle: (key: string) => void;
     openTab: (sql: string) => void;
+    browseData: ((relation: CatalogColumn) => void) | undefined;
 }) {
     const groups = new Map<string, CatalogObject[]>();
     for (const obj of schema.objects) {
@@ -83,6 +85,7 @@ export function CatalogSchema({
                                         toggle(id);
                                     }}
                                     openTab={openTab}
+                                    browseData={browseData}
                                 />
                             );
                         }

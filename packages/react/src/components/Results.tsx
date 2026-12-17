@@ -8,6 +8,7 @@ import type { Explorer } from "../store.js";
 import { ScriptResults } from "./ScriptResults.js";
 import { ResultGrid } from "./ResultGrid.js";
 export function Results({ explorer }: { explorer: Explorer }) {
+    const scroll = useStore(explorer.store, (s) => s.dataTabs.get(s.activeTab)?.scroll);
     const statements = useStore(explorer.store, (s) => s.statements);
     const executedSql = useStore(explorer.store, (s) => s.executedSql);
     const count = statements?.length ?? 1;
@@ -69,6 +70,7 @@ export function Results({ explorer }: { explorer: Explorer }) {
                             exportRows={
                                 source?.complete || phase === "more" || phase === "paging" ? exportRows : undefined
                             }
+                            {...(scroll && { scroll, page: current })}
                             data={page.data}
                             target={targets[0] ?? null}
                             offset={page.offset}

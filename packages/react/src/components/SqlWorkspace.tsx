@@ -2,6 +2,7 @@ import { ResultToolbarSlot } from "./resultToolbarSlot.js";
 import { useId, useRef, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
 import type { Explorer } from "../store.js";
+import { DataTab } from "./DataTab.js";
 import { SqlTabBar } from "./SqlTabBar.js";
 import { Results } from "./Results.js";
 import { SqlEditor } from "./SqlEditor.js";
@@ -15,6 +16,7 @@ interface SqlWorkspaceProps {
 
 export function SqlWorkspace({ explorer, sidebarDocked, sidebarFloating, children }: SqlWorkspaceProps) {
     const active = useStore(explorer.store, (s) => s.activeTab);
+    const isData = useStore(explorer.store, (s) => s.dataTabs.has(s.activeTab));
     const profile = useStore(explorer.store, (s) => s.profile);
     const [element, attach] = useState<HTMLDivElement | null>(null);
     const prefix = useId();
@@ -35,17 +37,18 @@ export function SqlWorkspace({ explorer, sidebarDocked, sidebarFloating, childre
             >
                 {children === undefined ? (
                     <ResultToolbarSlot.Provider value={{ element, attach }}>
-                        <EditorSplit explorer={explorer} />
+                        <EditorSplit explorer={explorer} hidden={isData} />
                     </ResultToolbarSlot.Provider>
                 ) : (
-                    <div key={active}>{children}</div>
+                    !isData && <div key={active}>{children}</div>
                 )}
+                {isData && <DataTab key={active} explorer={explorer} />}
             </section>
         </div>
     );
 }
 
-function EditorSplit({ explorer }: { explorer: Explorer }) {
+function EditorSplit({ explorer, hidden }: { explorer: Explorer; hidden: boolean }) {
     const root = useRef<HTMLDivElement>(null);
     const drag = useRef<{ y: number; height: number; start: number } | null>(null);
     const [percent, setPercent] = useState(48);
@@ -58,7 +61,7 @@ function EditorSplit({ explorer }: { explorer: Explorer }) {
         <div
             data-component="EditorSplit"
             ref={root}
-            className="uidex:flex uidex:h-full uidex:min-h-[17rem] uidex:flex-col"
+            className={hidden ? "uidex:hidden" : "uidex:flex uidex:h-full uidex:min-h-[17rem] uidex:flex-col"}
         >
             <div
                 id={editorId}
@@ -107,7 +110,7 @@ function EditorSplit({ explorer }: { explorer: Explorer }) {
                 <span aria-hidden="true" className="uidex:w-[32px] uidex:h-[2px] uidex:bg-muted" />
             </div>
             <div className="uidex:min-h-0 uidex:flex-1 uidex:overflow-auto">
-                <Results key={active} explorer={explorer} />
+                {!hidden && <Results key={active} explorer={explorer} />}
             </div>
         </div>
     );

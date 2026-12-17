@@ -18,7 +18,9 @@ export function SqlTabBar({
     const active = useStore(explorer.store, (s) => s.activeTab);
     const running = useStore(explorer.store, (s) => s.runningTab);
     const connecting = useStore(explorer.store, (s) => s.connecting);
-    const names = useStore(explorer.store, (s) => s.tabNames);
+    const tabNames = useStore(explorer.store, (s) => s.tabNames);
+    const dataTabs = useStore(explorer.store, (s) => s.dataTabs);
+    const names = { tabNames, dataTabs };
     const [menu, setMenu] = useState<{ tab: number; point: MenuPoint } | null>(null);
     const [renaming, setRenaming] = useState<number | null>(null);
     const renameInput = useRef<HTMLInputElement>(null);
@@ -53,7 +55,7 @@ export function SqlTabBar({
         >
             <div
                 role="tablist"
-                aria-label="SQL editors"
+                aria-label="Workspace tabs"
                 className="uidex:flex uidex:h-full uidex:min-w-0 uidex:items-stretch uidex:overflow-x-auto"
             >
                 {tabs.map((tab, index) => {

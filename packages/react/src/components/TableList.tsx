@@ -1,3 +1,4 @@
+import type { CatalogColumn } from "@uidex-kit/protocol";
 import { field, panelHeader } from "./styles.js";
 import { IconButton } from "./IconButton.js";
 import { useMemo, useState } from "react";
@@ -9,6 +10,7 @@ export function TableList({ explorer, onOpenTab }: { explorer: Explorer; onOpenT
     const columns = useStore(explorer.store, (s) => s.catalog);
     const refreshing = useStore(explorer.store, (s) => s.refreshing);
     const enabled = useStore(explorer.store, (s) => !!s.connection?.capabilities.catalog);
+    const canBrowse = useStore(explorer.store, (s) => !!s.connection?.capabilities.execute);
     const problem = useStore(explorer.store, (s) => s.catalogError);
     const [filter, setFilter] = useState("");
     const [expanded, setExpanded] = useState(new Set<string>());
@@ -37,6 +39,9 @@ export function TableList({ explorer, onOpenTab }: { explorer: Explorer; onOpenT
     function openTab(sql: string) {
         explorer.addTab(sql);
         onOpenTab();
+    }
+    function browseData(relation: CatalogColumn) {
+        if (explorer.browseData(relation) !== undefined) onOpenTab();
     }
     return (
         <aside
@@ -89,6 +94,7 @@ export function TableList({ explorer, onOpenTab }: { explorer: Explorer; onOpenT
                             expanded={expanded}
                             toggle={toggle}
                             openTab={openTab}
+                            browseData={canBrowse ? browseData : undefined}
                         />
                     ))
                 )}

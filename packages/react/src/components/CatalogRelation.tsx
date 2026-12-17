@@ -9,18 +9,27 @@ export function CatalogRelation({
     cols,
     open,
     openTab,
+    browseData,
     onToggle,
 }: {
     name: string;
     cols: CatalogColumn[];
     open: boolean;
     openTab: (sql: string) => void;
+    browseData: ((relation: CatalogColumn) => void) | undefined;
     onToggle: () => void;
 }) {
     const [menu, setMenu] = useState<{ point: MenuPoint; trigger: HTMLButtonElement } | null>(null);
     const [error, setError] = useState(false);
     // Avoid rendering every column in large catalogs before its table is opened.
     const [visited, setVisited] = useState(false);
+    const relation = cols[0];
+    const browse =
+        browseData && relation
+            ? () => {
+                  browseData(relation);
+              }
+            : undefined;
     return (
         <div data-component="CatalogRelation">
             <button
@@ -29,7 +38,10 @@ export function CatalogRelation({
                 data-uidex-tip={name}
                 aria-expanded={open}
                 aria-haspopup="menu"
-                onClick={() => {
+                onDoubleClick={browse}
+                onClick={(event) => {
+                    // The first click toggles immediately. Further clicks in the gesture belong to browsing.
+                    if (browse && event.detail > 1) return;
                     setVisited(true);
                     onToggle();
                 }}
@@ -56,6 +68,7 @@ export function CatalogRelation({
                     columns={cols}
                     point={menu.point}
                     openTab={openTab}
+                    browse={browse}
                     onCopyError={() => {
                         setError(true);
                     }}

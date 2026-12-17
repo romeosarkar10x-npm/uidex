@@ -39,7 +39,7 @@ test("inline explorer and schema navigation", async ({ page }, info) => {
     await expect(table).toHaveAttribute("aria-expanded", "false");
     await expect(editor).toHaveText(draft ?? "");
     await table.click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Open in new tab" }).click();
+    await page.getByRole("menuitem", { name: "Open SQL in new tab" }).click();
     await expect(editor).toHaveText('SELECT * FROM "sales"."customers" LIMIT 100;');
     await expect(page.getByRole("grid")).toHaveCount(0);
     await page.getByRole("tab", { name: "SQL 1" }).click();

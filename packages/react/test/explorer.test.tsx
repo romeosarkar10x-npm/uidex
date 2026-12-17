@@ -105,6 +105,54 @@ async function started(f: ReturnType<typeof fixture>) {
 }
 
 describe("DatabaseExplorer", () => {
+    it("browses on double click, keeps views independent, and opens SQL without running it", async () => {
+        const f = fixture();
+        const user = userEvent.setup();
+        const root = render(<DatabaseExplorer client={f.client} initialSql="select 42;" />);
+        const table = await screen.findByRole("button", { name: "Order Events" });
+        const initialEditor = EditorView.findFromDOM(screen.getByRole("textbox"));
+        if (!initialEditor) throw new Error("Missing SQL editor");
+        initialEditor.dispatch({ selection: { anchor: 1, head: 6 } });
+        const executions = () => f.calls.filter((call) => call.method === "query.execute");
+        await user.dblClick(table);
+        expect(table.getAttribute("aria-expanded")).toBe("true");
+        await screen.findByRole("grid");
+        const first = screen.getByRole("tab", { name: '"sales"."Order Events" Data', selected: true });
+        const sql = 'SELECT * FROM "sales"."Order Events" LIMIT 100;';
+        expect(executions().map(({ params }) => params)).toEqual([expect.objectContaining({ sql })]);
+
+        const scroll = screen.getByRole("region", { name: "Scrollable result rows" });
+        fireEvent.scroll(scroll, { target: { scrollTop: 480, scrollLeft: 25 } });
+        fireEvent.click(screen.getByRole("tab", { name: "SQL 1" }));
+        const restored = EditorView.findFromDOM(screen.getByRole("textbox"));
+        if (!restored) throw new Error("Missing restored SQL editor");
+        expect(restored.state.doc.toString()).toBe("select 42;");
+        expect(restored.state.selection.main).toMatchObject({ anchor: 1, head: 6 });
+        fireEvent.keyDown(table, { key: "F10", shiftKey: true });
+        fireEvent.click(screen.getByRole("menuitem", { name: "Browse data" }));
+        expect(first.getAttribute("aria-selected")).toBe("true");
+        expect(executions()).toHaveLength(1);
+        expect(screen.getByRole("region", { name: "Scrollable result rows" }).scrollTop).toBe(480);
+        expect(screen.queryByRole("textbox", { name: "SQL to run against the database" })).toBeNull();
+
+        fireEvent.click(screen.getByRole("button", { name: "Show SQL" }));
+        expect(screen.getByText(sql).hidden).toBe(false);
+        fireEvent.click(screen.getByRole("button", { name: "Open as SQL" }));
+        expect(screen.getByRole("textbox", { name: "SQL to run against the database" }).textContent).toBe(sql);
+        expect(executions()).toHaveLength(1);
+
+        fireEvent.click(first);
+        fireEvent.click(screen.getByRole("button", { name: "Open another view" }));
+        await screen.findByRole("grid");
+        expect(screen.getByRole("region", { name: "Scrollable result rows" }).scrollTop).toBe(0);
+        expect(executions()).toHaveLength(2);
+        fireEvent.click(first);
+        expect(screen.getByRole("region", { name: "Scrollable result rows" }).scrollLeft).toBe(25);
+        expect(executions()).toHaveLength(2);
+        root.unmount();
+        f.client.dispose();
+    });
+
     it("keeps a background query with its editor and restores profile tabs after remounting", async () => {
         const f = fixture();
         const key = "sql-tabs-test";
@@ -122,7 +170,7 @@ describe("DatabaseExplorer", () => {
             expect(f.pending.has("query.fetch")).toBe(true);
         });
         fireEvent.contextMenu(screen.getByRole("button", { name: "Order Events" }));
-        fireEvent.click(screen.getByRole("menuitem", { name: "Open in new tab" }));
+        fireEvent.click(screen.getByRole("menuitem", { name: "Open SQL in new tab" }));
         expect(screen.getByRole("tab", { name: "SQL 2", selected: true })).toBeTruthy();
         const runningTab = screen.getByRole("tab", { name: "SQL 1" });
         fireEvent.contextMenu(runningTab);
@@ -390,7 +438,7 @@ describe("DatabaseExplorer", () => {
         await user.keyboard("{Enter}");
         expect(table.getAttribute("aria-expanded")).toBe("true");
         fireEvent.contextMenu(table);
-        fireEvent.click(ui.getByRole("menuitem", { name: "Open in new tab" }));
+        fireEvent.click(ui.getByRole("menuitem", { name: "Open SQL in new tab" }));
         const editor = ui.getByRole("textbox", { name: "SQL to run against the database" });
         expect(editor.textContent).toContain('"sales"."Order Events"');
         expect(within(renderB.container).getByRole("textbox").textContent).toContain("select 2");

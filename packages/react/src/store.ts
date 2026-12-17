@@ -1,3 +1,4 @@
+import { relationPreview } from "./components/catalogScripts.js";
 import type { DatabaseClient } from "@uidex-kit/client";
 import type { AccessMode, CatalogColumn, Params, QueryPage, Reply, RpcError } from "@uidex-kit/protocol";
 import { createDrafts, type DraftOptions, type TabDrafts } from "./drafts.js";
@@ -17,7 +18,16 @@ interface Page {
     offset: number;
     data: QueryPage;
 }
+interface DataView {
+    connectionId: Connection["connectionId"];
+    schema: string;
+    table: string;
+    sql: string;
+    label: string;
+    scroll: Map<number, { top: number; left: number }>;
+}
 interface State {
+    dataTabs: ReadonlyMap<number, DataView>;
     tabs: number[];
     tabNames: ReadonlyMap<number, string>;
     activeTab: number;
@@ -78,6 +88,7 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
     const initial = (): State => ({
         ...freshQuery(initialSql),
         tabs: [1],
+        dataTabs: new Map(),
         tabNames: new Map(),
         activeTab: 1,
         runningTab: null,
@@ -122,13 +133,13 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
         if (tab === get().activeTab) set(patch);
         else background.set(tab, { ...query(tab), ...patch });
     }
-    function activateTab(tab: number, tabs: number[], tabNames = get().tabNames) {
+    function activateTab(tab: number, tabs: number[], tabNames = get().tabNames, dataTabs = get().dataTabs) {
         if (tab === get().activeTab || !tabs.includes(tab)) return;
         drafts.flush();
         background.set(get().activeTab, query(get().activeTab));
         const target = backgroundQuery(tab);
         background.delete(tab);
-        set({ ...target, tabs, tabNames, activeTab: tab });
+        set({ ...target, tabs, tabNames, dataTabs, activeTab: tab });
     }
     function selectTab(tab: number) {
         activateTab(tab, get().tabs);
@@ -137,6 +148,27 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
         const tab = nextTab++;
         background.set(tab, freshQuery(draft));
         activateTab(tab, [...get().tabs, tab]);
+        return tab;
+    }
+    function browseData(relation: Pick<CatalogColumn, "schema" | "table">, another = false) {
+        const { connection, dataTabs, tabs } = get();
+        if (!connection?.capabilities.execute) return;
+        const { schema, table } = relation;
+        const { connectionId } = connection;
+        const match = Array.from(dataTabs).find(
+            ([, view]) => view.connectionId === connectionId && view.schema === schema && view.table === table,
+        );
+        if (match && !another) {
+            selectTab(match[0]);
+            return match[0];
+        }
+        const tab = nextTab++;
+        const { qualified, select } = relationPreview(relation);
+        const label = qualified + " Data" + (match ? " (" + String(tab) + ")" : "");
+        const views = new Map(dataTabs);
+        views.set(tab, { connectionId, schema, table, sql: select, label, scroll: new Map() });
+        background.set(tab, freshQuery(""));
+        activateTab(tab, [...tabs, tab], get().tabNames, views);
         return tab;
     }
     function renameTab(tab: number, value: string) {
@@ -155,7 +187,7 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
         updateQuery(tab, { phase: "done" });
     }
     function removeTabs(removed: number[], preferred: number) {
-        const { tabs, activeTab, tabNames } = get();
+        const { tabs, activeTab, tabNames, dataTabs } = get();
         if (stored && removed.includes(stored.tab)) releaseStored();
         const remaining = tabs.filter((id) => !removed.includes(id));
         if (!remaining.length) {
@@ -164,9 +196,13 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
             background.set(preferred, freshQuery(""));
         }
         const names = new Map(tabNames);
-        for (const id of removed) names.delete(id);
-        if (removed.includes(activeTab)) activateTab(preferred, remaining, names);
-        else set({ tabs: remaining, tabNames: names });
+        const views = new Map(dataTabs);
+        for (const id of removed) {
+            names.delete(id);
+            views.delete(id);
+        }
+        if (removed.includes(activeTab)) activateTab(preferred, remaining, names, views);
+        else set({ tabs: remaining, tabNames: names, dataTabs: views });
         for (const id of removed) background.delete(id);
     }
     function closeTab(tab: number) {
@@ -182,13 +218,17 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
         if (removed.length) removeTabs(removed, tab);
     }
     function snapshot(): TabDrafts {
-        const { activeTab, tabs, tabNames } = get();
+        const { activeTab, tabs, tabNames, dataTabs } = get();
+        const sqlTabs = tabs.filter((id) => !dataTabs.has(id));
+        const selected = sqlTabs.includes(activeTab) ? activeTab : (sqlTabs.at(-1) ?? 1);
         return {
-            activeTab,
-            tabs: tabs.map((id) => {
-                const name = tabNames.get(id);
-                return { id, sql: query(id).draft, ...(name && { name }) };
-            }),
+            activeTab: selected,
+            tabs: sqlTabs.length
+                ? sqlTabs.map((id) => {
+                      const name = tabNames.get(id);
+                      return { id, sql: query(id).draft, ...(name && { name }) };
+                  })
+                : [{ id: selected, sql: "" }],
         };
     }
 
@@ -249,6 +289,7 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
             activeTab: saved.activeTab,
             tabNames: new Map(saved.tabs.flatMap(({ id, name }) => (name ? [[id, name]] : []))),
             tabs: saved.tabs.map((t) => t.id),
+            dataTabs: new Map(),
             runningTab: null,
             profile,
             connecting: true,
@@ -305,7 +346,9 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
                     state.tabs.length === 1 && state.activeTab === 1 && !state.tabNames.has(1)
                         ? state.draft
                         : snapshot(),
-                    state.activeTab === previous.activeTab && state.draft !== previous.draft,
+                    !state.dataTabs.has(state.activeTab) &&
+                        state.activeTab === previous.activeTab &&
+                        state.draft !== previous.draft,
                 );
             }
         });
@@ -545,6 +588,7 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
         stop,
         next,
         addTab,
+        browseData,
         selectTab,
         closeTab,
         closeOtherTabs,
@@ -553,6 +597,6 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
 }
 export type Explorer = ReturnType<typeof createExplorer>;
 
-export function tabLabel(names: State["tabNames"], tab: number) {
-    return names.get(tab) ?? "SQL " + String(tab);
+export function tabLabel({ tabNames, dataTabs }: Pick<State, "tabNames" | "dataTabs">, tab: number) {
+    return tabNames.get(tab) ?? dataTabs.get(tab)?.label ?? "SQL " + String(tab);
 }
