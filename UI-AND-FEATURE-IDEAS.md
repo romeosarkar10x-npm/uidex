@@ -4,14 +4,14 @@ Review of commit `556dbb3`. These are proposals for the web app and embedded Rea
 
 ## What I’d build first
 
-| Order | Change | Why it earns the space | How to tell it works |
-| --- | --- | --- | --- |
-| 1 | [Compact toolbar and results](#1-workspace-and-layout) | In the [narrow script example](apps/storybook/visual/baselines/narrow/run-all.png), four editor actions and Export occupy three rows. The log then repeats the tab counts. | At 375 px, keep Run, result actions and overflow on one row for this example. Show both result counts once. Keep Stop visible while running. |
-| 2 | [Inspect a cell](#4-result-grid) | Clipping keeps the grid dense, but a browser tooltip is a poor place to read JSON or select part of a value. | Open a long value with Enter or double-click, copy part or all of it, then press Escape to return to the same cell without scrolling. |
-| 3 | [Clarify page scope](#5-paging-sorting-and-selection) | Sorting operates on the current page. The row summary counts loaded rows, and export can include unseen pages. | With two pages loaded and page one visible, the user can identify the displayed range, sort scope and export scope before acting. |
-| 4 | [Find database objects faster](#2-schema-sidebar) | The filter matches qualified object names. Searching for a column like customer_id is a different, common task. | A column match reveals its schema and table. Clearing search restores the previous expansion and scroll position. |
-| 5 | [Dedicated table tabs](#3-table-browsing) | Open in new tab currently prepares SQL. Browsing data deserves a separate place that preserves the draft. | Open two tables with identical names in different schemas, switch back to a SQL draft and recover its selection and results. |
-| 6 | [Connect errors to SQL](#7-query-execution-and-recovery) | A character offset takes work to locate, especially inside a selection or script. | A failure points to the right line in the executed text even after edits, including with Unicode before the error. |
+| Order | Change                                                   | Why it earns the space                                                                                                                                                     | How to tell it works                                                                                                                         |
+| ----- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | [Compact toolbar and results](#1-workspace-and-layout)   | In the [narrow script example](apps/storybook/visual/baselines/narrow/run-all.png), four editor actions and Export occupy three rows. The log then repeats the tab counts. | At 375 px, keep Run, result actions and overflow on one row for this example. Show both result counts once. Keep Stop visible while running. |
+| 2     | [Inspect a cell](#4-result-grid)                         | Clipping keeps the grid dense, but a browser tooltip is a poor place to read JSON or select part of a value.                                                               | Open a long value with Enter or double-click, copy part or all of it, then press Escape to return to the same cell without scrolling.        |
+| 3     | [Clarify page scope](#5-paging-sorting-and-selection)    | Sorting operates on the current page. The row summary counts loaded rows, and export can include unseen pages.                                                             | With two pages loaded and page one visible, the user can identify the displayed range, sort scope and export scope before acting.            |
+| 4     | [Find database objects faster](#2-schema-sidebar)        | The filter matches qualified object names. Searching for a column like customer_id is a different, common task.                                                            | A column match reveals its schema and table. Clearing search restores the previous expansion and scroll position.                            |
+| 5     | [Dedicated table tabs](#3-table-browsing)                | Open in new tab currently prepares SQL. Browsing data deserves a separate place that preserves the draft.                                                                  | Open two tables with identical names in different schemas, switch back to a SQL draft and recover its selection and results.                 |
+| 6     | [Connect errors to SQL](#7-query-execution-and-recovery) | A character offset takes work to locate, especially inside a selection or script.                                                                                          | A failure points to the right line in the executed text even after edits, including with Unicode before the error.                           |
 
 **Design constraints.** Keep the square corners, compact desktop rows, fixed page widths while scrolling, header-only resizing and automatic ellipses. Use the existing prefixed Tailwind utilities and component markers. Give every new secondary action a home in an existing menu, inspector or shortcut before adding a permanent button.
 
@@ -205,35 +205,35 @@ Review of commit `556dbb3`. These are proposals for the web app and embedded Rea
 
 The [current protocol](packages/protocol/src/rpc.ts) advertises `catalog`, `routines`, `builtInCatalog`, `execute`, `databaseTiming`, `scripts` and `syntaxDiagnostics`. Check optional flags explicitly. A connection’s permissions and an individual object’s eligibility can further narrow what the UI offers.
 
-| Proposed work | Initial implementation | When support is absent |
-| --- | --- | --- |
-| Cell inspection, page search and selection summaries | Use the existing page and column metadata | Preserve raw values when type information is missing |
-| Object search | Use loaded catalog and routine data | Keep SQL editing usable without the sidebar |
-| Script generation | Introduce driver-provided actions per object, separate from the existing run-all flag | Keep plain name copying and hide unsupported dialect actions |
-| Table browsing | Ask a driver for an ordered, bounded query and parameters, then check execution permission | Keep Structure or a nonexecuting SQL draft available where supported |
-| Full definitions and relationships | Request individual metadata sections on demand | Label partial definitions and distinguish denied access from absent relationships |
-| Stored-result navigation | Report random access, completeness and expiry per result | Retain sequential paging and never rerun the query implicitly |
-| Estimated and actual plans | Advertise separate operations and check permissions at execution | Keep the regular editor independent of plan support |
-| Editing rows | Validate object identity, keys, privileges and concurrency checks on the backend | Keep arbitrary SQL results read-only |
+| Proposed work                                        | Initial implementation                                                                     | When support is absent                                                            |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| Cell inspection, page search and selection summaries | Use the existing page and column metadata                                                  | Preserve raw values when type information is missing                              |
+| Object search                                        | Use loaded catalog and routine data                                                        | Keep SQL editing usable without the sidebar                                       |
+| Script generation                                    | Introduce driver-provided actions per object, separate from the existing run-all flag      | Keep plain name copying and hide unsupported dialect actions                      |
+| Table browsing                                       | Ask a driver for an ordered, bounded query and parameters, then check execution permission | Keep Structure or a nonexecuting SQL draft available where supported              |
+| Full definitions and relationships                   | Request individual metadata sections on demand                                             | Label partial definitions and distinguish denied access from absent relationships |
+| Stored-result navigation                             | Report random access, completeness and expiry per result                                   | Retain sequential paging and never rerun the query implicitly                     |
+| Estimated and actual plans                           | Advertise separate operations and check permissions at execution                           | Keep the regular editor independent of plan support                               |
+| Editing rows                                         | Validate object identity, keys, privileges and concurrency checks on the backend           | Keep arbitrary SQL results read-only                                              |
 
 ## Verification cases worth adding
 
 Use the existing [Storybook stories](apps/storybook/stories) and [visual journeys](apps/storybook/visual/showcase.visual.ts) for deterministic UI states. Reserve live database tests for semantics that fixtures cannot establish.
 
-| Scenario | What to verify |
-| --- | --- |
-| 320 and 375 px wide, 200% zoom, long connection name | Stop remains reachable, the active tab is visible and only the grid scrolls horizontally |
-| Hundreds of script statements, one failure near the end | The failing tab is revealed and rollback status remains visible with Details collapsed |
-| Two schemas with the same table name and overloaded routines | Search, pinning and opened tabs identify the correct object |
-| Mixed-case identifiers, embedded quotes, dots and emoji | Copy, generated SQL and navigation preserve exact identifiers |
-| One huge multiline cell, right-to-left text, combining marks and tabs | Grid geometry stays fixed and raw copy matches the source |
-| SQL NULL, JSON null, empty text, literal null and whitespace | Display, inspection, selection copy and file export distinguish supported representations |
-| Adjacent 64-bit integers and high-precision decimals | Sorting, aggregates and JSON export preserve meaningful precision |
-| Page two contains the smallest value, page one is sorted | Sorting scope is unambiguous and whole-result export has a predictable order |
-| Export in progress during tab switch, close or connection change | No cross-tab downloads, stale errors or abandoned backend result handles |
-| Query disconnects immediately after a write | No automatic retry or unverified success, failure or rollback message |
-| Keyboard only, coarse pointer, forced colors and reduced motion | Each action remains reachable, focused and understandable without hover or animation |
-| Catalog denied, routines unavailable, timing missing | Independent features still work and the UI never fabricates unavailable data |
+| Scenario                                                              | What to verify                                                                            |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| 320 and 375 px wide, 200% zoom, long connection name                  | Stop remains reachable, the active tab is visible and only the grid scrolls horizontally  |
+| Hundreds of script statements, one failure near the end               | The failing tab is revealed and rollback status remains visible with Details collapsed    |
+| Two schemas with the same table name and overloaded routines          | Search, pinning and opened tabs identify the correct object                               |
+| Mixed-case identifiers, embedded quotes, dots and emoji               | Copy, generated SQL and navigation preserve exact identifiers                             |
+| One huge multiline cell, right-to-left text, combining marks and tabs | Grid geometry stays fixed and raw copy matches the source                                 |
+| SQL NULL, JSON null, empty text, literal null and whitespace          | Display, inspection, selection copy and file export distinguish supported representations |
+| Adjacent 64-bit integers and high-precision decimals                  | Sorting, aggregates and JSON export preserve meaningful precision                         |
+| Page two contains the smallest value, page one is sorted              | Sorting scope is unambiguous and whole-result export has a predictable order              |
+| Export in progress during tab switch, close or connection change      | No cross-tab downloads, stale errors or abandoned backend result handles                  |
+| Query disconnects immediately after a write                           | No automatic retry or unverified success, failure or rollback message                     |
+| Keyboard only, coarse pointer, forced colors and reduced motion       | Each action remains reachable, focused and understandable without hover or animation      |
+| Catalog denied, routines unavailable, timing missing                  | Independent features still work and the UI never fabricates unavailable data              |
 
 ## Code entry points
 

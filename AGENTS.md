@@ -1,5 +1,7 @@
 # Repository instructions
 
+Before finishing a task that changes repository files, commit all changes made for the task unless the user asks you to leave them uncommitted. Preserve unrelated working-tree changes.
+
 For every commit you create, set both the author and committer to your agent identity and disable commit signing for that invocation. For Codex, use the following command with an appropriate message.
 
 ```sh

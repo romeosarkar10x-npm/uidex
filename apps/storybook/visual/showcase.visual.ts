@@ -17,8 +17,6 @@ async function capture(page: Page, filename: string) {
     await expect(page).toHaveScreenshot(filename, {
         animations: "disabled",
         caret: "hide",
-        // Keep the live elapsed-time readout in layout while comparing the surrounding controls.
-        stylePath: import.meta.dirname + "/screenshot.css",
     });
 }
 

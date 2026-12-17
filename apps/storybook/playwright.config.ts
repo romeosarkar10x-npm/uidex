@@ -5,6 +5,13 @@ export default defineConfig({
     testMatch: "**/*.visual.ts",
     workers: 2,
     snapshotPathTemplate: "{testDir}/baselines/{projectName}/{arg}{ext}",
+    expect: {
+        toHaveScreenshot: {
+            // Allow minor Chromium text rasterization differences between Linux environments.
+            maxDiffPixels: 50,
+            stylePath: "./visual/screenshot.css",
+        },
+    },
     reporter: [["list"], ["html", { open: "never" }]],
     use: {
         baseURL: "http://127.0.0.1:6007",

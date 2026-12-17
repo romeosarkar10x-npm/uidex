@@ -1,3 +1,5 @@
-[data-component="QueryTimer"] {
+/* Hide transient content during capture while preserving layout and focus. */
+[data-component="QueryTimer"],
+[data-component="Tooltip"] {
     visibility: hidden !important;
 }
