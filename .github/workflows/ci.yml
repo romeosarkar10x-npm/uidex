@@ -97,7 +97,7 @@ jobs:
             (needs.flags.outputs.ci == 'false' ||
             (needs.check.result == 'success' && needs.visual.result == 'success'))
         runs-on: ubuntu-latest
-        environment: npm
+        environment: publish
         concurrency: npm-publish
         steps:
             - uses: actions/download-artifact@v4
@@ -111,7 +111,7 @@ jobs:
               env:
                   NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
               run: |
-                  : "${NODE_AUTH_TOKEN:?Set NPM_TOKEN in the npm environment}"
+                  : "${NODE_AUTH_TOKEN:?Set NPM_TOKEN in the publish environment}"
                   for archive in *.tgz; do
                       # Another approved run may have published this version while we waited.
                       id=$(tar -xOf "$archive" package/package.json | jq -r '.name + "/" + .version')
