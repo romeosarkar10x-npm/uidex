@@ -109,6 +109,13 @@ const largeSchema = extraRelations.map(([kind, table]) => ({
 const routines = [
     { schema: "analytics", name: "activity_count", kind: "function", arguments: "date", resultType: "bigint" },
     { schema: "analytics", name: "activity_count", kind: "function", arguments: "date, date", resultType: "bigint" },
+    {
+        schema: "analytics",
+        name: "activity_summary_by_region_and_reporting_period",
+        kind: "function",
+        arguments: "text, date, date",
+        resultType: "bigint",
+    },
     { schema: "analytics", name: "refresh_activity", kind: "procedure", arguments: "", resultType: null },
 ];
 

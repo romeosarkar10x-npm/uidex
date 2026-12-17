@@ -689,6 +689,13 @@ test("large schemas distinguish relations and overloaded routines", async ({ pag
         await expect(page.getByRole("region", { name, exact: true })).toBeVisible();
     }
     await expect(page.getByText("activity_count(date, date)", { exact: false })).toBeVisible();
+    const signature = "activity_summary_by_region_and_reporting_period(text, date, date)";
+    const routine = page.getByText(signature, { exact: true });
+    await expect(routine).toHaveCSS("text-overflow", "ellipsis");
+    await expect(routine).toHaveCSS("white-space", "nowrap");
+    expect(await routine.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    await routine.hover();
+    await expect(page.getByRole("tooltip")).toContainText(signature);
     await filter.fill("event_partition_160");
     await expect(page.getByRole("button", { name: "event_partition_160", exact: true })).toBeVisible();
 });

@@ -88,10 +88,16 @@ export function CatalogSchema({
                         }
                         const signature = obj.name + "(" + obj.arguments + ")";
                         return (
-                            <div key={signature} className="uidex:px-2 uidex:py-1 uidex:font-code uidex:wrap-anywhere">
-                                {signature}
+                            <div
+                                key={signature}
+                                className="uidex:px-2 uidex:py-1 uidex:font-code"
+                                data-uidex-tip={obj.resultType ? signature + "\n→ " + obj.resultType : signature}
+                            >
+                                <span className="uidex:block uidex:truncate">{signature}</span>
                                 {obj.resultType && (
-                                    <small className="uidex:block uidex:text-muted">{obj.resultType}</small>
+                                    <small className="uidex:block uidex:truncate uidex:text-muted">
+                                        {obj.resultType}
+                                    </small>
                                 )}
                             </div>
                         );
