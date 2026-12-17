@@ -114,8 +114,8 @@ function ProfileEditor({ explorer, cache, tab }: { explorer: Explorer; cache: Ed
                 {scripts && " Holding Shift with Command or Control and Enter runs all SQL in one transaction."}
                 {vimEnabled &&
                     ' Use "+yy to copy a line, "+y to copy a visual selection, and "+p to paste. In Insert mode, press Ctrl+R then + to paste from the clipboard.'}
-                Tab indents. To move focus out of the editor, press Escape, then Tab. Shift+F10 opens actions for the
-                current statement.
+                {vimEnabled ? "Tab jumps forward in Normal mode and indents in Insert mode." : "Tab indents."} To move
+                focus out of the editor, press Escape, then Tab. Shift+F10 opens actions for the current statement.
             </span>
             <div
                 data-disabled={!enabled || undefined}

@@ -1,5 +1,5 @@
 import { acceptCompletion, autocompletion, closeCompletion, completionKeymap } from "@codemirror/autocomplete";
-import { getCM } from "@replit/codemirror-vim";
+import { getCM, Vim } from "@replit/codemirror-vim";
 import { vimMode, vimCursorTrails } from "../useVimPreference.js";
 import { postgresSupport } from "../sql.js";
 
@@ -144,6 +144,19 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
                                     return false;
                                 }
                                 escapeUntil = 0;
+                                // Keep command-mode Tab out of the completion and indentation keymaps.
+                                if (
+                                    event.key === "Tab" &&
+                                    cm &&
+                                    vimState &&
+                                    !vimState.insertMode &&
+                                    !event.ctrlKey &&
+                                    !event.metaKey &&
+                                    !event.altKey
+                                ) {
+                                    if (!event.shiftKey && !vimState.visualMode) Vim.handleKey(cm, "<C-i>", "user");
+                                    return true;
+                                }
                                 return false;
                             },
                         }),

@@ -117,6 +117,30 @@ test("Vim editing and query shortcuts work from the SQL context menu", async ({ 
     await expect(page.getByRole("button", { name: "Run statement" })).toBeFocused();
 });
 
+test("Vim Tab jumps forward in Normal mode and only indents in Insert mode", async ({ page }) => {
+    await openStory(page, "sql-editor--blank");
+    const editor = page.getByRole("textbox");
+    const sql = "SELECT 1;\nSELECT 2;\nSELECT 3;";
+    await editor.fill(sql);
+    await editor.press("Shift+F10");
+    await page.getByRole("menuitem", { name: "Enable Vim mode" }).click();
+    const position = page.locator(".uidex-vim-position");
+    await editor.pressSequentially("ggG");
+    await editor.press("Control+o");
+    await expect(position).toContainText("Ln 1/3");
+    await editor.press("Tab");
+    await expect(position).toContainText("Ln 3/3");
+    await editor.press("Tab");
+    await editor.press("Shift+Tab");
+    await editor.press("v");
+    await editor.press("Tab");
+    await expect(editor.locator(".cm-line").allTextContents()).resolves.toEqual(sql.split("\n"));
+    await editor.press("Escape");
+    await editor.press("i");
+    await editor.press("Tab");
+    expect(await editor.locator(".cm-line").last().textContent()).toBe("\tSELECT 3;");
+});
+
 test("Vim shows relative lines and block cursors, uses the clipboard and runs the current statement", async ({
     page,
     context,
