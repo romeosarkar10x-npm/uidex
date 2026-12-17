@@ -21,8 +21,7 @@ export interface ResultGridProps {
     offset?: number;
     label?: string;
     target?: string | null;
-    scroll?: Map<number, { top: number; left: number }>;
-    page?: number;
+    scroll?: { top: number; left: number };
 }
 
 interface ColumnSettings {
@@ -36,7 +35,6 @@ function ResultTable({
     label = "Result",
     target,
     scroll,
-    page = 1,
     overrides,
     resize,
 }: ResultGridProps & ColumnSettings) {
@@ -81,13 +79,12 @@ function ResultTable({
         setFirst,
     );
     useLayoutEffect(() => {
-        const position = scroll?.get(page);
         const box = boxRef.current;
-        if (!position || !box) return;
-        box.scrollTop = position.top;
-        box.scrollLeft = position.left;
+        if (!scroll || !box) return;
+        box.scrollTop = scroll.top;
+        box.scrollLeft = scroll.left;
         setFirst(Math.floor(box.scrollTop / rowHeight));
-    }, [scroll, page]);
+    }, [scroll]);
     const rows = data.rows.length;
     return (
         <div
@@ -102,7 +99,7 @@ function ResultTable({
                 className="uidex:overflow-auto uidex:[overflow-anchor:none] uidex:flex-1 uidex:min-h-[3rem] uidex:[scrollbar-gutter:stable] uidex:border uidex:border-solid uidex:border-line uidex:has-[:focus-visible]:outline-2 uidex:has-[:focus-visible]:outline-solid uidex:has-[:focus-visible]:outline-[#1266ad] uidex:has-[:focus-visible]:-outline-offset-2"
                 onScroll={(e) => {
                     const { scrollTop: top, scrollLeft: left } = e.currentTarget;
-                    scroll?.set(page, { top, left });
+                    if (scroll) Object.assign(scroll, { top, left });
                     setFirst(Math.floor(top / rowHeight));
                 }}
             >

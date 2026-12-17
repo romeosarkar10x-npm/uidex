@@ -107,6 +107,10 @@ async function started(f: ReturnType<typeof fixture>) {
 describe("DatabaseExplorer", () => {
     it("browses on double click, keeps views independent, and opens SQL without running it", async () => {
         const f = fixture();
+        f.pages.push(
+            { ...f.page(0, false), rows: f.page(0).rows.slice(0, 12) },
+            { ...f.page(12), rows: f.page(12).rows.slice(0, 3) },
+        );
         const user = userEvent.setup();
         const root = render(<DatabaseExplorer client={f.client} initialSql="select 42;" />);
         const table = await screen.findByRole("button", { name: "Order Events" });
@@ -116,9 +120,13 @@ describe("DatabaseExplorer", () => {
         const executions = () => f.calls.filter((call) => call.method === "query.execute");
         await user.dblClick(table);
         expect(table.getAttribute("aria-expanded")).toBe("true");
-        await screen.findByRole("grid");
+        const grid = await screen.findByRole("grid");
+        expect(grid.getAttribute("aria-rowcount")).toBe("16");
+        expect(screen.getByText("15 rows returned")).toBeTruthy();
+        expect(screen.queryByRole("navigation", { name: "Result pages" })).toBeNull();
+        expect(f.calls.filter(({ method }) => method === "query.fetch")).toHaveLength(2);
         const first = screen.getByRole("tab", { name: '"sales"."Order Events" Data', selected: true });
-        const sql = 'SELECT * FROM "sales"."Order Events" LIMIT 100;';
+        const sql = 'SELECT * FROM "sales"."Order Events";';
         expect(executions().map(({ params }) => params)).toEqual([expect.objectContaining({ sql })]);
 
         const scroll = screen.getByRole("region", { name: "Scrollable result rows" });

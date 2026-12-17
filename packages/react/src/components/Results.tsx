@@ -55,6 +55,7 @@ export function Results({ explorer }: { explorer: Explorer }) {
                         <ResultGrid
                             summary={summary}
                             pagination={
+                                !scroll &&
                                 (pages.length > 1 || canFetch || phase === "paging") && (
                                     <ResultPagination
                                         current={current}
@@ -70,7 +71,7 @@ export function Results({ explorer }: { explorer: Explorer }) {
                             exportRows={
                                 source?.complete || phase === "more" || phase === "paging" ? exportRows : undefined
                             }
-                            {...(scroll && { scroll, page: current })}
+                            {...(scroll && { scroll })}
                             data={page.data}
                             target={targets[0] ?? null}
                             offset={page.offset}

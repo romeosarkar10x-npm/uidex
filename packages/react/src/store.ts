@@ -1,4 +1,4 @@
-import { relationPreview } from "./components/catalogScripts.js";
+import { relationSelect } from "./components/catalogScripts.js";
 import type { DatabaseClient } from "@uidex-kit/client";
 import type { AccessMode, CatalogColumn, Params, QueryPage, Reply, RpcError } from "@uidex-kit/protocol";
 import { createDrafts, type DraftOptions, type TabDrafts } from "./drafts.js";
@@ -24,7 +24,7 @@ interface DataView {
     table: string;
     sql: string;
     label: string;
-    scroll: Map<number, { top: number; left: number }>;
+    scroll: { top: number; left: number };
 }
 interface State {
     dataTabs: ReadonlyMap<number, DataView>;
@@ -65,6 +65,7 @@ interface Execution {
     fetching: boolean;
     stopping: boolean;
     cancelled: boolean;
+    cancelRequest: Promise<unknown> | null;
 }
 
 const initialQuery = {
@@ -163,10 +164,10 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
             return match[0];
         }
         const tab = nextTab++;
-        const { qualified, select } = relationPreview(relation);
+        const { qualified, select } = relationSelect(relation);
         const label = qualified + " Data" + (match ? " (" + String(tab) + ")" : "");
         const views = new Map(dataTabs);
-        views.set(tab, { connectionId, schema, table, sql: select, label, scroll: new Map() });
+        views.set(tab, { connectionId, schema, table, sql: select, label, scroll: { top: 0, left: 0 } });
         background.set(tab, freshQuery(""));
         activateTab(tab, [...tabs, tab], get().tabNames, views);
         return tab;
@@ -414,26 +415,46 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
         if (!run?.handle || run.fetching || run.stopping) return;
         run.fetching = true;
         updateQuery(run.tab, { phase: "fetching" });
-        const result = await client.request("query.fetch", { ...run.handle, limit: 100 });
-        if (active !== run) return;
+        const isCurrent = () => active === run;
+        const handle = run.handle;
+        const fullTable = get().dataTabs.has(run.tab);
+        const batches: QueryPage["rows"][] = [];
+        let data: QueryPage;
+        for (;;) {
+            const result = await client.request("query.fetch", { ...handle, limit: 100 });
+            if (!isCurrent()) return;
+            if (result.isErr()) {
+                void client.request("query.close", handle);
+                if (run.cancelled || result.error.kind === "cancellation") finish("stopped");
+                else finish("failed", result.error);
+                return;
+            }
+            data = result.value;
+            if (!fullTable || data.done) break;
+            if (run.cancelRequest) await run.cancelRequest;
+            if (!isCurrent()) return;
+            if (run.cancelled) break;
+            batches.push(data.rows);
+        }
         run.fetching = false;
-        if (result.isErr()) {
-            void client.request("query.close", run.handle);
-            if (result.error.kind === "cancellation") finish("stopped");
-            else finish("failed", result.error);
+        if (fullTable) {
+            batches.push(data.rows);
+            appendPage(run.tab, { ...data, rows: batches.flat() });
+            if (data.done) finish("done");
+            else finish("stopped");
+            void refresh();
             return;
         }
-        const handle = run.handle;
-        const source = result.value.done
+        const source = data.done
             ? undefined
-            : new ResultPages(result.value, async () => {
+            : new ResultPages(data, async () => {
                   if (stored?.handle !== handle) throw new Error("The remaining results are no longer available.");
                   const next = await client.request("query.fetch", { ...handle, limit: 100 });
                   if (next.isErr()) throw new PageFetchError(next.error);
                   return next.value;
               });
-        appendPage(run.tab, result.value, source);
-        if (result.value.done) finish("done");
+        appendPage(run.tab, data, source);
+        if (data.done) finish("done");
         else if (run.cancelled) finish("stopped");
         else if (query(run.tab).phase !== "stopping") {
             if (source) stored = { tab: run.tab, handle, source };
@@ -490,7 +511,10 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
         run.stopping = true;
         updateQuery(run.tab, { phase: "stopping" });
         if (!run.handle) return;
-        const result = await client.request("query.cancel", run.handle);
+        const request = Promise.resolve(client.request("query.cancel", run.handle));
+        run.cancelRequest = request;
+        const result = await request;
+        run.cancelRequest = null;
         if (active !== run) return;
         if (run.fetching) {
             // A final fetch can win a cancellation race. Its acknowledgement decides the outcome.
@@ -525,6 +549,7 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
             fetching: false,
             stopping: false,
             cancelled: false,
+            cancelRequest: null,
         };
         active = execution;
         set({
