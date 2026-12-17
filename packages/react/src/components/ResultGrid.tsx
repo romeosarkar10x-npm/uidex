@@ -60,9 +60,10 @@ function ResultTable({
     const gutter = Math.max(40, integer.format(offset + data.rows.length).length * 10 + 16);
     const widths = fitResultColumns(preferred, overrides, viewport.width - gutter);
     let tableWidth = gutter;
-    const boundaries = widths.map((width) => {
+    const boundaries = data.columns.map(({ name }, index) => {
+        const width = widths[index] ?? minColumnWidth;
         tableWidth += width;
-        return { width, right: tableWidth };
+        return { name, width, right: tableWidth };
     });
     const [first, setFirst] = useState(0);
     const { order, shownRows, sort, selection, selectedColumns, activeId, copy, events } = useResultSelection(
@@ -98,10 +99,7 @@ function ResultTable({
                     setFirst(Math.floor(top / rowHeight));
                 }}
             >
-                <div
-                    className="uidex:relative uidex:min-h-full"
-                    style={{ width: Math.max(tableWidth, viewport.width) }}
-                >
+                <div className="uidex:relative" style={{ width: Math.max(tableWidth, viewport.width) }}>
                     <table
                         ref={gridRef}
                         role="grid"
@@ -120,13 +118,7 @@ function ResultTable({
                                 <col key={i} style={{ width }} />
                             ))}
                         </colgroup>
-                        <ResultColumnHeaders
-                            columns={data.columns}
-                            widths={widths}
-                            sort={sort}
-                            selected={selectedColumns}
-                            resize={resize}
-                        />
+                        <ResultColumnHeaders columns={data.columns} sort={sort} selected={selectedColumns} />
                         <VirtualResultRows
                             id={id}
                             columns={data.columns}
@@ -138,9 +130,10 @@ function ResultTable({
                             height={viewport.height}
                         />
                     </table>
-                    {boundaries.map(({ width, right }, index) => (
+                    {boundaries.map(({ name, width, right }, index) => (
                         <ColumnResizeHandle
                             key={index}
+                            name={name}
                             boundary={right}
                             width={width}
                             resize={(value) => {

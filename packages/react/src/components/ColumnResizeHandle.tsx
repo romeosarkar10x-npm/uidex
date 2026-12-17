@@ -7,27 +7,25 @@ export function ColumnResizeHandle({
     resize,
     boundary,
 }: {
-    name?: string;
-    boundary?: number;
+    name: string;
+    boundary: number;
     width: number;
     resize: (width?: number) => void;
 }) {
     const drag = useRef<{ x: number; width: number } | null>(null);
-    const header = name !== undefined;
     return (
         <span
             data-component="ColumnResizeHandle"
-            role={header ? "separator" : undefined}
-            aria-orientation={header ? "vertical" : undefined}
-            aria-hidden={header ? undefined : true}
-            aria-label={header ? "Resize " + name : undefined}
-            aria-valuemin={header ? minColumnWidth : undefined}
-            aria-valuenow={header ? width : undefined}
-            aria-valuetext={header ? String(width) + " pixels" : undefined}
-            tabIndex={header ? 0 : undefined}
-            data-uidex-tip={header ? "Drag or use arrow keys to resize. Double-click to fit." : undefined}
-            style={boundary === undefined ? undefined : { left: boundary - 8 }}
-            className={`uidex:absolute uidex:w-[8px] uidex:touch-none uidex:cursor-col-resize uidex:hover:bg-accent/40 uidex:focus-visible:bg-accent/40 ${header ? "uidex:right-0 uidex:inset-y-0" : "uidex:top-[24px] uidex:bottom-0 uidex:z-1"}`}
+            role="separator"
+            aria-orientation="vertical"
+            aria-label={"Resize " + name}
+            aria-description="Drag or use arrow keys to resize. Double-click or press Home to fit."
+            aria-valuemin={minColumnWidth}
+            aria-valuenow={width}
+            aria-valuetext={String(width) + " pixels"}
+            tabIndex={0}
+            style={{ left: boundary }}
+            className="uidex:absolute uidex:inset-y-0 uidex:z-2 uidex:w-[8px] uidex:-translate-x-full uidex:touch-none uidex:cursor-col-resize uidex:focus-visible:outline-none! uidex:after:pointer-events-none uidex:after:absolute uidex:after:inset-y-0 uidex:after:right-0 uidex:after:w-[2px] uidex:hover:after:bg-accent uidex:active:after:bg-accent uidex:focus-visible:after:bg-accent"
             onClick={(e) => {
                 e.stopPropagation();
             }}
@@ -37,7 +35,7 @@ export function ColumnResizeHandle({
             }}
             onPointerDown={(e) => {
                 if (e.button !== 0) return;
-                if (!header) e.preventDefault();
+                e.preventDefault();
                 e.stopPropagation();
                 e.currentTarget.setPointerCapture(e.pointerId);
                 drag.current = { x: e.clientX, width };

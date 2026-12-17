@@ -546,6 +546,27 @@ test("public grid renders independently and leaves surrounding elements unreset"
     await expect(grid.getByRole("grid", { name: "Orders" })).toBeVisible();
     await expect(grid.locator('[data-component="ResultCell"]').first()).toHaveText("East");
     await expect(grid).toHaveCSS("border-top-left-radius", "0px");
+    const region = grid.getByRole("region", { name: "Scrollable result rows" });
+    await region.evaluate((element) => {
+        element.style.minHeight = "200px";
+    });
+    const divider = region.getByRole("separator", { name: "Resize region", exact: true });
+    await expect(region.locator('[data-component="ColumnResizeHandle"]')).toHaveCount(2);
+    const tableBox = await grid.getByRole("grid").boundingBox();
+    const dividerBox = await divider.boundingBox();
+    const regionBox = await region.boundingBox();
+    if (!tableBox || !dividerBox || !regionBox) throw new Error("Missing grid measurements");
+    expect(tableBox.height).toBeLessThan(regionBox.height);
+    expect(dividerBox.y).toBe(tableBox.y);
+    expect(dividerBox.height).toBe(tableBox.height);
+    const x = dividerBox.x + dividerBox.width / 2;
+    await page.mouse.move(x, dividerBox.y + 12);
+    await page.mouse.down();
+    await page.mouse.move(x + 20, dividerBox.y + 36);
+    await page.mouse.up();
+    await expect(grid.getByRole("columnheader", { name: "region" })).not.toHaveAttribute("aria-sort");
+    const resized = await divider.boundingBox();
+    expect(resized?.x).toBe(dividerBox.x + 20);
     const hostMargin = await page.evaluate(() => {
         const heading = document.createElement("h1");
         document.body.append(heading);
@@ -735,7 +756,7 @@ test("fills the grid, gives wide values more room, and resizes from a body divid
     const lastId = lastRow.getByRole("gridcell").first();
     await expect(lastId).toBeVisible();
     expect(await sizes()).toEqual(before);
-    const handle = grid.getByRole("separator", { name: "Resize id", exact: true });
+    const handle = region.getByRole("separator", { name: "Resize id", exact: true });
     const box = await lastId.boundingBox();
     if (!box) throw new Error("Missing result cell");
     const divider = { x: box.x + box.width - 4, y: box.y + box.height / 2 };
@@ -748,7 +769,7 @@ test("fills the grid, gives wide values more room, and resizes from a body divid
     await handle.press("Home");
     expect(await sizes()).toEqual(before);
     await expect(page.getByRole("checkbox", { name: "Trim long values" })).toHaveCount(0);
-    const payloadHandle = grid.getByRole("separator", { name: "Resize payload", exact: true });
+    const payloadHandle = region.getByRole("separator", { name: "Resize payload", exact: true });
     const steps = Math.max(1, Math.ceil((321 - payloadWidth) / 64));
     for (let step = 0; step < steps; step++) await payloadHandle.press("Shift+ArrowRight");
     await expect(payloadHandle).toHaveAttribute("aria-valuenow", String(payloadWidth + steps * 64));
