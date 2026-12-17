@@ -105,7 +105,7 @@ async function started(f: ReturnType<typeof fixture>) {
 }
 
 describe("DatabaseExplorer", () => {
-    it("browses on double click, keeps views independent, and opens SQL without running it", async () => {
+    it("opens a headerless Data tab and restores its full grid when browsing again", async () => {
         const f = fixture();
         f.pages.push(
             { ...f.page(0, false), rows: f.page(0).rows.slice(0, 12) },
@@ -118,7 +118,11 @@ describe("DatabaseExplorer", () => {
         if (!initialEditor) throw new Error("Missing SQL editor");
         initialEditor.dispatch({ selection: { anchor: 1, head: 6 } });
         const executions = () => f.calls.filter((call) => call.method === "query.execute");
+        f.hold.add("query.fetch");
         await user.dblClick(table);
+        await waitFor(() => expect(f.pending.has("query.fetch")).toBe(true));
+        expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy();
+        f.pending.get("query.fetch")?.();
         expect(table.getAttribute("aria-expanded")).toBe("true");
         const grid = await screen.findByRole("grid");
         expect(grid.getAttribute("aria-rowcount")).toBe("16");
@@ -143,20 +147,10 @@ describe("DatabaseExplorer", () => {
         expect(screen.getByRole("region", { name: "Scrollable result rows" }).scrollTop).toBe(480);
         expect(screen.queryByRole("textbox", { name: "SQL to run against the database" })).toBeNull();
 
-        fireEvent.click(screen.getByRole("button", { name: "Show SQL" }));
-        expect(screen.getByText(sql).hidden).toBe(false);
-        fireEvent.click(screen.getByRole("button", { name: "Open as SQL" }));
-        expect(screen.getByRole("textbox", { name: "SQL to run against the database" }).textContent).toBe(sql);
-        expect(executions()).toHaveLength(1);
-
-        fireEvent.click(first);
-        fireEvent.click(screen.getByRole("button", { name: "Open another view" }));
-        await screen.findByRole("grid");
-        expect(screen.getByRole("region", { name: "Scrollable result rows" }).scrollTop).toBe(0);
-        expect(executions()).toHaveLength(2);
-        fireEvent.click(first);
+        expect(root.container.querySelector('[data-component="DataTab"] header')).toBeNull();
+        expect(screen.queryByRole("button", { name: /^(Show SQL|Open as SQL|Open another view|Stop)$/ })).toBeNull();
+        expect(screen.queryByText(sql)).toBeNull();
         expect(screen.getByRole("region", { name: "Scrollable result rows" }).scrollLeft).toBe(25);
-        expect(executions()).toHaveLength(2);
         root.unmount();
         f.client.dispose();
     });
