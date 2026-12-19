@@ -76,7 +76,7 @@ function RecordShop() {
         <main
             data-component="RecordShop"
             data-uidex-theme={theme}
-            className="shop:rounded-none shop:[&_*]:rounded-none! shop:box-border shop:mx-auto shop:max-w-[86rem] shop:px-[clamp(1rem,5vw,5rem)] shop:h-dvh shop:min-h-[36rem] shop:flex shop:flex-col shop:pb-6 shop:[&_:focus-visible]:outline-rust"
+            className="shop:[&_[data-uidex-theme]_:is(button,select,input,textarea)]:rounded-lg! shop:[&_dialog]:rounded-2xl! shop:[&_[data-component=ActionMenu]]:rounded-xl! shop:[&_[data-column-resize]]:rounded-xl! shop:box-border shop:mx-auto shop:max-w-[86rem] shop:px-[clamp(1rem,5vw,5rem)] shop:h-dvh shop:min-h-[36rem] shop:flex shop:flex-col shop:pb-6 shop:[&_:focus-visible]:outline-rust"
         >
             <header className="shop:flex shop:items-center shop:justify-between shop:py-4 shop:[border-bottom:2px_solid_currentColor]">
                 <div className="shop:flex shop:items-center shop:gap-2 shop:text-[22px] shop:font-black shop:tracking-[-0.06em]">
@@ -88,7 +88,7 @@ function RecordShop() {
                     Side B Records
                 </div>
                 <button
-                    className="shop:bg-ink shop:text-paper shop:px-4 shop:min-h-11 shop:font-bold shop:text-sm shop:cursor-pointer shop:border-0 shop:hover:bg-rust shop:flex shop:items-center shop:gap-2"
+                    className="shop:rounded-lg shop:bg-ink shop:text-paper shop:px-4 shop:min-h-11 shop:font-bold shop:text-sm shop:cursor-pointer shop:border-0 shop:hover:bg-rust shop:flex shop:items-center shop:gap-2"
                     onClick={() => {
                         setOpen(true);
                     }}
@@ -127,7 +127,7 @@ function RecordShop() {
                         </button>
                     ))}
                 </div>
-                <label className="shop:flex shop:items-center shop:min-h-11 shop:box-border shop:px-3 shop:gap-2 shop:border shop:border-solid shop:border-muted shop:focus-within:outline-2 shop:focus-within:outline-rust shop:w-full shop:sm:w-80">
+                <label className="shop:rounded-lg shop:flex shop:items-center shop:min-h-11 shop:box-border shop:px-3 shop:gap-2 shop:border shop:border-solid shop:border-muted shop:focus-within:outline-2 shop:focus-within:outline-rust shop:w-full shop:sm:w-80">
                     <svg
                         width="18"
                         height="18"
