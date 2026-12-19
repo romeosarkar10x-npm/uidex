@@ -1,3 +1,4 @@
+import { preventBrowserMenu } from "./preventBrowserMenu.js";
 import {
     SettingsContext,
     explorerStyle,
@@ -97,6 +98,7 @@ export function DatabaseExplorerView({
                 style={explorerStyle(preferences.settings)}
                 ref={root}
                 data-component="DatabaseExplorerView"
+                onContextMenu={preventBrowserMenu}
                 className={`${surface} ${fillHeight ? "uidex:h-full uidex:flex uidex:flex-col uidex:flex-1 uidex:min-h-0 uidex:[&>[data-component=SidebarLayout]]:flex-1 uidex:[&>[data-component=SidebarLayout]]:min-h-0" : ""} uidex:w-full uidex:min-w-0 uidex:overflow-hidden uidex:@container uidex:border uidex:border-solid uidex:border-line`}
             >
                 <Tooltip />

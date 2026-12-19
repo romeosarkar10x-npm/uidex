@@ -1,3 +1,4 @@
+import { preventBrowserMenu } from "./preventBrowserMenu.js";
 import { useOverlayScrollbars } from "./useOverlayScrollbars.js";
 import type { QueryPage } from "@uidex-kit/protocol";
 import { useMemo } from "react";
@@ -29,6 +30,7 @@ export function Results({ explorer }: { explorer: Explorer }) {
         return (
             <pre
                 data-component="Results"
+                onContextMenu={preventBrowserMenu}
                 className="uidex:scrollbars uidex:font-code uidex:bg-error-bg uidex:text-error uidex:[border-left:3px_solid_var(--uidex-paint-error)] uidex:whitespace-pre-wrap uidex:overflow-auto uidex:max-h-[15rem] uidex:wrap-anywhere uidex:py-[8px] uidex:px-[12px] uidex:mx-0 uidex:my-[8px]"
                 role="alert"
             >
@@ -41,6 +43,7 @@ export function Results({ explorer }: { explorer: Explorer }) {
     return (
         <div
             data-component="Results"
+            onContextMenu={preventBrowserMenu}
             className="uidex:scrollbars uidex:font-interface uidex:flex uidex:flex-col uidex:w-full uidex:h-full uidex:min-w-0"
         >
             {phase === "stopped" && (

@@ -1,3 +1,4 @@
+import { preventBrowserMenu } from "./preventBrowserMenu.js";
 import { useExplorerSettings, explorerStyle, useExplorerTheme } from "../settings.js";
 import { useOverlayScrollbars } from "./useOverlayScrollbars.js";
 import { Tooltip } from "./Tooltip.js";
@@ -34,6 +35,7 @@ export function SqlEditor({ explorer, fillHeight = false }: { explorer: Explorer
     return (
         <div
             data-component="SqlEditor"
+            onContextMenu={preventBrowserMenu}
             data-uidex-theme={theme}
             style={explorerStyle(settings)}
             className={`uidex:scrollbars uidex:flex uidex:flex-col ${fillHeight ? "uidex:flex-1 uidex:min-h-0" : "uidex:h-[max(15rem,calc(100cqh_-_22rem))]"}`}

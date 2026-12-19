@@ -1,3 +1,4 @@
+import { preventBrowserMenu } from "./preventBrowserMenu.js";
 import { explorerStyle, useExplorerTheme, useExplorerSettings } from "../settings.js";
 import { Tooltip } from "./Tooltip.js";
 import { surface } from "./styles.js";
@@ -39,6 +40,7 @@ export function DatabaseDialog({
     return (
         <dialog
             data-component="DatabaseDialog"
+            onContextMenu={preventBrowserMenu}
             data-uidex-theme={theme}
             style={explorerStyle(settings)}
             ref={ref}

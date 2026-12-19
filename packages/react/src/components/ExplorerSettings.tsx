@@ -1,3 +1,4 @@
+import { preventBrowserMenu } from "./preventBrowserMenu.js";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
     choices,
@@ -80,6 +81,7 @@ export function ExplorerSettings(props: SettingsProps) {
     return (
         <div
             data-component="ExplorerSettings"
+            onContextMenu={preventBrowserMenu}
             className={surface + " uidex:grid uidex:gap-6 uidex:min-w-0"}
             data-uidex-theme={theme}
             style={explorerStyle(settings)}

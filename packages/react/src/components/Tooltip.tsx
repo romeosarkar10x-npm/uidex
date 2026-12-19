@@ -1,3 +1,4 @@
+import { preventBrowserMenu } from "./preventBrowserMenu.js";
 import { useEffect, useId, useRef } from "react";
 
 /** Place once inside a container. An empty data-uidex-tip previews clipped text only. */
@@ -124,6 +125,7 @@ export function Tooltip() {
             ref={ref}
             id={id}
             data-component="Tooltip"
+            onContextMenu={preventBrowserMenu}
             role="tooltip"
             popover="manual"
             className="uidex:fixed uidex:inset-auto uidex:m-0 uidex:box-border uidex:rounded-none uidex:border-0 uidex:bg-ink uidex:text-surface uidex:shadow-md uidex:font-interface uidex:text-[12px] uidex:font-normal uidex:leading-[1.45] uidex:px-2 uidex:py-1 uidex:max-w-[min(24rem,calc(100vw_-_8px))] uidex:max-h-[40dvh] uidex:overflow-auto uidex:whitespace-pre-wrap uidex:wrap-anywhere"

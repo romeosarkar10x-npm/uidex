@@ -1,3 +1,4 @@
+import { preventBrowserMenu } from "./preventBrowserMenu.js";
 import { useExplorerSettings, explorerStyle, useExplorerTheme, SettingsContext } from "../settings.js";
 import { useOverlayScrollbars } from "./useOverlayScrollbars.js";
 import { Tooltip } from "./Tooltip.js";
@@ -217,6 +218,7 @@ export const ResultGrid = memo(function ResultGrid(props: ResultGridProps) {
                 data-uidex-theme={theme}
                 style={explorerStyle(preferences.settings)}
                 data-component="ResultGrid"
+                onContextMenu={preventBrowserMenu}
                 className={`${surface} uidex:flex uidex:flex-col uidex:w-full uidex:min-w-0 uidex:min-h-[6rem] uidex:flex-1 uidex:max-h-[100dvh]`}
             >
                 <Tooltip />

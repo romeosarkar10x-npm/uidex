@@ -20,6 +20,21 @@ async function capture(page: Page, filename: string) {
     });
 }
 
+test("browser context menus are suppressed only within React workspace components", async ({ page }) => {
+    await openStory(page, "explorer--inline");
+    const canceled = (element: Element) =>
+        !element.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }));
+    const run = page.getByRole("button", { name: "Run statement" });
+    await expect(run).toBeEnabled();
+    expect(await run.evaluate(canceled)).toBe(true);
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    expect(await page.getByRole("main").evaluate(canceled)).toBe(false);
+    await page.goto("/iframe.html?viewMode=story&id=results-standalone-grid--orders");
+    const rows = page.getByRole("region", { name: "Scrollable result rows" });
+    expect(await rows.evaluate(canceled)).toBe(true);
+    await expect(page.getByRole("menu")).toHaveCount(0);
+});
+
 test("inline explorer and schema navigation", async ({ page }, info) => {
     await openStory(page, "explorer--inline");
     await expect(page.getByRole("button", { name: "Run statement" })).toBeEnabled();
