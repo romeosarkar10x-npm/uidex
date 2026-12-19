@@ -1,0 +1,24 @@
+name: Storybook visual tests
+on: workflow_call
+
+permissions:
+    contents: read
+
+jobs:
+    visual:
+        runs-on: ubuntu-24.04
+        container:
+            image: mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
+            options: --ipc=host
+        steps:
+            - uses: actions/checkout@v4
+            - uses: ./.github/actions/setup
+            - run: pnpm test:visual
+            - uses: actions/upload-artifact@v4
+              if: failure()
+              with:
+                  name: storybook-visual-diffs
+                  path: |
+                      packages/react/test-results
+                      packages/react/playwright-report
+                      packages/react/test/visual/baselines

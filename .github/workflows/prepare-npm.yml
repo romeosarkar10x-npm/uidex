@@ -1,0 +1,41 @@
+name: Prepare npm packages
+on:
+    workflow_call:
+        outputs:
+            pending:
+                value: ${{ jobs.prepare-npm.outputs.pending }}
+
+permissions:
+    contents: read
+
+jobs:
+    prepare-npm:
+        runs-on: ubuntu-latest
+        outputs:
+            pending: ${{ steps.versions.outputs.pending }}
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@v4
+              with:
+                  node-version-file: .node-version
+            - id: versions
+              name: Find unpublished public packages
+              run: bash .github/pending-packages.sh
+            - uses: pnpm/action-setup@v4
+              if: steps.versions.outputs.pending == 'true'
+            - if: steps.versions.outputs.pending == 'true'
+              run: |
+                  pnpm install --frozen-lockfile
+                  pnpm --filter './packages/*' run build
+                  while read -r package; do
+                      pnpm --dir "$package" pack --pack-destination "$RUNNER_TEMP/release"
+                  done < "$RUNNER_TEMP/pending"
+            - uses: actions/upload-artifact@v4
+              if: steps.versions.outputs.pending == 'true'
+              with:
+                  name: npm-packages
+                  path: ${{ runner.temp }}/release/*.tgz
+                  if-no-files-found: error
+                  overwrite: true

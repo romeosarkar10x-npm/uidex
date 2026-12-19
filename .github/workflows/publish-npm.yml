@@ -1,0 +1,31 @@
+name: Publish npm packages
+on: workflow_call
+
+permissions:
+    contents: read
+    id-token: write
+
+jobs:
+    publish-npm:
+        runs-on: ubuntu-latest
+        environment: publish
+        concurrency: npm-publish
+        steps:
+            - uses: actions/download-artifact@v4
+              with:
+                  name: npm-packages
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 26
+            - name: Publish approved packages
+              run: |
+                  for archive in *.tgz; do
+                      # Another approved run may have published this version while we waited.
+                      id=$(tar -xOf "$archive" package/package.json | jq -r '.name + "/" + .version')
+                      status=$(curl -sS --retry 3 -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/$id")
+                      case "$status" in
+                          200) echo "Already published $id" ;;
+                          404) npm publish "./$archive" --access public --ignore-scripts ;;
+                          *) echo "npm returned $status for $id" >&2; exit 1 ;;
+                      esac
+                  done

@@ -1,0 +1,17 @@
+name: Browser and desktop tests
+on: workflow_call
+
+permissions:
+    contents: read
+
+jobs:
+    journeys:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+            - uses: ./.github/actions/setup
+            - run: pnpm --filter @uidex-kit/playground exec playwright install --with-deps --only-shell chromium
+            - run: pnpm test:browser
+            - run: pnpm test:web
+            - run: pnpm test:record-shop
+            - run: xvfb-run -a pnpm test:desktop

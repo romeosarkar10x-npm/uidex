@@ -1,35 +1,20 @@
-name: Deploy web frontend and Storybook to GitHub Pages
-
-on:
-    push:
-        branches: [main]
-    workflow_dispatch:
+name: Deploy workspace, Storybook and record shop to GitHub Pages
+on: workflow_call
 
 concurrency:
     group: github-pages
     cancel-in-progress: false
 
 jobs:
-    flags:
-        uses: ./.github/workflows/commit-flags.yml
-        permissions:
-            contents: read
-
     build:
-        needs: flags
-        if: needs.flags.outputs.cd == 'true'
         runs-on: ubuntu-latest
         permissions:
             contents: read
             pages: read
         steps:
             - uses: actions/checkout@v4
-            - uses: actions/setup-node@v4
-              with:
-                  node-version-file: .node-version
-            - uses: pnpm/action-setup@v4
             - uses: actions/configure-pages@v5
-            - run: pnpm install --frozen-lockfile
+            - uses: ./.github/actions/setup
             - run: pnpm build:pages
             - uses: actions/upload-pages-artifact@v4
               with:

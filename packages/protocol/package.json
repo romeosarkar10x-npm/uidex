@@ -1,6 +1,11 @@
 {
     "name": "@uidex-kit/protocol",
     "version": "0.1.0",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/romeosarkar10x-npm/uidex.git",
+        "directory": "packages/protocol"
+    },
     "publishConfig": {
         "access": "public"
     },

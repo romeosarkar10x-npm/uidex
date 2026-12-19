@@ -1,5 +1,8 @@
 name: CI
-on: [push, pull_request]
+on:
+    push:
+    pull_request:
+    workflow_dispatch: # Redeploy Pages only
 
 permissions:
     contents: read
@@ -7,118 +10,47 @@ permissions:
 jobs:
     flags:
         uses: ./.github/workflows/commit-flags.yml
-        permissions:
-            contents: read
 
     check:
         needs: flags
-        if: needs.flags.outputs.ci == 'true'
-        runs-on: ubuntu-latest
-        steps:
-            - uses: actions/checkout@v4
-            - uses: actions/setup-node@v4
-              with:
-                  node-version-file: .node-version
-            - uses: pnpm/action-setup@v4
-            - run: pnpm install --frozen-lockfile
-            - run: pnpm format:check
-            - run: pnpm build
-            - run: pnpm lint
-            - run: pnpm typecheck
-            - run: pnpm test
-            - run: pnpm test:postgres
-            - run: pnpm --filter @uidex-kit/playground exec playwright install --with-deps --only-shell chromium
-            - run: pnpm test:browser
-            - run: pnpm test:web
-            - run: xvfb-run -a pnpm test:desktop
+        if: github.event_name != 'workflow_dispatch' && needs.flags.outputs.ci == 'true'
+        uses: ./.github/workflows/check.yml
+
+    journeys:
+        needs: flags
+        if: github.event_name != 'workflow_dispatch' && needs.flags.outputs.ci == 'true'
+        uses: ./.github/workflows/journeys.yml
 
     visual:
         needs: flags
-        if: needs.flags.outputs.ci == 'true'
-        runs-on: ubuntu-24.04
-        container:
-            image: mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
-            options: --ipc=host
-        steps:
-            - uses: actions/checkout@v4
-            - uses: actions/setup-node@v4
-              with:
-                  node-version-file: .node-version
-            - uses: pnpm/action-setup@v4
-            - run: pnpm install --frozen-lockfile
-            - run: pnpm test:visual
-            - uses: actions/upload-artifact@v4
-              if: failure()
-              with:
-                  name: storybook-visual-diffs
-                  path: |
-                      packages/react/test-results
-                      packages/react/playwright-report
-                      packages/react/test/visual/baselines
+        if: github.event_name != 'workflow_dispatch' && needs.flags.outputs.ci == 'true'
+        uses: ./.github/workflows/visual.yml
+
+    pages:
+        needs: flags
+        if: >-
+            needs.flags.outputs.cd == 'true' &&
+            (github.event_name == 'workflow_dispatch' ||
+            (github.event_name == 'push' && github.ref == 'refs/heads/main'))
+        permissions:
+            contents: read
+            pages: write
+            id-token: write
+        uses: ./.github/workflows/pages.yml
 
     prepare-npm:
         needs: flags
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.flags.outputs.cd == 'true'
-        runs-on: ubuntu-latest
-        outputs:
-            pending: ${{ steps.versions.outputs.pending }}
-        steps:
-            - uses: actions/checkout@v4
-              with:
-                  persist-credentials: false
-            - uses: actions/setup-node@v4
-              with:
-                  node-version-file: .node-version
-            - id: versions
-              name: Find unpublished public packages
-              run: bash .github/pending-packages.sh
-            - uses: pnpm/action-setup@v4
-              if: steps.versions.outputs.pending == 'true'
-            - if: steps.versions.outputs.pending == 'true'
-              run: |
-                  pnpm install --frozen-lockfile
-                  pnpm --filter './packages/*' run build
-                  while read -r package; do
-                      pnpm --dir "$package" pack --pack-destination "$RUNNER_TEMP/release"
-                  done < "$RUNNER_TEMP/pending"
-            - uses: actions/upload-artifact@v4
-              if: steps.versions.outputs.pending == 'true'
-              with:
-                  name: npm-packages
-                  path: ${{ runner.temp }}/release/*.tgz
-                  if-no-files-found: error
-                  overwrite: true
+        uses: ./.github/workflows/prepare-npm.yml
 
     publish-npm:
-        needs: [flags, check, visual, prepare-npm]
+        needs: [flags, check, journeys, visual, prepare-npm]
         if: >-
             !cancelled() && needs.prepare-npm.result == 'success' &&
             needs.prepare-npm.outputs.pending == 'true' &&
             (needs.flags.outputs.ci == 'false' ||
-            (needs.check.result == 'success' && needs.visual.result == 'success'))
-        runs-on: ubuntu-latest
-        environment: publish
-        concurrency: npm-publish
-        steps:
-            - uses: actions/download-artifact@v4
-              with:
-                  name: npm-packages
-            - uses: actions/setup-node@v4
-              with:
-                  node-version: 26
-                  registry-url: https://registry.npmjs.org
-            - name: Publish approved packages
-              env:
-                  NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-              run: |
-                  : "${NODE_AUTH_TOKEN:?Set NPM_TOKEN in the publish environment}"
-                  for archive in *.tgz; do
-                      # Another approved run may have published this version while we waited.
-                      id=$(tar -xOf "$archive" package/package.json | jq -r '.name + "/" + .version')
-                      status=$(curl -sS --retry 3 -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/$id")
-                      case "$status" in
-                          200) echo "Already published $id" ;;
-                          404) npm publish "./$archive" --access public --ignore-scripts ;;
-                          *) echo "npm returned $status for $id" >&2; exit 1 ;;
-                      esac
-                  done
+            (needs.check.result == 'success' && needs.journeys.result == 'success' && needs.visual.result == 'success'))
+        permissions:
+            contents: read
+            id-token: write
+        uses: ./.github/workflows/publish-npm.yml

@@ -300,6 +300,9 @@ test("a Pages project site runs SQL through a separately configured backend", as
         const backend = await startHost({ UIDEX_API_ONLY: "1", UIDEX_ALLOWED_ORIGINS: frontend });
         expect((await request.get(backend)).status()).toBe(404);
         await page.goto(frontend + "/uidex_kit/");
+        const demos = page.getByRole("navigation", { name: "Demos" });
+        await expect(demos.getByRole("link", { name: "Storybook" })).toHaveAttribute("href", "./storybook/");
+        await expect(demos.getByRole("link", { name: "Record shop" })).toHaveAttribute("href", "./record-shop/");
         await page.getByLabel("Backend URL").fill(backend);
         await button(page, "Use backend").click();
         await saveProfile(page, "Pages reader", postgres.reader, true);

@@ -1,6 +1,11 @@
 {
     "name": "@uidex-kit/server",
     "version": "0.1.0",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/romeosarkar10x-npm/uidex.git",
+        "directory": "packages/server"
+    },
     "publishConfig": {
         "access": "public"
     },

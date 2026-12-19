@@ -1,0 +1,11 @@
+name: Set up UIDEX
+description: Install Node, pnpm and workspace dependencies
+runs:
+    using: composite
+    steps:
+        - uses: actions/setup-node@v4
+          with:
+              node-version-file: .node-version
+        - uses: pnpm/action-setup@v4
+        - run: pnpm install --frozen-lockfile
+          shell: bash

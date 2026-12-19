@@ -166,14 +166,14 @@ function App() {
                         </span>
                     )}
                     {import.meta.env.MODE === "pages" && (
-                        <a
-                            className="web:text-sm web:text-accent web:underline"
-                            href="./storybook/"
-                            target="_blank"
-                            rel="noreferrer"
-                        >
-                            Storybook
-                        </a>
+                        <nav aria-label="Demos" className="web:flex web:gap-3 web:text-sm web:text-accent">
+                            <a className="web:underline" href="./storybook/" target="_blank" rel="noreferrer">
+                                Storybook
+                            </a>
+                            <a className="web:underline" href="./record-shop/" target="_blank" rel="noreferrer">
+                                Record shop
+                            </a>
+                        </nav>
                     )}
                     {backendOrigin && manager && (
                         <button
