@@ -50,11 +50,14 @@ test("inline explorer and schema navigation", async ({ page }, info) => {
     const position = await row.evaluate((el) => ({ x: el.clientWidth - 16, y: el.clientHeight / 2 }));
     await row.hover({ position });
     await expect(table).toHaveCSS("text-decoration-line", "none");
-    await row.click({ position });
+    const toggle = page.getByRole("button", { name: "Toggle columns for customers" });
+    for (const expanded of ["true", "false"]) {
+        await row.click({ position });
+        await expect(toggle).toHaveAttribute("aria-expanded", expanded);
+    }
     await expect(page.getByRole("tab", { name: /customers.*Data/ })).toHaveCount(0);
     await table.hover();
     await expect(table).toHaveCSS("text-decoration-line", "underline");
-    const toggle = page.getByRole("button", { name: "Toggle columns for customers" });
     await expect(row).toHaveCSS("background-color", "rgb(220, 235, 231)");
     await toggle.click();
     await expect(page.getByRole("list", { name: "Columns of customers" })).toBeVisible();

@@ -50,11 +50,11 @@ export function CatalogRelation({
     return (
         <div data-component="CatalogRelation">
             <div
-                className={`uidex:flex uidex:min-h-[var(--uidex-catalog-height,26px)] uidex:hover:bg-hover uidex:hover:text-accent ${open ? "uidex:text-accent" : "uidex:text-ink"}`}
+                className={`uidex:relative uidex:flex uidex:min-h-[var(--uidex-catalog-height,26px)] uidex:hover:bg-hover uidex:hover:text-accent ${open ? "uidex:text-accent" : "uidex:text-ink"}`}
             >
                 <button
                     {...menuProps}
-                    className={`${button} uidex:flex uidex:items-center uidex:gap-1 uidex:px-1 uidex:py-0 ${browse ? "uidex:flex-none" : "uidex:w-full"}`}
+                    className={`${button} uidex:flex uidex:items-center uidex:gap-1 uidex:px-1 uidex:py-0 ${browse ? "uidex:flex-none uidex:after:absolute uidex:after:inset-0" : "uidex:w-full"}`}
                     type="button"
                     data-uidex-tip={browse ? "Toggle columns" : name}
                     aria-label={browse ? "Toggle columns for " + name : undefined}
@@ -73,7 +73,7 @@ export function CatalogRelation({
                     <button
                         {...menuProps}
                         type="button"
-                        className={`${button} uidex:truncate uidex:text-left uidex:self-center uidex:p-0 uidex:mr-1 uidex:underline-offset-2 uidex:hover:underline`}
+                        className={`${button} uidex:relative uidex:truncate uidex:text-left uidex:self-center uidex:p-0 uidex:mr-1 uidex:underline-offset-2 uidex:hover:underline`}
                         data-uidex-tip={name}
                         aria-description="Open table data"
                         onClick={browse}

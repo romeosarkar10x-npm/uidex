@@ -102,7 +102,7 @@ export const CatalogRelation = {
     render: () => (
         <Example
             name="CatalogRelation"
-            description="The chevron expands columns and the table name triggers browsing. The output shows the requested action."
+            description="Click the chevron or empty row space to toggle columns. Click the table name to browse data. The output shows the requested action."
         >
             <CatalogDemo single />
         </Example>
