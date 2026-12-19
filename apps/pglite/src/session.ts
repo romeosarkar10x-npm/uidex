@@ -1,7 +1,25 @@
 import { PGliteWorker } from "@electric-sql/pglite/worker";
+import { diagnostics } from "./diagnostics.js";
 import { demoClient } from "./client.js";
 
 export async function connect() {
+    const tab = window.isSecureContext ? "Tab " + crypto.randomUUID().slice(0, 4).toUpperCase() : "Insecure context";
+    const log = diagnostics(tab);
+    log("Checking storage", {
+        secureContext: window.isSecureContext,
+        storage: typeof navigator.storage !== "undefined",
+        locks: "locks" in navigator,
+        broadcastChannel: "BroadcastChannel" in window,
+    });
+    try {
+        return await openSession(tab, log);
+    } catch (error) {
+        log("Startup failed", {}, error);
+        throw error;
+    }
+}
+
+async function openSession(tab: string, log: ReturnType<typeof diagnostics>) {
     if (
         typeof navigator.storage === "undefined" ||
         typeof navigator.storage.getDirectory !== "function" ||
@@ -10,6 +28,7 @@ export async function connect() {
     )
         throw new Error("This browser does not provide the required storage or worker APIs.");
     await navigator.storage.getDirectory();
+    log("OPFS accessible, starting worker");
     const worker = new Worker(new URL("./database.worker.ts", import.meta.url), { type: "module" });
     let initializedHere = false;
     const events = new EventTarget();
@@ -19,7 +38,8 @@ export async function connect() {
             events.dispatchEvent(new Event("refresh"));
         }
     });
-    const db = new PGliteWorker(worker, { id: "uidex-switchyard" });
+    const db = new PGliteWorker(worker, { id: "uidex-switchyard", meta: tab });
+    const isLeader = () => initializedHere || db.isLeader;
     let timer: number | undefined;
     try {
         await Promise.race([
@@ -42,13 +62,16 @@ export async function connect() {
     } finally {
         clearTimeout(timer);
     }
+    log("Worker connected", { leader: isLeader() });
     const channel = new BroadcastChannel("uidex-switchyard-changes");
-    const tab = "Tab " + crypto.randomUUID().slice(0, 4).toUpperCase();
     const refresh = () => {
         events.dispatchEvent(new Event("refresh"));
     };
     channel.addEventListener("message", refresh);
-    db.onLeaderChange(refresh);
+    db.onLeaderChange(() => {
+        log("Worker leadership changed", { leader: isLeader() });
+        refresh();
+    });
     const changed = () => {
         channel.postMessage("refresh");
         refresh();
@@ -59,7 +82,7 @@ export async function connect() {
         tab,
         events,
         get isLeader() {
-            return initializedHere || db.isLeader;
+            return isLeader();
         },
         client,
         async dispatch(destination: string) {

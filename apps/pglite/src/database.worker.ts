@@ -1,10 +1,38 @@
 import { PGlite } from "@electric-sql/pglite";
+import { OpfsAhpFS } from "@electric-sql/pglite/opfs-ahp";
+import { diagnostics } from "./diagnostics.js";
 import { worker } from "@electric-sql/pglite/worker";
 
 void worker({
-    async init() {
+    async init({ meta }) {
+        const log = diagnostics(String(meta));
+        // PGlite passes an explicit target on first open, then replenishes after queries.
+        class LoggedFilesystem extends OpfsAhpFS {
+            override async maintainPool(size?: number) {
+                const before = this.state.pool.length;
+                const target = size ?? this.maintainedPoolSize;
+                if (size !== undefined) log("Opening OPFS pool", { before, target });
+                try {
+                    await super.maintainPool(size);
+                } catch (error) {
+                    log("Pool maintenance failed", { before, target, free: this.state.pool.length }, error);
+                    throw error;
+                }
+                if (size !== undefined || before === 0)
+                    log("OPFS pool ready", { before, target, free: this.state.pool.length });
+            }
+        }
+        const fs = new LoggedFilesystem("uidex-switchyard");
+        let stage = "Opening PGlite";
+        log(stage, {
+            directory: fs.dataDir,
+            initialPoolSize: fs.initialPoolSize,
+            maintainedPoolSize: fs.maintainedPoolSize,
+        });
         try {
-            const db = await PGlite.create("opfs-ahp://uidex-switchyard");
+            const db = await PGlite.create({ fs });
+            stage = "Initializing departures";
+            log(stage, { free: fs.state.pool.length });
             await db.exec(`
                 DO $$ BEGIN
                     IF to_regclass('public.departures') IS NULL THEN
@@ -23,10 +51,12 @@ void worker({
             `);
             // Only the elected leader runs init. Report after OPFS is ready, even if
             // the early election event preceded the worker client's subscription.
+            log("Leader ready", { free: fs.state.pool.length });
             self.postMessage({ switchyardLeader: true });
             return db;
         } catch (error) {
-            self.postMessage({ switchyardError: String(error) });
+            log(stage + " failed", { free: (fs as Partial<OpfsAhpFS>).state?.pool.length ?? null }, error);
+            self.postMessage({ switchyardError: error instanceof Error ? error.message : String(error) });
             throw error;
         }
     },

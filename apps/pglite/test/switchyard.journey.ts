@@ -1,8 +1,14 @@
 import { expect, test } from "@playwright/test";
 
 test("dispatch across tabs, take over the worker and reopen from OPFS", async ({ page, context }) => {
+    const logs: string[] = [];
+    page.on("console", (message) => {
+        if (message.text().includes("[Switchyard]")) logs.push(message.text());
+    });
     await page.goto("/");
     await expect(page.getByText("Leader")).toBeVisible({ timeout: 15000 });
+    expect(logs).toContainEqual(expect.stringMatching(/OPFS pool ready .*"free":\d+/));
+    expect(logs).toContainEqual(expect.stringContaining("Leader ready"));
     const popup = context.waitForEvent("page");
     await page.getByRole("link", { name: /Open another tab/ }).click();
     const second = await popup;
@@ -55,8 +61,10 @@ test("SQL writes refresh the board", async ({ page }) => {
     expect(errors).toEqual([]);
 });
 test("unavailable storage offers retry", async ({ page }) => {
+    const failed = page.waitForEvent("console", (message) => message.text().includes("Startup failed"));
     await page.addInitScript(() => Object.defineProperty(navigator, "storage", { value: undefined }));
     await page.goto("/");
+    expect((await failed).text()).toContain('"elapsedMs"');
     await expect(page.getByRole("alert")).toContainText("OPFS");
     await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
 });
