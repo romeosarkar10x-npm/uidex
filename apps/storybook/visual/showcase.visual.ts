@@ -42,13 +42,13 @@ test("inline explorer and schema navigation", async ({ page }, info) => {
     await page.getByRole("menuitem", { name: "Open SQL in new tab" }).click();
     await expect(editor).toHaveText('SELECT * FROM "sales"."customers" LIMIT 100;');
     await expect(page.getByRole("grid")).toHaveCount(0);
-    await page.getByRole("tab", { name: "SQL 1" }).click();
+    await page.getByRole("tab", { name: "Untitled 1" }).click();
     await expect(editor).toHaveText(draft ?? "");
 });
 test("editor tabs keep their drafts and the divider moves the toolbar", async ({ page }) => {
     await openStory(page, "sql-editor--editor-tabs");
-    const first = page.getByRole("tab", { name: "SQL 1" });
-    await expect(page.getByRole("tab", { name: "SQL 2" })).toBeVisible();
+    const first = page.getByRole("tab", { name: "Untitled 1" });
+    await expect(page.getByRole("tab", { name: "Untitled 2" })).toBeVisible();
     await first.click();
     const toolbarButton = page.getByRole("button", { name: "Run statement" });
     const divider = page.getByRole("separator", { name: "Resize SQL editor" });
@@ -118,14 +118,14 @@ test("Vim editing and query shortcuts work from the SQL context menu", async ({ 
 test("Vim Normal mode switches SQL tabs in both directions and keeps editor focus", async ({ page }) => {
     await openStory(page, "sql-editor--editor-tabs");
     const editor = page.getByRole("textbox");
-    await page.getByRole("tab", { name: "SQL 2" }).click();
+    await page.getByRole("tab", { name: "Untitled 2" }).click();
     await editor.fill("SELECT 2;");
     await page.getByRole("button", { name: "New SQL tab" }).click();
     await editor.fill("SELECT 3;");
     await editor.press("Shift+F10");
     await page.getByRole("menuitem", { name: "Enable Vim mode" }).click();
     const active = async (index: number) => {
-        await expect(page.getByRole("tab", { name: "SQL " + String(index), selected: true })).toBeInViewport();
+        await expect(page.getByRole("tab", { name: "Untitled " + String(index), selected: true })).toBeInViewport();
         await expect(editor).toBeFocused();
         await expect(page.getByText("--NORMAL--", { exact: true })).toBeVisible();
     };
@@ -320,7 +320,7 @@ test("Vim preference follows SQL tabs, reloads and other open windows", async ({
     const editor = page.getByRole("textbox");
     await editor.press("Shift+F10");
     await page.getByRole("menuitem", { name: "Enable Vim mode" }).click();
-    await page.getByRole("tab", { name: "SQL 2" }).click();
+    await page.getByRole("tab", { name: "Untitled 2" }).click();
     await expect(page.getByText("--NORMAL--", { exact: true })).toBeVisible();
     await page.reload();
     await expect(page.getByText("--NORMAL--", { exact: true })).toBeVisible();
@@ -337,17 +337,27 @@ test("Vim preference follows SQL tabs, reloads and other open windows", async ({
 
 test("SQL tab names size to their labels and background actions keep the selected draft", async ({ page }) => {
     await openStory(page, "sql-editor--editor-tabs");
-    const first = page.getByRole("tab", { name: "SQL 1" });
-    const second = page.getByRole("tab", { name: "SQL 2" });
+    const first = page.getByRole("tab", { name: "Untitled 1" });
+    const second = page.getByRole("tab", { name: "Untitled 2" });
     await expect(first).toHaveAttribute("aria-selected", "true");
     await expect(second).toBeVisible();
     await first.click();
     const width = (name: string) =>
         page.getByRole("tab", { name, exact: true }).evaluate((el) => el.getBoundingClientRect().width);
-    const original = await width("SQL 2");
+    const original = await width("Untitled 2");
+    const tab = second.locator("..");
+    const background = () => tab.evaluate((el) => getComputedStyle(el).backgroundColor);
+    await expect(tab).toHaveCSS("border-right-width", "1px");
+    const idle = await background();
+    await second.hover();
+    const hovered = await background();
+    expect(hovered).not.toBe(idle);
+    await page.getByRole("button", { name: "Close Untitled 2" }).hover();
+    expect(await background()).toBe(hovered);
+    expect(await width("Untitled 2")).toBe(original);
     await second.click({ button: "right" });
-    const menu = page.getByRole("menu", { name: "SQL 2 actions" });
-    await expect(menu.getByRole("menuitem")).toHaveCount(4);
+    const menu = page.getByRole("menu", { name: "Untitled 2 actions" });
+    await expect(menu.getByRole("menuitem")).toHaveCount(5);
     await capture(page, "editor-tab-menu.png");
     await menu.getByRole("menuitem", { name: "Rename tab" }).click();
     const input = page.getByRole("textbox", { name: "Tab name" });
@@ -367,18 +377,23 @@ test("SQL tab names size to their labels and background actions keep the selecte
     await close.click();
     await expect(first).toBeFocused();
     await expect(page.getByRole("tab", { name: "Q", exact: true })).toHaveCount(0);
+    const history = page.getByRole("button", { name: "Recently closed SQL tabs" });
+    await history.click();
+    await page.getByRole("menuitem", { name: "Q", exact: true }).click();
+    await expect(page.getByRole("tab", { name: "Q", exact: true })).toBeFocused();
+    await expect(history).toBeDisabled();
 });
 test.describe("touch SQL tabs", () => {
     test.use({ hasTouch: true });
     test("exposes a close target without hover", async ({ page }) => {
         await openStory(page, "sql-editor--editor-tabs");
-        await expect(page.getByRole("tab", { name: "SQL 2" })).toBeVisible();
-        const close = page.getByRole("button", { name: "Close SQL 2" });
+        await expect(page.getByRole("tab", { name: "Untitled 2" })).toBeVisible();
+        const close = page.getByRole("button", { name: "Close Untitled 2" });
         await expect(close).toHaveCSS("opacity", "1");
         await expect(close).toHaveCSS("width", "44px");
         await close.tap();
-        await expect(page.getByRole("tab", { name: "SQL 2" })).toHaveCount(0);
-        await expect(page.getByRole("tab", { name: "SQL 1" })).toHaveAttribute("aria-selected", "true");
+        await expect(page.getByRole("tab", { name: "Untitled 2" })).toHaveCount(0);
+        await expect(page.getByRole("tab", { name: "Untitled 1" })).toHaveAttribute("aria-selected", "true");
     });
 });
 test("modal opens, closes and reopens", async ({ page }) => {

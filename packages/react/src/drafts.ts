@@ -4,42 +4,63 @@ export interface DraftOptions {
     onSqlChange?: (databaseId: string, global: false, sql: string) => void;
 }
 
+interface TabDraft {
+    id: number;
+    sql: string;
+    name?: string;
+}
+export interface ClosedTab extends TabDraft {
+    closedAt: number;
+}
 export interface TabDrafts {
     activeTab: number;
-    tabs: { id: number; sql: string; name?: string }[];
+    tabs: TabDraft[];
+    closed?: ClosedTab[];
 }
+export const historyLifetime = 24 * 60 * 60 * 1000;
+export function recentTabs(closed: ClosedTab[]) {
+    const now = Date.now();
+    return closed.filter((t) => t.closedAt <= now && t.closedAt > now - historyLifetime).slice(0, 20);
+}
+
 type SavedDraft = string | TabDrafts;
-function isTabDrafts(value: unknown): value is TabDrafts {
+function isDraft(tab: unknown): tab is TabDraft {
+    return (
+        !!tab &&
+        typeof tab === "object" &&
+        "id" in tab &&
+        typeof tab.id === "number" &&
+        Number.isSafeInteger(tab.id) &&
+        tab.id > 0 &&
+        "sql" in tab &&
+        typeof tab.sql === "string" &&
+        (!("name" in tab) || typeof tab.name === "string")
+    );
+}
+function parseDrafts(value: unknown): TabDrafts | undefined {
     if (
         !value ||
         typeof value !== "object" ||
         !("tabs" in value) ||
         !Array.isArray(value.tabs) ||
-        !("activeTab" in value)
+        !("activeTab" in value) ||
+        typeof value.activeTab !== "number"
     )
-        return false;
+        return;
     const ids = new Set<number>();
-    return (
-        value.tabs.every((tab: unknown) => {
-            if (
-                !tab ||
-                typeof tab !== "object" ||
-                !("id" in tab) ||
-                typeof tab.id !== "number" ||
-                !Number.isSafeInteger(tab.id) ||
-                tab.id < 1 ||
-                ids.has(tab.id) ||
-                !("sql" in tab) ||
-                typeof tab.sql !== "string" ||
-                ("name" in tab && typeof tab.name !== "string")
-            )
-                return false;
-            ids.add(tab.id);
-            return true;
-        }) &&
-        typeof value.activeTab === "number" &&
-        ids.has(value.activeTab)
-    );
+    const valid = (tab: unknown): tab is TabDraft => {
+        if (!isDraft(tab) || ids.has(tab.id)) return false;
+        ids.add(tab.id);
+        return true;
+    };
+    if (!value.tabs.every(valid) || !ids.has(value.activeTab)) return;
+    const closed =
+        "closed" in value && Array.isArray(value.closed)
+            ? value.closed.filter(
+                  (t: unknown): t is ClosedTab => valid(t) && "closedAt" in t && typeof t.closedAt === "number",
+              )
+            : [];
+    return { activeTab: value.activeTab, tabs: value.tabs, closed };
 }
 export function createDrafts(initialSql: string, options: DraftOptions) {
     const memory = new Map<string, SavedDraft>();
@@ -52,8 +73,10 @@ export function createDrafts(initialSql: string, options: DraftOptions) {
             try {
                 const value: unknown = JSON.parse(window.localStorage.getItem(options.draftStorageKey) ?? "{}");
                 if (value && typeof value === "object" && !Array.isArray(value))
-                    for (const [key, sql] of Object.entries(value))
-                        if (typeof sql === "string" || isTabDrafts(sql)) drafts.set(key, sql);
+                    for (const [key, sql] of Object.entries(value)) {
+                        const saved = typeof sql === "string" ? sql : parseDrafts(sql);
+                        if (saved !== undefined) drafts.set(key, saved);
+                    }
             } catch {
                 /* Storage may be unavailable in embedded browsers. */
             }
@@ -67,7 +90,16 @@ export function createDrafts(initialSql: string, options: DraftOptions) {
                 window.localStorage.setItem(options.draftStorageKey, JSON.stringify(Object.fromEntries(drafts)));
             else window.localStorage.removeItem(options.draftStorageKey);
         } catch {
-            /* Keep the in-memory draft when storage is full or disabled. */
+            // Give open drafts priority if history pushes the host over its quota.
+            const open = new Map(drafts);
+            let trimmed = false;
+            for (const [profile, saved] of drafts) {
+                if (typeof saved === "object" && saved.closed?.length) {
+                    open.set(profile, { activeTab: saved.activeTab, tabs: saved.tabs });
+                    trimmed = true;
+                }
+            }
+            if (trimmed) write(open);
         }
     }
     function flush() {
@@ -95,7 +127,9 @@ export function createDrafts(initialSql: string, options: DraftOptions) {
         },
         loadTabs(profile: string): TabDrafts {
             const saved = memory.get(profile) ?? read().get(profile);
-            return typeof saved === "object" ? saved : { activeTab: 1, tabs: [{ id: 1, sql: saved ?? initialSql }] };
+            return typeof saved === "object"
+                ? { ...saved, closed: recentTabs(saved.closed ?? []) }
+                : { activeTab: 1, tabs: [{ id: 1, sql: saved ?? initialSql }] };
         },
         change(profile: string, sql: string, saved: SavedDraft = sql, edited = true) {
             memory.set(profile, saved);
@@ -106,10 +140,21 @@ export function createDrafts(initialSql: string, options: DraftOptions) {
         prune(profiles: readonly { name: string }[]) {
             if (!options.draftStorageKey) return;
             const drafts = read();
-            const size = drafts.size;
+            let changed = false;
             const names = new Set(profiles.map((p) => p.name));
-            for (const profile of drafts.keys()) if (!names.has(profile)) drafts.delete(profile);
-            if (size !== drafts.size) write(drafts);
+            for (const [profile, saved] of drafts) {
+                if (!names.has(profile)) {
+                    drafts.delete(profile);
+                    changed = true;
+                } else if (typeof saved === "object" && saved.closed) {
+                    const recent = recentTabs(saved.closed);
+                    if (recent.length !== saved.closed.length) {
+                        saved.closed = recent;
+                        changed = true;
+                    }
+                }
+            }
+            if (changed) write(drafts);
         },
     };
 }

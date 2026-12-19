@@ -47,6 +47,12 @@ A database can expose a catalog without supporting schemas. The [sidebar](packag
 
 The selector controls browsing. SQL qualification uses the object's own metadata. When adding a driver, also check the SQL dialect assumptions in identifier quoting, completion, formatting, and generated scripts.
 
+## SQL tab recovery
+
+The [React store](packages/react/src/store.ts) keeps the 20 most recently closed SQL tabs per profile for up to 24 hours. Reopening restores the draft and title in a fresh editor without executing SQL. Data views, results, and query handles stay out of history.
+
+[Draft storage](packages/react/src/drafts.ts) keeps history in memory unless the host supplies a `draftStorageKey`, which enables browser local storage alongside open drafts. SQL text may contain sensitive data. Expired entries are excluded on load and reopen, removed by a timer for the active profile, and pruned from storage on explorer startup.
+
 ## Where to make a change
 
 - **Database behavior** belongs in the driver. For example, [catalog.ts](packages/driver-postgres/src/catalog.ts) determines which PostgreSQL objects are visible to the connected role.

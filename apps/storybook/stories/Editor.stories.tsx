@@ -14,6 +14,6 @@ export const EditorTabs: Story = {
     play: async ({ canvas }) => {
         await waitFor(async () => expect(canvas.getByRole("button", { name: "Run all" })).toBeEnabled());
         await userEvent.click(canvas.getByRole("button", { name: "New SQL tab" }));
-        await userEvent.click(canvas.getByRole("tab", { name: "SQL 1" }));
+        await userEvent.click(canvas.getByRole("tab", { name: "Untitled 1" }));
     },
 };

@@ -3,6 +3,7 @@ import {
     ArrowUp,
     ArrowUpDown,
     Keyboard,
+    History,
     Database,
     X,
     ChevronLeft,
@@ -51,3 +52,4 @@ export const ArrowUpIcon = icon("ArrowUpIcon", ArrowUp);
 export const ArrowUpDownIcon = icon("ArrowUpDownIcon", ArrowUpDown);
 export const KeyboardIcon = icon("KeyboardIcon", Keyboard);
 export const PlusIcon = icon("PlusIcon", Plus);
+export const HistoryIcon = icon("HistoryIcon", History);

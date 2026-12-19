@@ -17,12 +17,14 @@ export interface MenuAction<T> {
 
 export function ActionMenu<const T extends string>({
     point,
+    trigger,
     actions,
     label,
     onClose,
     onPick,
 }: {
     point: MenuPoint;
+    trigger?: HTMLElement | null;
     actions: MenuAction<T>[];
     label: string;
     onClose: () => void;
@@ -40,19 +42,24 @@ export function ActionMenu<const T extends string>({
     }, [point]);
     useEffect(() => {
         const outside = (event: Event) => {
+            if (event.type === "pointerdown" && event.target instanceof Node && trigger?.contains(event.target)) return;
             if (!(event.target instanceof Node) || !menu.current?.contains(event.target)) onClose();
         };
         document.addEventListener("pointerdown", outside, true);
-        document.addEventListener("scroll", outside, true);
+        // Let pending scroll events from revealing the active tab finish before dismissing a new menu.
+        const frame = window.requestAnimationFrame(() => {
+            document.addEventListener("scroll", outside, true);
+        });
         window.addEventListener("resize", onClose);
         window.addEventListener("blur", onClose);
         return () => {
             document.removeEventListener("pointerdown", outside, true);
+            window.cancelAnimationFrame(frame);
             document.removeEventListener("scroll", outside, true);
             window.removeEventListener("resize", onClose);
             window.removeEventListener("blur", onClose);
         };
-    }, [onClose]);
+    }, [onClose, trigger]);
     return (
         <div
             ref={menu}

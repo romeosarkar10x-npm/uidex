@@ -161,7 +161,7 @@ describe("DatabaseExplorer", () => {
 
         const scroll = screen.getByRole("region", { name: "Scrollable result rows" });
         fireEvent.scroll(scroll, { target: { scrollTop: 480, scrollLeft: 25 } });
-        fireEvent.click(screen.getByRole("tab", { name: "SQL 1" }));
+        fireEvent.click(screen.getByRole("tab", { name: "Untitled 1" }));
         const restored = EditorView.findFromDOM(screen.getByRole("textbox"));
         if (!restored) throw new Error("Missing restored SQL editor");
         expect(restored.state.doc.toString()).toBe("select 42;");
@@ -177,8 +177,41 @@ describe("DatabaseExplorer", () => {
         expect(screen.queryByRole("button", { name: /^(Show SQL|Open as SQL|Open another view|Stop)$/ })).toBeNull();
         expect(screen.queryByText(sql)).toBeNull();
         expect(screen.getByRole("region", { name: "Scrollable result rows" }).scrollLeft).toBe(25);
+        fireEvent.click(screen.getByRole("button", { name: "New SQL tab" }));
+        expect(screen.getByRole("tab", { name: "Untitled 2", selected: true })).toBeTruthy();
         root.unmount();
         f.client.dispose();
+    });
+
+    it("limits recovery to 20 SQL drafts per profile and expires them after a day", async () => {
+        const f = fixture(["local", "other"]);
+        const { e, cleanup: stop } = await started(f);
+        vi.useFakeTimers();
+        try {
+            const data = e.browseData({ schema: "sales", table: "Order Events" });
+            if (data === undefined) throw new Error("Missing data view");
+            e.closeTab(data);
+            expect(e.store.getState().closed).toEqual([]);
+            for (let i = 1; i <= 21; i++) e.addTab("select " + String(i));
+            e.closeOtherTabs(1);
+            expect(e.store.getState().closed).toHaveLength(20);
+            expect(e.store.getState().closed.at(-1)?.sql).toBe("select 2");
+            await e.connect("other", "readOnly");
+            expect(e.store.getState().closed).toEqual([]);
+            await e.connect("local", "readOnly");
+            e.reopenTab();
+            expect(e.store.getState().draft).toBe("select 21");
+            vi.advanceTimersByTime(86400000 - 1);
+            expect(e.store.getState().closed).toHaveLength(19);
+            vi.advanceTimersByTime(1);
+            expect(e.store.getState().closed).toEqual([]);
+            e.reopenTab();
+            expect(e.store.getState().tabs).toHaveLength(2);
+        } finally {
+            stop();
+            f.client.dispose();
+            vi.useRealTimers();
+        }
     });
 
     it("keeps a background query with its editor and restores profile tabs after remounting", async () => {
@@ -199,22 +232,22 @@ describe("DatabaseExplorer", () => {
         });
         fireEvent.contextMenu(screen.getByRole("button", { name: "Order Events" }));
         fireEvent.click(screen.getByRole("menuitem", { name: "Open SQL in new tab" }));
-        expect(screen.getByRole("tab", { name: "SQL 2", selected: true })).toBeTruthy();
-        const runningTab = screen.getByRole("tab", { name: "SQL 1" });
+        expect(screen.getByRole("tab", { name: "Untitled 2", selected: true })).toBeTruthy();
+        const runningTab = screen.getByRole("tab", { name: "Untitled 1" });
         fireEvent.contextMenu(runningTab);
         expect(screen.getByRole("menuitem", { name: "Close tab" }).hasAttribute("disabled")).toBe(true);
         fireEvent.click(screen.getByRole("menuitem", { name: "Rename tab" }));
         const rename = screen.getByRole("textbox", { name: "Tab name" });
         fireEvent.change(rename, { target: { value: "Invoices" } });
         fireEvent.keyDown(rename, { key: "Enter" });
-        expect(screen.getByRole("tab", { name: "SQL 2", selected: true })).toBeTruthy();
+        expect(screen.getByRole("tab", { name: "Untitled 2", selected: true })).toBeTruthy();
         expect(screen.getByText("Invoices is using this connection.")).toBeTruthy();
         fireEvent.keyDown(runningTab, { key: "F10", shiftKey: true });
         fireEvent.click(screen.getByRole("menuitem", { name: "New tab" }));
-        fireEvent.contextMenu(screen.getByRole("tab", { name: "SQL 2" }));
+        fireEvent.contextMenu(screen.getByRole("tab", { name: "Untitled 2" }));
         fireEvent.click(screen.getByRole("menuitem", { name: "Close other tabs" }));
-        expect(screen.queryByRole("tab", { name: "SQL 3" })).toBeNull();
-        expect(screen.getByRole("tab", { name: "SQL 2", selected: true })).toBeTruthy();
+        expect(screen.queryByRole("tab", { name: "Untitled 3" })).toBeNull();
+        expect(screen.getByRole("tab", { name: "Untitled 2", selected: true })).toBeTruthy();
         expect(screen.getByRole("button", { name: "Close Invoices" }).hasAttribute("disabled")).toBe(true);
         fireEvent.click(screen.getByRole("button", { name: "Order Events" }));
         expect(screen.getByRole("button", { name: "Run all" }).hasAttribute("disabled")).toBe(true);
@@ -223,7 +256,7 @@ describe("DatabaseExplorer", () => {
             expect(screen.getByRole("button", { name: "Run all" }).hasAttribute("disabled")).toBe(false);
         });
         expect(screen.queryByRole("grid")).toBeNull();
-        fireEvent.keyDown(screen.getByRole("tab", { name: "SQL 2" }), { key: "Home" });
+        fireEvent.keyDown(screen.getByRole("tab", { name: "Untitled 2" }), { key: "Home" });
         expect(screen.getByRole("textbox").textContent).toBe("select 1");
         expect(screen.getByRole("grid")).toBeTruthy();
         root.unmount();
@@ -232,16 +265,25 @@ describe("DatabaseExplorer", () => {
         render(<DatabaseExplorer client={second.client} draftStorageKey={key} />);
         await screen.findByRole("button", { name: "Order Events" });
         expect(screen.getByRole("tab", { selected: true }).textContent).toBe("Invoices");
-        fireEvent.click(screen.getByRole("tab", { name: "SQL 2" }));
+        fireEvent.click(screen.getByRole("tab", { name: "Untitled 2" }));
         expect(screen.getByRole("textbox").textContent).toContain('"sales"."Order Events"');
-        fireEvent.click(screen.getByRole("button", { name: "Close SQL 2" }));
+        fireEvent.click(screen.getByRole("button", { name: "Close Untitled 2" }));
         expect(screen.getByRole("tab", { name: "Invoices", selected: true })).toBe(document.activeElement);
-        expect(screen.queryByRole("tab", { name: "SQL 2" })).toBeNull();
+        expect(screen.queryByRole("tab", { name: "Untitled 2" })).toBeNull();
         fireEvent.keyDown(screen.getByRole("tab", { name: "Invoices" }), { key: "Delete" });
         expect(screen.getAllByRole("tab")).toHaveLength(1);
         expect(EditorView.findFromDOM(screen.getByRole("textbox"))?.state.doc.length).toBe(0);
         expect(screen.getByRole("tab", { selected: true })).toBe(document.activeElement);
         expect(second.calls.filter(({ method }) => method === "connection.open")).toHaveLength(1);
+        fireEvent.contextMenu(screen.getByRole("tab", { selected: true }));
+        fireEvent.click(screen.getByRole("menuitem", { name: "Reopen closed tab" }));
+        expect(screen.getByRole("tab", { name: "Invoices", selected: true })).toBe(document.activeElement);
+        expect(screen.getByRole("textbox").textContent).toBe("select 1");
+        fireEvent.click(screen.getByRole("button", { name: "Recently closed SQL tabs" }));
+        expect(screen.getByRole("menuitem", { name: "Untitled 3" })).toBeTruthy();
+        fireEvent.click(screen.getByRole("menuitem", { name: "Untitled 2" }));
+        expect(screen.getByRole("textbox").textContent).toContain('"sales"."Order Events"');
+        expect(second.calls.some(({ method }) => method === "query.execute")).toBe(false);
         second.client.dispose();
         vi.unstubAllGlobals();
     });
@@ -392,7 +434,7 @@ describe("DatabaseExplorer", () => {
             await Promise.resolve();
         });
         expect(EditorView.findFromDOM(screen.getByRole("textbox"))?.state.doc.toString()).toBe("");
-        fireEvent.click(screen.getByRole("tab", { name: "SQL 1" }));
+        fireEvent.click(screen.getByRole("tab", { name: "Untitled 1" }));
         expect(EditorView.findFromDOM(screen.getByRole("textbox"))?.state.doc.toString()).toBe("new first\nsecond");
         vi.restoreAllMocks();
         f.client.dispose();

@@ -36,3 +36,32 @@ test("saves the last edit on debounce or close, restores per profile, and remove
     restored.flush();
     expect(window.localStorage.getItem("drafts")).toBeNull();
 });
+
+test("prunes expired history on startup and keeps open drafts when storage is tight", () => {
+    const now = Date.now();
+    const tabs = [{ id: 1, sql: "open" }];
+    const closed = [
+        { id: 2, sql: "recent", closedAt: now },
+        { id: 3, sql: "expired", closedAt: now - 86400000 },
+    ];
+    let stored = JSON.stringify({ books: { activeTab: 1, tabs, closed } });
+    let full = false;
+    vi.stubGlobal("localStorage", {
+        getItem: () => stored,
+        setItem: (_key: string, value: string) => {
+            if (full && value.includes("recent")) throw new Error("quota");
+            stored = value;
+        },
+    });
+    const options = { draftStorageKey: "drafts" };
+    const drafts = createDrafts("", options);
+    drafts.prune([{ name: "books" }]);
+    expect(stored).not.toContain("expired");
+    const saved = drafts.loadTabs("books");
+    expect(saved.closed).toEqual([closed[0]]);
+    full = true;
+    drafts.change("books", "edited", { ...saved, tabs: [{ id: 1, sql: "edited" }] });
+    drafts.flush();
+    expect(createDrafts("", options).load("books")).toBe("edited");
+    expect(drafts.loadTabs("books").closed).toEqual([closed[0]]);
+});

@@ -3,7 +3,14 @@ import { useStore } from "zustand";
 import { CloseIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon } from "../icons.js";
 import { tabLabel, type Explorer } from "../store.js";
 import { ActionMenu, type MenuPoint } from "./ActionMenu.js";
-import { button, field, tableAction } from "./styles.js";
+import { ClosedTabsMenu } from "./ClosedTabsMenu.js";
+import { field } from "./styles.js";
+
+const tabButton =
+    "uidex:inline-flex uidex:items-center uidex:justify-center uidex:flex-none uidex:rounded-none uidex:border-0 uidex:bg-transparent uidex:[font:inherit] uidex:text-inherit uidex:cursor-pointer uidex:disabled:cursor-default uidex:disabled:opacity-50 uidex:p-0";
+const toolButton =
+    tabButton +
+    " uidex:size-[36px] uidex:pointer-coarse:size-[44px] uidex:enabled:hover:bg-accent/10 uidex:enabled:hover:text-accent";
 
 export interface SidebarToggleProps {
     visible: boolean;
@@ -25,6 +32,7 @@ export function SqlTabBar({
     const active = useStore(explorer.store, (s) => s.activeTab);
     const running = useStore(explorer.store, (s) => s.runningTab);
     const connecting = useStore(explorer.store, (s) => s.connecting);
+    const closed = useStore(explorer.store, (s) => s.closed);
     const tabNames = useStore(explorer.store, (s) => s.tabNames);
     const dataTabs = useStore(explorer.store, (s) => s.dataTabs);
     const names = { tabNames, dataTabs };
@@ -41,7 +49,7 @@ export function SqlTabBar({
         const button = document.getElementById(prefix + "-tab-" + String(active));
         const strip = button?.closest('[role="tablist"]');
         if (strip && strip.scrollWidth > strip.clientWidth)
-            button?.scrollIntoView({ block: "nearest", inline: "nearest" });
+            button?.parentElement?.scrollIntoView({ block: "nearest", inline: "nearest" });
         if (focusTab.current) {
             button?.focus();
             focusTab.current = false;
@@ -50,6 +58,10 @@ export function SqlTabBar({
     function add() {
         focusTab.current = true;
         explorer.addTab();
+    }
+    function reopen(id?: number) {
+        focusTab.current = true;
+        explorer.reopenTab(id);
     }
     function close(tab: number) {
         focusTab.current = true;
@@ -63,7 +75,7 @@ export function SqlTabBar({
             <button
                 type="button"
                 ref={sidebar.toggleRef}
-                className={`${button} uidex:relative uidex:z-4 uidex:flex-none uidex:ml-[10px] uidex:mr-[4px]`}
+                className={`${toolButton} uidex:relative uidex:z-4 uidex:mx-1`}
                 aria-expanded={sidebar.visible}
                 aria-label={sidebar.visible ? "Hide tables" : "Show tables"}
                 data-uidex-tip={sidebar.visible ? "Hide tables" : "Show tables"}
@@ -77,7 +89,7 @@ export function SqlTabBar({
                 }}
                 role="tablist"
                 aria-label="Workspace tabs"
-                className="uidex:flex uidex:h-full uidex:min-w-0 uidex:items-stretch uidex:overflow-x-auto"
+                className="uidex:flex uidex:h-full uidex:min-w-0 uidex:items-stretch uidex:overflow-x-auto uidex:[border-left:1px_solid_var(--uidex-color-line)]"
             >
                 {tabs.map((tab, index) => {
                     const name = tabLabel(names, tab);
@@ -85,7 +97,7 @@ export function SqlTabBar({
                         <div
                             key={tab}
                             role="presentation"
-                            className={`uidex:group uidex:relative uidex:flex uidex:flex-none uidex:items-center ${tab === active ? "uidex:bg-surface uidex:shadow-[inset_0_-3px_var(--uidex-color-accent)]" : ""}`}
+                            className={`uidex:relative uidex:flex uidex:flex-none uidex:items-center uidex:[border-right:1px_solid_var(--uidex-color-line)] uidex:motion-safe:transition-colors uidex:motion-safe:duration-100 ${tab === active ? "uidex:bg-surface uidex:text-accent uidex:shadow-[inset_0_-3px_var(--uidex-color-accent)]" : "uidex:text-muted uidex:hover:bg-accent/10 uidex:hover:text-ink"}`}
                             onContextMenu={(event) => {
                                 if (renaming === tab) return;
                                 event.preventDefault();
@@ -101,8 +113,7 @@ export function SqlTabBar({
                                 aria-controls={prefix + "-panel"}
                                 aria-haspopup="menu"
                                 aria-expanded={menu?.tab === tab}
-                                data-uidex-tip={name}
-                                className={`${tableAction} uidex:h-full uidex:max-w-[min(32ch,50vw)] uidex:pl-4 uidex:pr-1 uidex:aria-selected:font-semibold`}
+                                className={`${tabButton} uidex:h-full uidex:max-w-[min(32ch,50vw)] uidex:pl-3 uidex:pr-1 uidex:font-medium`}
                                 onClick={() => {
                                     explorer.selectTab(tab);
                                 }}
@@ -131,12 +142,14 @@ export function SqlTabBar({
                                     document.getElementById(tabId(id))?.focus();
                                 }}
                             >
-                                <span className="uidex:truncate">{name}</span>
+                                <span data-uidex-tip="" className="uidex:truncate">
+                                    {name}
+                                </span>
                             </button>
                             <button
                                 type="button"
                                 tabIndex={tab === active ? 0 : -1}
-                                className={`${tableAction} uidex:h-[32px] uidex:w-[28px] uidex:p-1 uidex:[@media(hover:hover)_and_(pointer:fine)]:opacity-0 uidex:group-hover:opacity-100 uidex:group-focus-within:opacity-100 uidex:pointer-coarse:h-[44px] uidex:pointer-coarse:w-[44px]`}
+                                className={`${tabButton} uidex:size-[28px] uidex:mr-1 uidex:enabled:hover:bg-ink/10 uidex:enabled:hover:text-ink uidex:pointer-coarse:h-[44px] uidex:pointer-coarse:w-[44px]`}
                                 aria-label={`Close ${name}`}
                                 data-uidex-tip={`Close ${name}`}
                                 disabled={connecting || tab === running}
@@ -176,7 +189,7 @@ export function SqlTabBar({
             </div>
             <button
                 type="button"
-                className={tableAction}
+                className={toolButton}
                 disabled={connecting || sidebar.floating}
                 aria-label="New SQL tab"
                 data-uidex-tip="New SQL tab"
@@ -184,6 +197,13 @@ export function SqlTabBar({
             >
                 <PlusIcon />
             </button>
+            <ClosedTabsMenu
+                key={closed.length ? "history" : "empty"}
+                closed={closed}
+                disabled={connecting || sidebar.floating}
+                onReopen={reopen}
+                className={toolButton}
+            />
             {menu && tabs.includes(menu.tab) && (
                 <ActionMenu
                     point={menu.point}
@@ -197,6 +217,7 @@ export function SqlTabBar({
                             disabled: connecting || !tabs.some((id) => id !== menu.tab && id !== running),
                         },
                         { value: "new", label: "New tab", divider: true, disabled: connecting },
+                        { value: "reopen", label: "Reopen closed tab", disabled: connecting || !closed.length },
                     ]}
                     onClose={() => {
                         setMenu(null);
@@ -213,6 +234,9 @@ export function SqlTabBar({
                             case "others":
                                 focusTab.current = true;
                                 explorer.closeOtherTabs(menu.tab);
+                                break;
+                            case "reopen":
+                                reopen();
                                 break;
                             case "new":
                                 add();
