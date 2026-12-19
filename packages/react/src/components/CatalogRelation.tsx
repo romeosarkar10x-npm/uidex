@@ -33,7 +33,7 @@ export function CatalogRelation({
     return (
         <div data-component="CatalogRelation">
             <button
-                className="uidex:flex uidex:items-center uidex:w-full uidex:min-h-[24px] uidex:gap-1 uidex:px-1 uidex:py-0 uidex:rounded-none uidex:border-0 uidex:bg-transparent uidex:font-code uidex:text-[13px] uidex:leading-[18px] uidex:text-ink uidex:hover:bg-[#dcebe7] uidex:hover:text-accent uidex:aria-expanded:text-accent uidex:cursor-pointer"
+                className="uidex:flex uidex:items-center uidex:w-full uidex:min-h-[26px] uidex:gap-1 uidex:px-1 uidex:py-0 uidex:rounded-none uidex:border-0 uidex:bg-transparent uidex:font-code uidex:text-[13px] uidex:leading-[18px] uidex:text-ink uidex:hover:bg-[#dcebe7] uidex:hover:text-accent uidex:aria-expanded:text-accent uidex:cursor-pointer"
                 type="button"
                 data-uidex-tip={name}
                 aria-expanded={open}
@@ -90,7 +90,7 @@ export function CatalogRelation({
                     >
                         {cols.map((c) => (
                             <li
-                                className="uidex:flex uidex:items-center uidex:min-h-[24px] uidex:gap-[4px] uidex:font-code uidex:text-[13px] uidex:leading-[18px]"
+                                className="uidex:flex uidex:items-center uidex:min-h-[26px] uidex:gap-[4px] uidex:font-code uidex:text-[13px] uidex:leading-[18px]"
                                 key={c.column}
                                 data-uidex-tip={[
                                     c.column,
