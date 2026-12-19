@@ -24,8 +24,10 @@ test("dispatch across tabs, take over the worker and reopen from OPFS", async ({
     const train = await dispatches.first().getByText(/^SY-/).innerText();
     await second.close();
     const reopened = await context.newPage();
+    const reopenPool = reopened.waitForEvent("console", (message) => message.text().includes("Opening OPFS pool"));
     await reopened.goto("/");
     await expect(reopened.getByText(train)).toBeVisible({ timeout: 10000 });
+    expect((await reopenPool).text()).toContain('"target":100,"hasVersion":true');
 });
 
 test("SQL writes refresh the board", async ({ page }) => {
@@ -82,4 +84,29 @@ test("narrow dark board with reduced motion", async ({ page }) => {
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
         await expect(page.locator("animateMotion").locator("..")).toBeHidden();
     }
+});
+
+test("an interrupted first open still has enough handles to initialize PostgreSQL", async ({ page }) => {
+    // Create only AHP's initial metadata, before the first pool allocation.
+    await page.route("**/empty", (route) => route.fulfill({ contentType: "text/html", body: "<html></html>" }));
+    await page.goto("/empty");
+    await page.evaluate(async () => {
+        const root = await navigator.storage.getDirectory();
+        const directory = await root.getDirectoryHandle("uidex-switchyard", { create: true });
+        const file = await directory.getFileHandle("state.txt", { create: true });
+        const writer = await file.createWritable();
+        await writer.write(
+            JSON.stringify({
+                root: { type: "directory", lastModified: Date.now(), mode: 16384, children: {} },
+                pool: [],
+            }) + "\n",
+        );
+        await writer.close();
+    });
+    const opening = page.waitForEvent("console", (message) => message.text().includes("Opening OPFS pool"));
+    const ready = page.waitForEvent("console", (message) => message.text().includes("Leader ready"));
+    await page.goto("/");
+    await expect(page.getByText("SY-1012")).toBeVisible({ timeout: 15000 });
+    expect((await opening).text()).toContain('"requested":100,"target":1000,"hasVersion":false');
+    expect((await ready).text()).toContain('"free":100}');
 });

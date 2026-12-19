@@ -10,16 +10,20 @@ void worker({
         class LoggedFilesystem extends OpfsAhpFS {
             override async maintainPool(size?: number) {
                 const before = this.state.pool.length;
-                const target = size ?? this.maintainedPoolSize;
-                if (size !== undefined) log("Opening OPFS pool", { before, target });
+                // An interrupted first open can leave AHP metadata without a PostgreSQL
+                // cluster. PGlite then requests the smaller reopen pool even though
+                // it still needs to copy the entire initdb output into PGDATA.
+                const opening = size !== undefined;
+                const hasVersion = this.state.root.children["PG_VERSION"]?.type === "file";
+                const target = opening && !hasVersion ? this.initialPoolSize : (size ?? this.maintainedPoolSize);
+                if (opening) log("Opening OPFS pool", { before, requested: size, target, hasVersion });
                 try {
-                    await super.maintainPool(size);
+                    await super.maintainPool(target);
                 } catch (error) {
                     log("Pool maintenance failed", { before, target, free: this.state.pool.length }, error);
                     throw error;
                 }
-                if (size !== undefined || before === 0)
-                    log("OPFS pool ready", { before, target, free: this.state.pool.length });
+                if (opening || before === 0) log("OPFS pool ready", { before, target, free: this.state.pool.length });
             }
         }
         const fs = new LoggedFilesystem("uidex-switchyard");
