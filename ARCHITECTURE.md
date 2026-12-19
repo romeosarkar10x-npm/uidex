@@ -1,0 +1,66 @@
+# UIDEX architecture
+
+UIDEX embeds a database explorer in a host application. The host supplies a client session for each mounted explorer. React owns the workspace, the server manages the active connection, and a driver talks to the database. PostgreSQL is the current driver.
+
+This guide describes the implementation. See [PLAN.md](PLAN.md) for the roadmap and [AGENTS.md](AGENTS.md) for contributor instructions.
+
+## Follow a request
+
+```text
+DatabaseExplorer → explorer store → DatabaseClient
+                                         ↕ Transport
+                                    attachDispatcher → DriverConnection → PostgreSQL
+```
+
+The [protocol](packages/protocol/src/rpc.ts) defines the RPC methods, parameters, results, errors, and capabilities shared by both ends. The [transport interface](packages/protocol/src/transport.ts) carries messages and close events. It has no database operations of its own.
+
+1. The host passes a [DatabaseClient](packages/client/src/index.ts) to [DatabaseExplorer](packages/react/src/components/DatabaseExplorer.tsx). Each mount creates an [explorer store](packages/react/src/store.ts) for its tabs, drafts, catalog, and results. The host owns the transport.
+2. The store calls `initialize` to negotiate a protocol version, then `profiles.list` to discover the profiles and access modes available to this peer. The client matches replies to requests and validates the returned data.
+3. On `connection.open`, the [dispatcher](packages/server/src/index.ts) resolves the requested profile and mode against the host's [access profiles](packages/server/src/driver.ts). It opens the driver connection and returns a connection ID, mode, and capabilities. Each peer has one active connection. A successful replacement closes the previous connection.
+4. The store uses those capabilities to load the catalog and enable interactions. Connection-scoped requests carry the connection ID. The dispatcher rejects IDs that do not belong to the active connection.
+5. For a single statement, `query.execute` returns a query ID. The store retrieves rows through `query.fetch`. Run all uses `query.scriptResult` for statement outcomes. The [PostgreSQL query implementation](packages/driver-postgres/src/queries.ts) manages execution, cancellation, and cleanup.
+
+## Connection capabilities
+
+A capability describes what the current connection supports. The host controls which profiles and modes a peer can open. Database permissions and server checks enforce access even when a client bypasses the UI.
+
+The [connection.open result](packages/protocol/src/rpc.ts) defines the capability type used by [DriverConnection](packages/server/src/driver.ts). The [PostgreSQL driver](packages/driver-postgres/src/index.ts) supplies the values. React reads them from the active connection. Treat an absent optional flag as unsupported.
+
+| Capability          | What it enables                                                        |
+| ------------------- | ---------------------------------------------------------------------- |
+| `catalog`           | Load tables, views, and columns with `catalog.list`.                   |
+| `schemas`           | Group objects by schema within a database and offer a schema selector. |
+| `routines`          | Load functions and procedures through `catalog.routines`.              |
+| `builtInCatalog`    | Load system objects separately for editor suggestions.                 |
+| `execute`           | Run statements and browse table data.                                  |
+| `scripts`           | Run multiple statements and retrieve their individual outcomes.        |
+| `syntaxDiagnostics` | Ask the driver to check SQL syntax.                                    |
+| `databaseTiming`    | Display database execution timing when returned.                       |
+
+### Example: schema selection
+
+A database can expose a catalog without supporting schemas. The [sidebar](packages/react/src/components/TableList.tsx) checks `capabilities.schemas` before showing the selector. [CatalogSchema](packages/react/src/components/CatalogSchema.tsx) groups objects by schema only when that capability is enabled.
+
+- With multiple schemas, **All schemas** is the default. Selecting one filters the sidebar and updates the count locally. It leaves the connection and SQL search path unchanged.
+- With one schema, the selector displays its name and is disabled. An empty catalog has no selector.
+- With `schemas` false or absent, the sidebar displays one list grouped by object kind. Flat drivers omit the optional `schema` field on columns and routines. [Generated SQL](packages/react/src/components/catalogScripts.ts) and [autocomplete](packages/react/src/sql.ts) then use unqualified names.
+
+The selector controls browsing. SQL qualification uses the object's own metadata. When adding a driver, also check the SQL dialect assumptions in identifier quoting, completion, formatting, and generated scripts.
+
+## Where to make a change
+
+- **Database behavior** belongs in the driver. For example, [catalog.ts](packages/driver-postgres/src/catalog.ts) determines which PostgreSQL objects are visible to the connected role.
+- **Shared behavior** belongs in the protocol and client/server pair. For a new RPC method, update the protocol schemas, client result decoder, dispatcher handler, driver interface, and implementation together.
+- **Workspace behavior** belongs in the [React store](packages/react/src/store.ts) and [components](packages/react/src/components). Keep per-connection state separate from per-tab state. Check the [public exports](packages/react/src/index.ts) before changing an embedding API.
+- **Host integration** belongs in the relevant app. [Web](apps/web/README.md) and [playground](apps/playground/README.md) use [WebSockets](packages/transport-ws). [Desktop](apps/desktop/README.md) uses an [Electron bridge](packages/transport-electron). [Storybook](apps/storybook/README.md) uses an [in-memory transport](packages/transport-memory) with [fixture responses](apps/storybook/stories/fixture.ts).
+
+## Verify a capability change
+
+Trace the flag from the driver through the protocol to its consumers. Test enabled, disabled, and omitted values. Update fixtures to advertise the features each example uses.
+
+| Command              | Coverage                                                                                       |
+| -------------------- | ---------------------------------------------------------------------------------------------- |
+| `pnpm typecheck`     | Shared types across packages and hosts                                                         |
+| `pnpm test`          | Unit and component behavior, including [explorer tests](packages/react/test/explorer.test.tsx) |
+| `pnpm test:postgres` | Real driver and RPC behavior against disposable PostgreSQL instances using Docker              |
+| `pnpm test:visual`   | Storybook interactions and screenshots at desktop and narrow widths                            |
