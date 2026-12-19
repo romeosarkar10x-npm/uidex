@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { ResultGrid } from "@uidex-kit/react";
+import { ResultGrid } from "../src/index.js";
 
 const meta = {
     title: "Results/Standalone grid",

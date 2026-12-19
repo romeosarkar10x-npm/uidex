@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { DatabaseClient } from "@uidex-kit/client";
-import { DatabaseDialog, DatabaseExplorer } from "@uidex-kit/react";
+import { DatabaseDialog, DatabaseExplorer } from "../src/index.js";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { userEvent, waitFor, expect } from "storybook/test";
 import { createFixture, queries } from "./fixture.js";

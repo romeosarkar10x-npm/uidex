@@ -30,7 +30,7 @@ Name the private pnpm workspace root `uidex-kit` because the package name `uidex
 | `packages/driver-postgres` | PostgreSQL connection lifecycle, catalog inspection, safe value encoding, query execution and cancellation. |
 | `packages/transport-memory`, `transport-ws`, `transport-electron` | Deliver the same messages in process, over a socket, or through a restricted Electron preload bridge. Give browser and Node bindings separate entry points. |
 | `packages/react` | Embeddable explorer, instance-scoped Zustand store, components, styles and colocated stories. React is a peer dependency. |
-| `apps/playground`, `apps/desktop`, `apps/storybook` | Private browser and Electron integration examples and a Storybook host. The examples use the public package exports. |
+| `apps/playground`, `apps/desktop` | Private browser and Electron integration examples use the public package exports. Storybook lives in `packages/react`. |
 
 ## Linting and formatting
 

@@ -1,1 +1,5 @@
-{ "extends": "../../tsconfig.base.json", "compilerOptions": { "jsx": "react-jsx" }, "include": ["src", "test"] }
+{
+    "extends": "../../tsconfig.base.json",
+    "compilerOptions": { "jsx": "react-jsx" },
+    "include": ["src", "test", ".storybook/**/*.ts", "stories", "playwright.config.ts"]
+}

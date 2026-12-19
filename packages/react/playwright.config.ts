@@ -1,7 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
-    testDir: "./visual",
+    testDir: "./test/visual",
     testMatch: "**/*.visual.ts",
     workers: 2,
     snapshotPathTemplate: "{testDir}/baselines/{projectName}/{arg}{ext}",
@@ -9,7 +9,7 @@ export default defineConfig({
         toHaveScreenshot: {
             // Allow minor Chromium text rasterization differences between Linux environments.
             maxDiffPixels: 50,
-            stylePath: "./visual/screenshot.css",
+            stylePath: "./test/visual/screenshot.css",
         },
     },
     reporter: [["list"], ["html", { open: "never" }]],
@@ -28,7 +28,8 @@ export default defineConfig({
         { name: "narrow", use: { viewport: { width: 375, height: 740 } } },
     ],
     webServer: {
-        command: "node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 6007 --strictPort",
+        command:
+            "node node_modules/vite/bin/vite.js preview --outDir storybook-static --host 127.0.0.1 --port 6007 --strictPort",
         url: "http://127.0.0.1:6007/index.json",
     },
 });

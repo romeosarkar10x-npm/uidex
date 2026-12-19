@@ -1,5 +1,0 @@
-{
-    "extends": "../../tsconfig.base.json",
-    "compilerOptions": { "jsx": "react-jsx", "types": ["vite/client", "node"], "noEmit": true },
-    "include": [".storybook/**/*.ts", "stories", "visual", "*.config.ts"]
-}

@@ -8,6 +8,7 @@ export default defineConfig(
         ".aws/**",
         ".codex/**",
         "**/dist/**",
+        "**/storybook-static/**",
         "**/coverage/**",
         "**/test-results/**",
         "**/playwright-report/**",
