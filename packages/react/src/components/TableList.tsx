@@ -17,12 +17,14 @@ export function TableList({ explorer, onOpenTab }: { explorer: Explorer; onOpenT
     const routines = useStore(explorer.store, (s) => s.routines);
     const routineError = useStore(explorer.store, (s) => s.routineError);
     const schemas = useMemo(() => groupCatalog(columns, routines), [columns, routines]);
-    const count = schemas.reduce((n, schema) => n + schema.objects.length, 0);
-    const mixed = schemas.some((s) => s.objects.some((o) => o.kind !== "table"));
+    const [schemaName, setSchemaName] = useState("");
+    const selected = schemas.length === 1 ? schemas[0] : schemas.find((schema) => schema.name === schemaName);
+    const visibleSchemas = selected ? [selected] : schemas;
+    const count = visibleSchemas.reduce((n, schema) => n + schema.objects.length, 0);
+    const mixed = visibleSchemas.some((s) => s.objects.some((o) => o.kind !== "table"));
     const noun = mixed ? "objects" : "tables";
-    const headings = schemas.some((s) => s.name !== "public");
     const query = filter.trim().toLowerCase();
-    const groups = schemas
+    const groups = visibleSchemas
         .map((schema) => ({
             ...schema,
             objects: schema.objects.filter((o) => (schema.name + "." + o.name).toLowerCase().includes(query)),
@@ -90,7 +92,7 @@ export function TableList({ explorer, onOpenTab }: { explorer: Explorer; onOpenT
                         <CatalogSchema
                             key={schema.name}
                             schema={schema}
-                            heading={headings}
+                            heading={visibleSchemas.length > 1}
                             expanded={expanded}
                             toggle={toggle}
                             openTab={openTab}
@@ -99,12 +101,32 @@ export function TableList({ explorer, onOpenTab }: { explorer: Explorer; onOpenT
                     ))
                 )}
             </div>
-            <footer className="uidex:px-[10px] uidex:py-[3px] uidex:text-[12px] uidex:leading-[18px] uidex:text-muted uidex:[border-top:1px_solid_var(--uidex-color-line)]">
-                {problem
-                    ? "Can't be listed"
-                    : refreshing && !count
-                      ? "Opening…"
-                      : String(count) + " " + (count === 1 ? (mixed ? "object" : "table") : noun)}
+            <footer className="uidex:flex uidex:items-center uidex:gap-2 uidex:px-[10px] uidex:py-[5px] uidex:text-[12px] uidex:leading-[18px] uidex:text-muted uidex:[border-top:1px_solid_var(--uidex-color-line)]">
+                {schemas.length > 0 && (
+                    <select
+                        aria-label="Schema"
+                        className="uidex:min-w-0 uidex:flex-1 uidex:h-[26px] uidex:rounded-none uidex:border uidex:border-line uidex:border-solid uidex:bg-surface uidex:text-ink uidex:[font:inherit] uidex:px-[4px]"
+                        value={selected?.name ?? ""}
+                        disabled={schemas.length === 1}
+                        onChange={(event) => {
+                            setSchemaName(event.target.value);
+                        }}
+                    >
+                        {schemas.length > 1 && <option value="">All schemas</option>}
+                        {schemas.map(({ name }) => (
+                            <option key={name} value={name}>
+                                {name}
+                            </option>
+                        ))}
+                    </select>
+                )}
+                <span className="uidex:shrink-0">
+                    {problem
+                        ? "Can't be listed"
+                        : refreshing && !count
+                          ? "Opening…"
+                          : String(count) + " " + (count === 1 ? (mixed ? "object" : "table") : noun)}
+                </span>
             </footer>
         </aside>
     );

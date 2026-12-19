@@ -53,7 +53,7 @@ async function connect(page: Page, token: string) {
     await page.getByLabel("WebSocket endpoint").fill(endpoint);
     await page.getByLabel("Access token").fill(token);
     await page.getByRole("button", { name: "Connect", exact: true }).click();
-    await expect(page.getByRole("combobox")).toHaveValue("0");
+    await expect(page.getByRole("combobox", { name: "Connection" })).toHaveValue("0");
 }
 async function run(page: Page, sql: string) {
     const editor = page.getByRole("textbox", { name: "SQL to run against the database" });
@@ -63,7 +63,7 @@ async function run(page: Page, sql: string) {
 }
 test("browse and query a table, reject a reader write and commit an authorized update", async ({ page }) => {
     await connect(page, "reader");
-    await expect(page.getByRole("option")).toHaveCount(1);
+    await expect(page.getByRole("combobox", { name: "Connection" }).getByRole("option")).toHaveCount(1);
     const table = page.getByRole("button", { name: "books", exact: true });
     await table.click();
     await expect(page.getByRole("list", { name: "Columns of books" })).toContainText("title");
@@ -77,8 +77,8 @@ test("browse and query a table, reject a reader write and commit an authorized u
         db.pool.query<{ title: string }>("SELECT title FROM demo.books WHERE id=1").then(({ rows }) => rows);
     expect(await title()).toEqual([{ title: "A Wizard of Earthsea" }]);
     await connect(page, "writer");
-    await page.getByRole("combobox").selectOption({ label: "PostgreSQL · Read/write" });
-    await expect(page.getByRole("combobox")).toHaveValue("1");
+    await page.getByRole("combobox", { name: "Connection" }).selectOption({ label: "PostgreSQL · Read/write" });
+    await expect(page.getByRole("combobox", { name: "Connection" })).toHaveValue("1");
     await run(page, "CREATE TABLE demo.forbidden(id integer)");
     await expect(page.getByRole("alert")).toContainText("Only queries and data changes are supported");
     expect((await db.pool.query("SELECT to_regclass('demo.forbidden') AS relation")).rows).toEqual([
@@ -167,8 +167,10 @@ for (const write of [false, true]) {
             });
             await connect(page, write ? "writer" : "reader");
             if (write) {
-                await page.getByRole("combobox").selectOption({ label: "PostgreSQL · Read/write" });
-                await expect(page.getByRole("combobox")).toHaveValue("1");
+                await page
+                    .getByRole("combobox", { name: "Connection" })
+                    .selectOption({ label: "PostgreSQL · Read/write" });
+                await expect(page.getByRole("combobox", { name: "Connection" })).toHaveValue("1");
             }
             await run(
                 page,
@@ -208,5 +210,5 @@ test("a narrow browser can correct its token and connect", async ({ page }) => {
     await page.setViewportSize({ width: 740, height: 375 });
     await token.fill("reader");
     await token.press("Enter");
-    await expect(page.getByRole("combobox")).toHaveValue("0");
+    await expect(page.getByRole("combobox", { name: "Connection" })).toHaveValue("0");
 });

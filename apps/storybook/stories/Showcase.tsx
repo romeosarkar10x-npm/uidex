@@ -78,7 +78,7 @@ export function run(all = false, write = false): NonNullable<Story["play"]> {
         const button = await canvas.findByRole("button", { name: all ? "Run all" : "Run statement" });
         await waitFor(async () => expect(button).toBeEnabled());
         if (write) {
-            const connection = canvas.getByRole("combobox");
+            const connection = canvas.getByRole("combobox", { name: "Connection" });
             await userEvent.selectOptions(connection, canvas.getByRole("option", { name: "Warehouse · Read/write" }));
             await waitFor(async () => expect(connection).toHaveDisplayValue("Warehouse · Read/write"));
             await waitFor(async () => expect(button).toBeEnabled());

@@ -804,6 +804,14 @@ test("fills the grid, gives wide values more room, and resizes from a body divid
 
 test("large schemas distinguish relations and overloaded routines", async ({ page }) => {
     await openStory(page, "schema-sidebar--large-mixed-catalog");
+    const schema = page.getByRole("combobox", { name: "Schema", exact: true });
+    await expect(schema).toHaveValue("");
+    await schema.selectOption("sales");
+    await expect(page.getByText("3 tables", { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "sales" })).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Schema analytics" })).toHaveCount(0);
+    await schema.selectOption("analytics");
+    await expect(page.getByRole("button", { name: "customers", exact: true })).toHaveCount(0);
     const filter = page.getByRole("searchbox", { name: "Filter the objects by name" });
     await filter.fill("activity");
     for (const name of ["Views", "Materialized views", "Foreign tables", "Functions", "Procedures"]) {
@@ -819,6 +827,9 @@ test("large schemas distinguish relations and overloaded routines", async ({ pag
     await expect(page.getByRole("tooltip")).toContainText(signature);
     await filter.fill("event_partition_160");
     await expect(page.getByRole("button", { name: "event_partition_160", exact: true })).toBeVisible();
+    await schema.selectOption("");
+    await filter.clear();
+    await expect(page.getByRole("heading", { name: "sales" })).toBeVisible();
 });
 
 test("script tabs scroll horizontally to the last result with the keyboard", async ({ page }) => {

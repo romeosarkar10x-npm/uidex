@@ -380,7 +380,7 @@ describe("DatabaseExplorer", () => {
         const root = render(<DatabaseExplorer client={f.client} initialSql="select 1" onSqlChange={onSqlChange} />);
         await screen.findByRole("button", { name: "Order Events" });
         fireEvent.click(screen.getByRole("button", { name: "Format all" }));
-        const choice = screen.getByRole("combobox");
+        const choice = screen.getByRole("combobox", { name: "Connection" });
         await userEvent.selectOptions(choice, "2");
         await waitFor(() => {
             expect((choice as HTMLSelectElement).value).toBe("2");
