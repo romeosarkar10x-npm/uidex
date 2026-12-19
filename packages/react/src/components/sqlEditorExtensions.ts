@@ -41,6 +41,12 @@ const editorTheme = EditorView.theme({
     ".cm-lineWrapping": { overflowWrap: "anywhere" },
     ".cm-completionDetail": { marginLeft: "auto", paddingLeft: "1rem", opacity: "0.85" },
     ".cm-tooltip-autocomplete li": { display: "flex" },
+    ".cm-lineNumbers .cm-gutterElement": {
+        boxSizing: "content-box",
+        minWidth: "2ch",
+        padding: "0 10px",
+        fontVariantNumeric: "tabular-nums",
+    },
     ".cm-gutters": {
         color: "var(--uidex-paint-muted)",
         background: "var(--uidex-paint-soft)",

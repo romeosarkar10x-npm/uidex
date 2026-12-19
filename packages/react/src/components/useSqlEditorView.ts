@@ -315,6 +315,9 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
                 }),
             ]),
         });
+        // CodeMirror recreates the gutter when switching between absolute and relative numbers.
+        const gutter = view.current?.scrollDOM.querySelector<HTMLElement>(".cm-lineNumbers");
+        if (gutter) gutter.dataset.component = "LineNumbers";
         if (cache.focusTab === tab) {
             cache.focusTab = null;
             view.current?.focus();

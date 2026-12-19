@@ -402,6 +402,26 @@ for (const mode of ["Text", "Vim Visual"]) {
     });
 }
 
+test("line numbers reserve two digits in text and Vim modes", async ({ page }) => {
+    await openStory(page, "sql-editor--blank");
+    const editor = page.getByRole("textbox");
+    const gutter = page.locator('[data-component="LineNumbers"]');
+    const width = () => gutter.evaluate((node) => node.getBoundingClientRect().width);
+    await expect(gutter).toBeVisible();
+    const initial = await width();
+    for (const lines of [9, 10, 99, 100, 9]) {
+        await editor.fill(Array(lines).fill("SELECT 1;").join("\n"));
+        if (lines >= 100) await expect.poll(width).toBeGreaterThan(initial);
+        else await expect.poll(width).toBe(initial);
+    }
+    await editor.press("Shift+F10");
+    await page.getByRole("menuitem", { name: "Enable Vim mode" }).click();
+    await expect.poll(width).toBe(initial);
+    await editor.pressSequentially("Go");
+    await expect(page.locator(".uidex-editor-position")).toContainText("Ln 10/10");
+    await expect.poll(width).toBe(initial);
+});
+
 test("Vim shows relative lines and block cursors, uses the clipboard and runs the current statement", async ({
     page,
     context,
@@ -495,6 +515,8 @@ test("Vim cursor trails follow large jumps and respect the browser motion prefer
         });
     const jump = async (keys: string, thickness?: "width" | "height") => {
         await painted();
+        // The setup motion (gg0) can still be drawing a trail from the previous line.
+        await expect.poll(() => trail.evaluate((el) => el.getAnimations().length)).toBe(0);
         const [startOpacity] = await Promise.all([
             page.waitForFunction(
                 () => {
