@@ -1,3 +1,4 @@
+import { useOverlayScrollbars } from "./useOverlayScrollbars.js";
 import type { QueryPage } from "@uidex-kit/protocol";
 import { useMemo } from "react";
 import { resultTargets } from "./resultTargets.js";
@@ -8,6 +9,7 @@ import type { Explorer } from "../store.js";
 import { ScriptResults } from "./ScriptResults.js";
 import { ResultGrid } from "./ResultGrid.js";
 export function Results({ explorer }: { explorer: Explorer }) {
+    useOverlayScrollbars();
     const scroll = useStore(explorer.store, (s) => s.dataTabs.get(s.activeTab)?.scroll);
     const statements = useStore(explorer.store, (s) => s.statements);
     const executedSql = useStore(explorer.store, (s) => s.executedSql);
@@ -27,7 +29,7 @@ export function Results({ explorer }: { explorer: Explorer }) {
         return (
             <pre
                 data-component="Results"
-                className="uidex:font-code uidex:bg-[#fff3f2] uidex:text-[#742821] uidex:[border-left:3px_solid_#ac3737] uidex:whitespace-pre-wrap uidex:overflow-auto uidex:max-h-[15rem] uidex:wrap-anywhere uidex:py-[8px] uidex:px-[12px] uidex:mx-0 uidex:my-[8px]"
+                className="uidex:scrollbars uidex:font-code uidex:bg-[#fff3f2] uidex:text-[#742821] uidex:[border-left:3px_solid_#ac3737] uidex:whitespace-pre-wrap uidex:overflow-auto uidex:max-h-[15rem] uidex:wrap-anywhere uidex:py-[8px] uidex:px-[12px] uidex:mx-0 uidex:my-[8px]"
                 role="alert"
             >
                 {problem.kind === "database" ? "ERROR: " : ""}
@@ -39,7 +41,7 @@ export function Results({ explorer }: { explorer: Explorer }) {
     return (
         <div
             data-component="Results"
-            className="uidex:font-interface uidex:flex uidex:flex-col uidex:w-full uidex:h-full uidex:min-w-0"
+            className="uidex:scrollbars uidex:font-interface uidex:flex uidex:flex-col uidex:w-full uidex:h-full uidex:min-w-0"
         >
             {phase === "stopped" && (
                 <StatusNote>

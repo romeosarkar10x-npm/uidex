@@ -1,3 +1,4 @@
+import { useOverlayScrollbars } from "./useOverlayScrollbars.js";
 import { Tooltip } from "./Tooltip.js";
 import { surface } from "./styles.js";
 import { StatusNote } from "./StatusNote.js";
@@ -65,6 +66,7 @@ export function DatabaseExplorerView({
     lockWhileRunning?: boolean;
     children?: ((explorer: Explorer) => ReactNode) | undefined;
 }) {
+    useOverlayScrollbars();
     const notice = useStore(explorer.store, (s) => s.notice);
     const root = useRef<HTMLDivElement>(null);
     useEffect(() => {

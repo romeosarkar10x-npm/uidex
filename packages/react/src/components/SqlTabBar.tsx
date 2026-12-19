@@ -116,7 +116,7 @@ export function SqlTabBar({
                 ref={stripRef}
                 role="tablist"
                 aria-label="Workspace tabs"
-                className="uidex:flex uidex:h-full uidex:min-w-0 uidex:items-stretch uidex:overflow-x-auto uidex:[scrollbar-width:thin] uidex:[border-left:1px_solid_var(--uidex-color-line)]"
+                className="uidex:flex uidex:h-full uidex:min-w-0 uidex:items-stretch uidex:overflow-x-auto uidex:[border-left:1px_solid_var(--uidex-color-line)]"
             >
                 {tabs.map((tab, index) => {
                     const name = tabLabel(names, tab);

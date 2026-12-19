@@ -1,3 +1,4 @@
+import { useOverlayScrollbars } from "@uidex-kit/react/scrollbars";
 import { Tooltip } from "@uidex-kit/react/tooltip";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
@@ -22,6 +23,7 @@ const ConnectionBar = lazy(async () => ({ default: (await import("@uidex-kit/rea
 const DatabaseExplorerView = lazy(async () => ({ default: (await import("@uidex-kit/react")).DatabaseExplorerView }));
 const noopSubscribe = () => () => {};
 function App() {
+    useOverlayScrollbars();
     const [profiles, setProfiles] = useState<Profile[]>([]);
     const [loading, setLoading] = useState(true);
     const [selected, select] = useState("");

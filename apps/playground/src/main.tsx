@@ -1,3 +1,4 @@
+import { useOverlayScrollbars } from "@uidex-kit/react/scrollbars";
 import { lazy, Suspense, useEffect, useRef, useState, type SubmitEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { DatabaseClient } from "@uidex-kit/client";
@@ -13,6 +14,7 @@ const input =
     "demo:[font:inherit] demo:min-h-[2.75rem] demo:rounded-none demo:box-border demo:py-2 demo:px-3 demo:focus-visible:outline-3 demo:focus-visible:outline-solid demo:focus-visible:outline-[#286ca6] demo:focus-visible:outline-offset-3 demo:w-full demo:border demo:border-solid demo:border-[#758393]";
 
 function Playground() {
+    useOverlayScrollbars();
     const [endpoint, setEndpoint] = useState("ws://127.0.0.1:8787/rpc");
     const [draftKey, setDraftKey] = useState("");
     const [client, setClient] = useState<DatabaseClient>();

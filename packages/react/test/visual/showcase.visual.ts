@@ -1086,3 +1086,61 @@ test("clipped result cells do not open a tooltip", async ({ page }) => {
     await page.clock.fastForward(500);
     await expect(page.getByRole("tooltip")).toHaveCount(0);
 });
+
+test("overlay scrollbars follow hover and drag without resizing the grid", async ({ page }) => {
+    await page.goto("/iframe.html?viewMode=story&id=results-standalone-grid--truncated");
+    const region = page.getByRole("region", { name: "Scrollable result rows" });
+    const bar = region.locator('[data-uidex-scrollbar="vertical"]');
+    await expect(region).toHaveCSS("scrollbar-width", "none");
+    await expect(bar).toHaveCount(0);
+    const size = () => region.evaluate((box) => [box.clientWidth, box.clientHeight]);
+    const before = await size();
+    await region.hover();
+    await expect(bar).toBeVisible();
+    expect(await size()).toEqual(before);
+    const rect = await bar.boundingBox();
+    if (!rect) throw new Error("Missing vertical scrollbar");
+    await bar.hover();
+    await page.mouse.down();
+    await page.mouse.move(rect.x + 3, rect.y + rect.height / 2 + 50);
+    await page.mouse.up();
+    await expect.poll(() => region.evaluate((box) => box.scrollTop)).toBeGreaterThan(0);
+    await page.mouse.move(0, 0);
+    await expect(bar).toHaveCount(0);
+    expect(await size()).toEqual(before);
+    await page.emulateMedia({ forcedColors: "active" });
+    await region.hover();
+    await expect(region).toHaveCSS("scrollbar-width", "auto");
+    await expect(bar).toHaveCount(0);
+});
+
+test("horizontal overlay stays inside the tab strip", async ({ page }) => {
+    await openStory(page, "results--overflowing-result-tabs");
+    const strip = page.getByRole("tablist", { name: "Results", exact: true });
+    await strip.hover();
+    const bar = strip.locator('[data-uidex-scrollbar="horizontal"]');
+    await expect(bar).toBeVisible();
+    const start = await bar.boundingBox();
+    await strip.evaluate((box) => {
+        box.scrollLeft = box.scrollWidth;
+    });
+    await expect.poll(async () => (await bar.boundingBox())?.x).toBeGreaterThan(start?.x ?? 0);
+    await page.mouse.move(0, 0);
+    await expect(bar).toHaveCount(0);
+});
+
+test.describe("touch scrollbars", () => {
+    test.use({ hasTouch: true });
+    test("show briefly while scrolling", async ({ page }) => {
+        await page.goto("/iframe.html?viewMode=story&id=results-standalone-grid--truncated");
+        const region = page.getByRole("region", { name: "Scrollable result rows" });
+        const bar = region.locator('[data-uidex-scrollbar="vertical"]');
+        await expect(region).toHaveCSS("scrollbar-width", "none");
+        await region.evaluate((box) => {
+            box.scrollTop = 100;
+        });
+        await expect(bar).toBeVisible();
+        await expect(bar).toHaveCSS("pointer-events", "none");
+        await expect(bar).toHaveCount(0);
+    });
+});

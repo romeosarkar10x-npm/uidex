@@ -1,3 +1,4 @@
+import { useOverlayScrollbars } from "./useOverlayScrollbars.js";
 import { Tooltip } from "./Tooltip.js";
 import { createPortal } from "react-dom";
 import { ResultToolbarSlot } from "./resultToolbarSlot.js";
@@ -91,9 +92,10 @@ function ResultTable({
             <div
                 role="region"
                 aria-label="Scrollable result rows"
+                data-column-resize=""
                 ref={boxRef}
                 style={{ scrollPaddingInlineStart: gutter, scrollPaddingBlockStart: rowHeight }}
-                className="uidex:overflow-auto uidex:[overflow-anchor:none] uidex:flex-1 uidex:min-h-[3rem] uidex:[scrollbar-gutter:stable] uidex:border uidex:border-solid uidex:border-line uidex:has-[:focus-visible]:outline-2 uidex:has-[:focus-visible]:outline-solid uidex:has-[:focus-visible]:outline-[#1266ad] uidex:has-[:focus-visible]:-outline-offset-2"
+                className="uidex:overflow-auto uidex:[overflow-anchor:none] uidex:flex-1 uidex:min-h-[3rem] uidex:border uidex:border-solid uidex:border-line uidex:has-[:focus-visible]:outline-2 uidex:has-[:focus-visible]:outline-solid uidex:has-[:focus-visible]:outline-[#1266ad] uidex:has-[:focus-visible]:-outline-offset-2"
                 onScroll={(e) => {
                     const { scrollTop: top, scrollLeft: left } = e.currentTarget;
                     if (scroll) Object.assign(scroll, { top, left });
@@ -169,6 +171,7 @@ function ResultTable({
 }
 
 export const ResultGrid = memo(function ResultGrid(props: ResultGridProps) {
+    useOverlayScrollbars();
     const slot = useContext(ResultToolbarSlot);
     const controls = (
         <div

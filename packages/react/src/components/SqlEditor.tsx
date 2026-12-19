@@ -1,3 +1,4 @@
+import { useOverlayScrollbars } from "./useOverlayScrollbars.js";
 import { Tooltip } from "./Tooltip.js";
 import { ResultToolbarSlot } from "./resultToolbarSlot.js";
 import { button, buttonBase } from "./styles.js";
@@ -14,6 +15,7 @@ import { QueryTimer } from "./QueryTimer.js";
 import { tabLabel, type Explorer } from "../store.js";
 
 export function SqlEditor({ explorer, fillHeight = false }: { explorer: Explorer; fillHeight?: boolean }) {
+    useOverlayScrollbars();
     const profile = useStore(explorer.store, (s) => s.profile);
     const tab = useStore(explorer.store, (s) => s.activeTab);
     const tabs = useStore(explorer.store, (s) => s.tabs);
@@ -29,7 +31,7 @@ export function SqlEditor({ explorer, fillHeight = false }: { explorer: Explorer
     return (
         <div
             data-component="SqlEditor"
-            className={`uidex:flex uidex:flex-col ${fillHeight ? "uidex:flex-1 uidex:min-h-0" : "uidex:h-[max(15rem,calc(100cqh_-_22rem))]"}`}
+            className={`uidex:scrollbars uidex:flex uidex:flex-col ${fillHeight ? "uidex:flex-1 uidex:min-h-0" : "uidex:h-[max(15rem,calc(100cqh_-_22rem))]"}`}
         >
             <Tooltip />
             <ProfileEditor key={JSON.stringify([profileKey, tab])} explorer={explorer} cache={cache} tab={tab} />
