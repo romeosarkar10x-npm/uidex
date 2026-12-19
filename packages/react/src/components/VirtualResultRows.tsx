@@ -1,6 +1,7 @@
 import type { QueryPage } from "@uidex-kit/protocol";
 import { cellKey, type GridSelection } from "./resultSelection.js";
-import { cellClasses, rowHeight } from "./resultGridStyles.js";
+import { useExplorerSettings } from "../settings.js";
+import { cellClasses } from "./resultGridStyles.js";
 import { ResultRow } from "./ResultRow.js";
 
 export function VirtualResultRows({
@@ -22,6 +23,9 @@ export function VirtualResultRows({
     first: number;
     height: number;
 }) {
+    const {
+        settings: { rowHeight },
+    } = useExplorerSettings();
     const rows = shownRows.length;
     const start = Math.max(0, Math.min(rows, first - 3));
     const end = Math.min(rows, first + Math.ceil(height / rowHeight) + 3);

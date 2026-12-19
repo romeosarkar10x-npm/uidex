@@ -2,7 +2,7 @@ import { startCompletion } from "@codemirror/autocomplete";
 import { openLintPanel } from "@codemirror/lint";
 import type { EditorView } from "@codemirror/view";
 import { getCM } from "@replit/codemirror-vim";
-import { vimMode, vimCursorTrails } from "../editorPreferences.js";
+import { useExplorerSettings } from "../settings.js";
 import { ActionMenu, type MenuPoint } from "./ActionMenu.js";
 
 interface SqlEditorMenuProps {
@@ -42,7 +42,8 @@ export function SqlEditorMenu({
     onPaste,
     onFormat,
 }: SqlEditorMenuProps) {
-    const trailsEnabled = vimCursorTrails.useValue();
+    const { settings, onSettingsChange } = useExplorerSettings();
+    const trailsEnabled = settings.vimCursorTrails;
     const mode = getCM(editor)?.state.vim;
     const vimCommands = mode && !mode.insertMode;
     return (
@@ -92,7 +93,7 @@ export function SqlEditorMenu({
                     {
                         value: "vim",
                         label: vimEnabled ? "Disable Vim mode" : "Enable Vim mode",
-                        title: "Applies to all SQL editors in this browser",
+                        title: "Use Vim commands in the SQL editor",
                         divider: true,
                     },
                     ...(vimEnabled
@@ -100,7 +101,7 @@ export function SqlEditorMenu({
                               {
                                   value: "trails" as const,
                                   label: trailsEnabled ? "Disable cursor trails" : "Enable cursor trails",
-                                  title: "Show a trail after large Vim cursor movements in all SQL editors",
+                                  title: "Show a trail after large Vim cursor movements in the SQL editor",
                               },
                           ]
                         : []),
@@ -130,10 +131,10 @@ export function SqlEditorMenu({
                             startCompletion(editor);
                             break;
                         case "vim":
-                            vimMode.setValue(!vimEnabled);
+                            onSettingsChange({ ...settings, vimMode: !vimEnabled });
                             break;
                         case "trails":
-                            vimCursorTrails.setValue(!trailsEnabled);
+                            onSettingsChange({ ...settings, vimCursorTrails: !trailsEnabled });
                             break;
                     }
                 }}

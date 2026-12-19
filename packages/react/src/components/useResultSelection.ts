@@ -8,7 +8,7 @@ import {
     type PointerEvent,
     type RefObject,
 } from "react";
-import { rowHeight } from "./resultGridStyles.js";
+import { useExplorerSettings } from "../settings.js";
 import type { ResultGridProps } from "./ResultGrid.js";
 import {
     emptySelection,
@@ -30,6 +30,9 @@ export function useResultSelection(
     boxRef: RefObject<HTMLDivElement | null>,
     setFirst: (i: number) => void,
 ) {
+    const {
+        settings: { rowHeight },
+    } = useExplorerSettings();
     const [sort, setSort] = useState<ResultSort>(null);
     const [selection, setSelection] = useState(emptySelection);
     const reveal = useRef<GridCell | null>(null);
@@ -80,7 +83,7 @@ export function useResultSelection(
         if (bounds.top < top) box.scrollTop += bounds.top - top;
         else if (bounds.bottom > bottom) box.scrollTop += bounds.bottom - bottom;
         setFirst(Math.floor(box.scrollTop / rowHeight));
-    }, [id, selection]);
+    }, [id, selection, rowHeight]);
 
     const openAtActive = () => {
         if (!active || !selection.selected.size) return false;

@@ -1,3 +1,4 @@
+import { useExplorerSettings, explorerStyle, useExplorerTheme, SettingsContext } from "../settings.js";
 import { useOverlayScrollbars } from "./useOverlayScrollbars.js";
 import { Tooltip } from "./Tooltip.js";
 import { createPortal } from "react-dom";
@@ -8,7 +9,7 @@ import type { ExportRows } from "./resultExport.js";
 import { ColumnResizeHandle } from "./ColumnResizeHandle.js";
 import { ResultColumnHeaders } from "./ResultColumnHeaders.js";
 import { VirtualResultRows } from "./VirtualResultRows.js";
-import { integer, rowHeight } from "./resultGridStyles.js";
+import { integer } from "./resultGridStyles.js";
 import { fitResultColumns, useResultColumns, minColumnWidth } from "./useResultColumns.js";
 import type { QueryPage, StatementResult } from "@uidex-kit/protocol";
 import { surface } from "./styles.js";
@@ -41,9 +42,12 @@ function ResultTable({
     resize,
 }: ResultGridProps & ColumnSettings) {
     const id = useId();
+    const {
+        settings: { rowHeight, fontSize },
+    } = useExplorerSettings();
     const gridRef = useRef<HTMLTableElement>(null);
     const boxRef = useRef<HTMLDivElement>(null);
-    const preferred = useResultColumns(data, gridRef);
+    const preferred = useResultColumns(data, gridRef, fontSize);
     const [viewport, setViewport] = useState({ width: 0, height: 240 });
     useLayoutEffect(() => {
         const box = boxRef.current;
@@ -78,11 +82,13 @@ function ResultTable({
     );
     useLayoutEffect(() => {
         const box = boxRef.current;
-        if (!scroll || !box) return;
-        box.scrollTop = scroll.top;
-        box.scrollLeft = scroll.left;
+        if (!box) return;
+        if (scroll) {
+            box.scrollTop = scroll.top;
+            box.scrollLeft = scroll.left;
+        }
         setFirst(Math.floor(box.scrollTop / rowHeight));
-    }, [scroll]);
+    }, [scroll, rowHeight]);
     const rows = data.rows.length;
     return (
         <div
@@ -95,7 +101,7 @@ function ResultTable({
                 data-column-resize=""
                 ref={boxRef}
                 style={{ scrollPaddingInlineStart: gutter, scrollPaddingBlockStart: rowHeight }}
-                className="uidex:overflow-auto uidex:[overflow-anchor:none] uidex:flex-1 uidex:min-h-[3rem] uidex:border uidex:border-solid uidex:border-line uidex:has-[:focus-visible]:outline-2 uidex:has-[:focus-visible]:outline-solid uidex:has-[:focus-visible]:outline-[#1266ad] uidex:has-[:focus-visible]:-outline-offset-2"
+                className="uidex:overflow-auto uidex:[overflow-anchor:none] uidex:flex-1 uidex:min-h-[3rem] uidex:border uidex:border-solid uidex:border-line uidex:has-[:focus-visible]:outline-2 uidex:has-[:focus-visible]:outline-solid uidex:has-[:focus-visible]:outline-focus uidex:has-[:focus-visible]:-outline-offset-2"
                 onScroll={(e) => {
                     const { scrollTop: top, scrollLeft: left } = e.currentTarget;
                     if (scroll) Object.assign(scroll, { top, left });
@@ -112,7 +118,7 @@ function ResultTable({
                         aria-activedescendant={activeId}
                         aria-rowcount={rows + 1}
                         aria-colcount={data.columns.length + 1}
-                        className="uidex:w-full uidex:select-none uidex:cursor-default uidex:font-code uidex:text-[13px] uidex:leading-[18px] uidex:border-spacing-0 uidex:table-fixed uidex:focus:[&_[data-active]]:outline-2 uidex:focus:[&_[data-active]]:outline-solid uidex:focus:[&_[data-active]]:outline-accent uidex:focus:[&_[data-active]]:-outline-offset-2"
+                        className="uidex:w-full uidex:select-none uidex:cursor-default uidex:font-code uidex:text-[length:calc(var(--uidex-font-size,14px)-1px)] uidex:leading-[18px] uidex:border-spacing-0 uidex:table-fixed uidex:focus:[&_[data-active]]:outline-2 uidex:focus:[&_[data-active]]:outline-solid uidex:focus:[&_[data-active]]:outline-accent uidex:focus:[&_[data-active]]:-outline-offset-2"
                         {...events}
                     >
                         <colgroup>
@@ -172,6 +178,8 @@ function ResultTable({
 
 export const ResultGrid = memo(function ResultGrid(props: ResultGridProps) {
     useOverlayScrollbars();
+    const preferences = useExplorerSettings();
+    const theme = useExplorerTheme(preferences.settings.theme);
     const slot = useContext(ResultToolbarSlot);
     const controls = (
         <div
@@ -204,13 +212,17 @@ export const ResultGrid = memo(function ResultGrid(props: ResultGridProps) {
         setSource({ rows: props.data.rows, columns: props.data.columns, revision: source.revision + 1 });
     }
     return (
-        <div
-            data-component="ResultGrid"
-            className={`${surface} uidex:flex uidex:flex-col uidex:w-full uidex:min-w-0 uidex:min-h-[6rem] uidex:flex-1 uidex:max-h-[100dvh]`}
-        >
-            <Tooltip />
-            {slot ? slot.element && createPortal(controls, slot.element) : controls}
-            <ResultTable key={source.revision} {...props} overrides={overrides} resize={resize} />
-        </div>
+        <SettingsContext.Provider value={preferences}>
+            <div
+                data-uidex-theme={theme}
+                style={explorerStyle(preferences.settings)}
+                data-component="ResultGrid"
+                className={`${surface} uidex:flex uidex:flex-col uidex:w-full uidex:min-w-0 uidex:min-h-[6rem] uidex:flex-1 uidex:max-h-[100dvh]`}
+            >
+                <Tooltip />
+                {slot ? slot.element && createPortal(controls, slot.element) : controls}
+                <ResultTable key={source.revision} {...props} overrides={overrides} resize={resize} />
+            </div>
+        </SettingsContext.Provider>
     );
 });

@@ -45,7 +45,7 @@ export function Statements({
             id={id}
             hidden={hidden}
             aria-label="Statements"
-            className={`uidex:m-0 uidex:min-h-0 uidex:overflow-auto uidex:bg-soft uidex:py-1 uidex:pr-2 uidex:pl-9 uidex:font-code uidex:text-[13px] uidex:leading-6 uidex:[border-bottom:1px_solid_var(--uidex-color-line)] ${standalone ? "" : "uidex:max-h-[min(8rem,40%)]"}`}
+            className={`uidex:m-0 uidex:min-h-0 uidex:overflow-auto uidex:bg-soft uidex:py-1 uidex:pr-2 uidex:pl-9 uidex:font-code uidex:text-[length:calc(var(--uidex-font-size,14px)-1px)] uidex:leading-6 uidex:[border-bottom:1px_solid_var(--uidex-paint-line)] ${standalone ? "" : "uidex:max-h-[min(8rem,40%)]"}`}
         >
             {statements.map((s, i) => (
                 <li key={i}>

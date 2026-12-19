@@ -4,6 +4,7 @@ import {
     ArrowUpDown,
     Keyboard,
     History,
+    Settings,
     Database,
     X,
     ChevronLeft,
@@ -35,6 +36,7 @@ function icon(name: string, Glyph: ComponentType<IconBaseProps>) {
     Icon.displayName = name;
     return Icon;
 }
+export const SettingsIcon = icon("SettingsIcon", Settings);
 export const DatabaseIcon = icon("DatabaseIcon", Database);
 export const CloseIcon = icon("CloseIcon", X);
 export const ChevronLeftIcon = icon("ChevronLeftIcon", ChevronLeft);

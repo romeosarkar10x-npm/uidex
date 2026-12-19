@@ -1,11 +1,14 @@
+import { useContext } from "react";
+import { SettingsContext } from "../settings.js";
 import type { Cell } from "@uidex-kit/protocol";
 import { resultText, resultValue } from "./resultValue.js";
 export function ResultCell({ cell, typeId }: { cell: Cell; typeId: number }) {
+    const preferences = useContext(SettingsContext);
     const value = resultValue(cell, typeId);
     if (value === null)
         return (
             <i className="uidex:text-muted" data-component="ResultCell">
-                null
+                {preferences?.settings.nullDisplay ?? "null"}
             </i>
         );
     const text = resultText(value);

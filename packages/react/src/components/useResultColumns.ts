@@ -59,7 +59,11 @@ export function measureColumnValues(
     return widest;
 }
 
-export function useResultColumns(data: Pick<QueryPage, "rows" | "columns">, table: RefObject<HTMLTableElement | null>) {
+export function useResultColumns(
+    data: Pick<QueryPage, "rows" | "columns">,
+    table: RefObject<HTMLTableElement | null>,
+    fontSize: number,
+) {
     const [font, setFont] = useState({ css: "13px monospace" });
     useLayoutEffect(() => {
         const el = table.current;
@@ -75,7 +79,7 @@ export function useResultColumns(data: Pick<QueryPage, "rows" | "columns">, tabl
         return () => {
             fonts.removeEventListener("loadingdone", measure);
         };
-    }, [table]);
+    }, [table, fontSize]);
     return useMemo(() => {
         const ctx =
             typeof CanvasRenderingContext2D === "undefined" ? null : document.createElement("canvas").getContext("2d");

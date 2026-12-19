@@ -5,7 +5,7 @@ import { button, dialogActions, input, label, primaryButton } from "./styles.js"
 
 const checkLabel = "web:flex web:items-center web:gap-2 web:text-[14px]";
 const checkbox =
-    "web:appearance-none web:box-border web:shrink-0 web:m-0 web:size-4 web:grid web:place-content-center web:border web:border-solid web:border-[#a4b5b0] web:bg-white web:checked:bg-accent web:checked:border-accent web:checked:after:content-[''] web:checked:after:w-[4px] web:checked:after:h-[8px] web:checked:after:-translate-y-px web:checked:after:rotate-45 web:checked:after:border-solid web:checked:after:border-white web:checked:after:[border-width:0_2px_2px_0] web:forced-colors:appearance-auto";
+    "web:appearance-none web:box-border web:shrink-0 web:m-0 web:size-4 web:grid web:place-content-center web:border web:border-solid web:border-muted web:bg-surface web:checked:bg-accent web:checked:border-accent web:checked:after:content-[''] web:checked:after:w-[4px] web:checked:after:h-[8px] web:checked:after:-translate-y-px web:checked:after:rotate-45 web:checked:after:border-solid web:checked:after:border-on-accent web:checked:after:[border-width:0_2px_2px_0] web:forced-colors:appearance-auto";
 
 export function Dialog({
     title,
@@ -28,7 +28,7 @@ export function Dialog({
         <dialog
             ref={ref}
             data-component="Dialog"
-            className="web:box-border web:rounded-none web:[&_*]:rounded-none! web:text-ink web:border web:border-solid web:border-line web:bg-white web:p-6 web:max-[651px]:p-[18px] web:w-[min(440px,calc(100%-24px))] web:max-h-[calc(100svh-32px)] web:shadow-[0_20px_80px_#152e3d30] web:backdrop:bg-[#152e3d55] web:[&_p]:leading-normal"
+            className="web:box-border web:rounded-none web:[&_*]:rounded-none! web:text-ink web:border web:border-solid web:border-line web:bg-surface web:p-6 web:max-[651px]:p-[18px] web:w-[min(440px,calc(100%-24px))] web:max-h-[calc(100svh-32px)] web:shadow-[0_20px_80px_#152e3d30] web:backdrop:bg-[#152e3d55] web:[&_p]:leading-normal"
             aria-labelledby="dialog-title"
             onCancel={(event) => {
                 event.preventDefault();

@@ -5,12 +5,16 @@
 @import "tailwindcss/utilities.css" prefix(web) source(none);
 @source "./";
 
-@theme {
-    --color-ink: #172f42;
-    --color-muted: #526570;
-    --color-line: #cbd5db;
-    --color-accent: #176151;
-    --color-soft: #eff4f2;
+@theme inline {
+    --color-ink: var(--uidex-paint-ink);
+    --color-muted: var(--uidex-paint-muted);
+    --color-line: var(--uidex-paint-line);
+    --color-accent: var(--uidex-paint-accent);
+    --color-on-accent: var(--uidex-paint-on-accent);
+    --color-accent-hover: var(--uidex-paint-accent-hover);
+    --color-soft: var(--uidex-paint-soft);
+    --color-surface: var(--uidex-paint-surface);
+    --color-error: var(--uidex-paint-error);
 }
 
 @font-face {
@@ -25,8 +29,8 @@
     --ux-font-sans: "Space Grotesk", system-ui, sans-serif;
     --ux-font-mono: "Space Mono", ui-monospace, monospace;
     font-family: var(--ux-font-sans);
-    color: #172f42;
-    background: #fafbfa;
+    color: var(--uidex-paint-ink);
+    background: var(--uidex-paint-surface);
 }
 body {
     margin: 0;

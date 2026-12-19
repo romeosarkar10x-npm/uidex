@@ -68,7 +68,7 @@ export function CatalogSchema({
     return (
         <section data-component="CatalogSchema" aria-label={schema.name ? "Schema " + schema.name : undefined}>
             {heading && (
-                <h3 className="uidex:m-0 uidex:py-[4px] uidex:px-[6px] uidex:text-[13px] uidex:leading-[18px] uidex:wrap-anywhere">
+                <h3 className="uidex:m-0 uidex:py-[4px] uidex:px-[6px] uidex:text-[length:calc(var(--uidex-font-size,14px)-1px)] uidex:leading-[18px] uidex:wrap-anywhere">
                     {schema.name}
                 </h3>
             )}
@@ -98,7 +98,7 @@ export function CatalogSchema({
                         return (
                             <div
                                 key={JSON.stringify([obj.schema, signature])}
-                                className="uidex:flex uidex:items-center uidex:min-h-[26px] uidex:gap-1 uidex:px-[6px] uidex:font-code uidex:text-[13px] uidex:leading-[18px]"
+                                className="uidex:flex uidex:items-center uidex:min-h-[var(--uidex-catalog-height,26px)] uidex:gap-1 uidex:px-[6px] uidex:font-code uidex:text-[length:calc(var(--uidex-font-size,14px)-1px)] uidex:leading-[18px]"
                                 data-uidex-tip={obj.resultType ? signature + "\n→ " + obj.resultType : signature}
                             >
                                 <span className="uidex:block uidex:truncate">{signature}</span>

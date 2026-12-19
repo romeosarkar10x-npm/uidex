@@ -1,3 +1,4 @@
+import { explorerStyle, useExplorerTheme, useExplorerSettings } from "../settings.js";
 import { Tooltip } from "./Tooltip.js";
 import { surface } from "./styles.js";
 import { IconButton } from "./IconButton.js";
@@ -17,6 +18,8 @@ export function DatabaseDialog({
     headerActions,
     ...props
 }: DatabaseDialogProps) {
+    const { settings } = useExplorerSettings(props);
+    const theme = useExplorerTheme(settings.theme);
     const ref = useRef<HTMLDialogElement>(null);
     const fromBackdrop = useRef(false);
     const title = useId();
@@ -36,6 +39,8 @@ export function DatabaseDialog({
     return (
         <dialog
             data-component="DatabaseDialog"
+            data-uidex-theme={theme}
+            style={explorerStyle(settings)}
             ref={ref}
             className={[
                 surface,
@@ -59,7 +64,7 @@ export function DatabaseDialog({
         >
             {open && (
                 <>
-                    <header className="uidex:flex uidex:items-center uidex:gap-[8px] uidex:py-[10px] uidex:px-[16px] uidex:[border-bottom:1px_solid_var(--uidex-color-line)]">
+                    <header className="uidex:flex uidex:items-center uidex:gap-[8px] uidex:py-[10px] uidex:px-[16px] uidex:[border-bottom:1px_solid_var(--uidex-paint-line)]">
                         <h1
                             className="uidex:m-0 uidex:text-[1.15rem] uidex:font-[650] uidex:tracking-[-0.02em] uidex:mr-auto"
                             id={title}

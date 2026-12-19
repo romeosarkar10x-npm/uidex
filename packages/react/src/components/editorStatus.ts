@@ -1,5 +1,5 @@
 import { indentUnit } from "@codemirror/language";
-import { indentation, indentOptions } from "../editorPreferences.js";
+import { indentOptions, type ExplorerPreferences } from "../settings.js";
 import { countColumn } from "@codemirror/state";
 import { EditorView, showPanel, type ViewUpdate } from "@codemirror/view";
 
@@ -10,7 +10,7 @@ export const textMode = showPanel.of(() => {
     return { dom };
 });
 
-function cursorPosition(view: EditorView) {
+function cursorPosition(view: EditorView, setIndent: (unit: ExplorerPreferences["indentation"]) => void) {
     const dom = document.createElement("div");
     dom.className = "uidex-editor-status";
     const selected = document.createElement("span");
@@ -23,7 +23,8 @@ function cursorPosition(view: EditorView) {
         "uidex:rounded-none uidex:cursor-pointer uidex:border-0 uidex:bg-transparent uidex:hover:bg-line uidex:[font:inherit] uidex:text-inherit uidex:p-0";
     for (const { label, unit } of indentOptions) indent.add(new Option(label, unit));
     indent.onchange = () => {
-        indentation.setValue(indent.value);
+        const option = indentOptions[indent.selectedIndex];
+        if (option) setIndent(option.unit);
     };
     dom.append(selected, indent, position);
     position.dataset.uidexTip =
@@ -77,4 +78,7 @@ const statusTheme = EditorView.theme({
     },
 });
 
-export const editorStatus = [showPanel.of(cursorPosition), statusTheme];
+export const editorStatus = (setIndent: (unit: ExplorerPreferences["indentation"]) => void) => [
+    showPanel.of((view) => cursorPosition(view, setIndent)),
+    statusTheme,
+];

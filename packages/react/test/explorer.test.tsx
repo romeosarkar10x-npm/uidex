@@ -13,7 +13,7 @@ import {
     type QueryPage,
 } from "@uidex-kit/protocol";
 import { createMemoryTransport } from "@uidex-kit/transport-memory";
-import { DatabaseDialog, DatabaseExplorer, Results } from "../src/index.js";
+import { DatabaseDialog, DatabaseExplorer, Results, defaultExplorerSettings, ExplorerSettings } from "../src/index.js";
 import { createExplorer } from "../src/store.js";
 import { statementRanges } from "../src/components/SqlEditor.js";
 
@@ -111,6 +111,64 @@ async function started(f: ReturnType<typeof fixture>) {
 }
 
 describe("DatabaseExplorer", () => {
+    it("lets an embedding app own preferences without writing browser settings", async () => {
+        const f = fixture();
+        const change = vi.fn();
+        const settings = { ...defaultExplorerSettings, theme: "dark" as const, indentation: "  " as const };
+        const storage = { getItem: vi.fn(), setItem: vi.fn() };
+        vi.stubGlobal("localStorage", storage);
+        try {
+            const root = render(
+                <>
+                    <ExplorerSettings settings={settings} onSettingsChange={change} />
+                    <DatabaseExplorer
+                        client={f.client}
+                        settings={settings}
+                        onSettingsChange={change}
+                        showSettingsButton={false}
+                    />
+                </>,
+            );
+            await screen.findByRole("button", { name: "Order Events" });
+            expect(screen.queryByRole("button", { name: "Explorer settings" })).toBeNull();
+            expect(
+                root.container
+                    .querySelector('[data-component="DatabaseExplorerView"]')
+                    ?.getAttribute("data-uidex-theme"),
+            ).toBe("dark");
+            fireEvent.change(screen.getByLabelText("Theme"), { target: { value: "light" } });
+            expect(change).toHaveBeenCalledWith({ ...settings, theme: "light" });
+            fireEvent.change(screen.getByLabelText("SQL indentation"), { target: { value: "    " } });
+            expect(change).toHaveBeenCalledWith({ ...settings, indentation: "    " });
+            expect(storage.setItem).not.toHaveBeenCalled();
+            root.unmount();
+        } finally {
+            vi.unstubAllGlobals();
+            f.client.dispose();
+        }
+    });
+
+    it("keeps existing editor preferences and validates stored settings", () => {
+        const stored = new Map([
+            ["uidex.sqlEditor.vim", "true"],
+            ["uidex.sqlEditor.indentation", "    "],
+        ]);
+        vi.stubGlobal("localStorage", { getItem: (key: string) => stored.get(key) ?? null });
+        try {
+            const first = render(<ExplorerSettings />);
+            expect(screen.getByLabelText<HTMLInputElement>("Vim mode").checked).toBe(true);
+            expect(screen.getByLabelText<HTMLSelectElement>("Indentation").value).toBe("    ");
+            first.unmount();
+            stored.set("uidex.explorer.settings.v1", JSON.stringify({ theme: "dark", rowHeight: -1, indentation: 42 }));
+            const second = render(<ExplorerSettings />);
+            expect(screen.getByLabelText<HTMLSelectElement>("Theme").value).toBe("dark");
+            expect(screen.getByLabelText<HTMLSelectElement>("Row height").value).toBe("24");
+            expect(screen.getByLabelText<HTMLSelectElement>("Indentation").value).toBe("\t");
+            second.unmount();
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
     it.each([{}, { schemas: false }])(
         "browses a flat catalog without a schema selector for %j",
         async (capabilities) => {

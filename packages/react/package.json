@@ -14,6 +14,10 @@
             "import": "./dist/index.js"
         },
         "./style.css": "./dist/style.css",
+        "./settings": {
+            "types": "./dist/settings.d.ts",
+            "import": "./dist/settings.js"
+        },
         "./scrollbars": {
             "types": "./dist/components/useOverlayScrollbars.d.ts",
             "import": "./dist/components/useOverlayScrollbars.js"

@@ -2,7 +2,7 @@ import { indentUnit } from "@codemirror/language";
 import { editorStatus, textMode } from "./editorStatus.js";
 import { acceptCompletion, autocompletion, closeCompletion, completionKeymap } from "@codemirror/autocomplete";
 import { getCM, Vim } from "@replit/codemirror-vim";
-import { indentation, vimMode, vimCursorTrails } from "../editorPreferences.js";
+import { useExplorerSettings } from "../settings.js";
 import { postgresSupport } from "../sql.js";
 
 import {
@@ -24,7 +24,7 @@ import type { MenuPoint } from "./ActionMenu.js";
 import { editorAppearance, statementAt, statementList } from "./sqlEditorExtensions.js";
 import { sqlDiagnostics } from "./sqlDiagnostics.js";
 import { cursorTrail } from "./cursorTrail.js";
-import { vimEditorExtensions, vimTabDirection } from "./vimEditorExtensions.js";
+import { relativeNumbers, vimEditorExtensions, vimTabDirection } from "./vimEditorExtensions.js";
 
 function rememberEditor(state: EditorState) {
     return { doc: state.doc, selection: state.selection, history: state.field(historyField) };
@@ -35,9 +35,25 @@ export interface EditorCache {
 }
 
 export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: number, enabled: boolean) {
-    const unit = indentation.useValue();
-    const vimEnabled = vimMode.useValue();
-    const trailsEnabled = vimCursorTrails.useValue();
+    const preferences = useExplorerSettings();
+    const {
+        indentation: unit,
+        vimMode: vimEnabled,
+        vimCursorTrails: trailsEnabled,
+        wordWrap,
+        lineNumbers: numbers,
+        fontSize,
+    } = preferences.settings;
+    const latest = useRef(preferences);
+    latest.current = preferences;
+    const status = useMemo(
+        () =>
+            editorStatus((indentation) => {
+                const { settings, onSettingsChange } = latest.current;
+                onSettingsChange({ ...settings, indentation });
+            }),
+        [],
+    );
     const [formatProblem, setFormatProblem] = useState(false);
     const instructions = useId();
     const container = useRef<HTMLDivElement>(null);
@@ -80,7 +96,7 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
                     history(),
                     ...(restore ? [historyField.init(() => restore.history)] : []),
                     language.of(postgresSupport(state.catalog, state.builtIns, state.routines)),
-                    EditorView.lineWrapping,
+
                     placeholder("SELECT … — several statements run as one transaction"),
                     access.of([]),
                     EditorView.contentAttributes.of({
@@ -277,9 +293,11 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
     useEffect(() => {
         view.current?.dispatch({
             effects: access.reconfigure([
-                enabled && vimEnabled ? vimEditorExtensions : [lineNumbers(), textMode],
+                enabled && vimEnabled ? vimEditorExtensions : textMode,
+                numbers ? (enabled && vimEnabled ? relativeNumbers : lineNumbers()) : [],
+                wordWrap ? EditorView.lineWrapping : [],
                 indentUnit.of(unit),
-                editorStatus,
+                status,
                 enabled && vimEnabled && trailsEnabled ? cursorTrail : [],
                 enabled
                     ? [
@@ -314,7 +332,10 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
             cache.focusTab = null;
             view.current?.focus();
         }
-    }, [access, enabled, explorer, unit, vimEnabled, trailsEnabled, cache, tab]);
+    }, [access, enabled, explorer, unit, vimEnabled, trailsEnabled, cache, tab, numbers, wordWrap, status]);
+    useEffect(() => {
+        view.current?.requestMeasure();
+    }, [fontSize]);
     async function copyText(text: string, message = "Copied to clipboard") {
         try {
             await navigator.clipboard.writeText(text);

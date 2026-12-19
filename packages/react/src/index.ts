@@ -1,3 +1,11 @@
+export { ExplorerSettings } from "./components/ExplorerSettings.js";
+export {
+    defaultExplorerSettings,
+    useExplorerSettings,
+    useExplorerTheme,
+    type ExplorerPreferences,
+    type SettingsProps,
+} from "./settings.js";
 export { Tooltip } from "./components/Tooltip.js";
 export { ConnectionBar } from "./components/ConnectionBar.js";
 export { DatabaseDialog, type DatabaseDialogProps } from "./components/DatabaseDialog.js";

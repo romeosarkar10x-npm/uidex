@@ -126,7 +126,7 @@ export function Tooltip() {
             data-component="Tooltip"
             role="tooltip"
             popover="manual"
-            className="uidex:fixed uidex:inset-auto uidex:m-0 uidex:box-border uidex:rounded-none uidex:border-0 uidex:bg-ink uidex:text-white uidex:shadow-md uidex:font-interface uidex:text-[12px] uidex:font-normal uidex:leading-[1.45] uidex:px-2 uidex:py-1 uidex:max-w-[min(24rem,calc(100vw_-_8px))] uidex:max-h-[40dvh] uidex:overflow-auto uidex:whitespace-pre-wrap uidex:wrap-anywhere"
+            className="uidex:fixed uidex:inset-auto uidex:m-0 uidex:box-border uidex:rounded-none uidex:border-0 uidex:bg-ink uidex:text-surface uidex:shadow-md uidex:font-interface uidex:text-[12px] uidex:font-normal uidex:leading-[1.45] uidex:px-2 uidex:py-1 uidex:max-w-[min(24rem,calc(100vw_-_8px))] uidex:max-h-[40dvh] uidex:overflow-auto uidex:whitespace-pre-wrap uidex:wrap-anywhere"
         />
     );
 }

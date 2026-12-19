@@ -29,7 +29,7 @@ export function Results({ explorer }: { explorer: Explorer }) {
         return (
             <pre
                 data-component="Results"
-                className="uidex:scrollbars uidex:font-code uidex:bg-[#fff3f2] uidex:text-[#742821] uidex:[border-left:3px_solid_#ac3737] uidex:whitespace-pre-wrap uidex:overflow-auto uidex:max-h-[15rem] uidex:wrap-anywhere uidex:py-[8px] uidex:px-[12px] uidex:mx-0 uidex:my-[8px]"
+                className="uidex:scrollbars uidex:font-code uidex:bg-error-bg uidex:text-error uidex:[border-left:3px_solid_var(--uidex-paint-error)] uidex:whitespace-pre-wrap uidex:overflow-auto uidex:max-h-[15rem] uidex:wrap-anywhere uidex:py-[8px] uidex:px-[12px] uidex:mx-0 uidex:my-[8px]"
                 role="alert"
             >
                 {problem.kind === "database" ? "ERROR: " : ""}

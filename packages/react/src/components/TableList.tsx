@@ -107,7 +107,7 @@ export function TableList({ explorer, onOpenTab }: { explorer: Explorer; onOpenT
                     ))
                 )}
             </div>
-            <footer className="uidex:flex uidex:items-center uidex:gap-2 uidex:px-[10px] uidex:py-[5px] uidex:text-[12px] uidex:leading-[18px] uidex:text-muted uidex:[border-top:1px_solid_var(--uidex-color-line)]">
+            <footer className="uidex:flex uidex:items-center uidex:gap-2 uidex:px-[10px] uidex:py-[5px] uidex:text-[12px] uidex:leading-[18px] uidex:text-muted uidex:[border-top:1px_solid_var(--uidex-paint-line)]">
                 {supportsSchemas && schemas.length > 0 && (
                     <select
                         aria-label="Schema"

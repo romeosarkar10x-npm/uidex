@@ -47,6 +47,14 @@ A database can expose a catalog without supporting schemas. The [sidebar](packag
 
 The selector controls browsing. SQL qualification uses the object's own metadata. When adding a driver, also check the SQL dialect assumptions in identifier quoting, completion, formatting, and generated scripts.
 
+## Explorer settings and theming
+
+The [React settings hook](packages/react/src/settings.ts) owns appearance, editor preferences, and grid display options. The built-in explorer gear opens [ExplorerSettings](packages/react/src/components/ExplorerSettings.tsx) in a dialog. The [web host](apps/web/src/main.tsx) renders the same controls on a settings page and keeps the existing session and workspace mounted. Backend configuration stays with the host.
+
+By default, preferences live in `uidex.explorer.settings.v1` in browser local storage and synchronize across windows on the same origin. The hook reads legacy Vim, cursor trail, and indentation keys until the first save. It falls back to memory if writes fail. Hosts can pass `settings` and `onSettingsChange` to control individual instances. The editor context menu and status line use the same preferences as the settings UI.
+
+System follows the browser color scheme. The [stylesheet](packages/react/src/style.css) resolves host palette variables against the selected light or dark defaults, including SQL highlighting. [Embedding examples](packages/react/STORYBOOK.md#explorer-settings) cover controlled preferences and palette overrides.
+
 ## Workspace persistence
 
 Open SQL and Data tabs share the profile’s ordered tab list. Data tabs store the table, optional schema, and tab metadata only. The [store](packages/react/src/store.ts) rebuilds the quoted SELECT from those identifiers and binds the tab to the current connection when opened. [DataTab](packages/react/src/components/DataTab.tsx) fetches fresh rows on first activation if the connection supports execution. Reloading alone runs no queries against the saved tables.

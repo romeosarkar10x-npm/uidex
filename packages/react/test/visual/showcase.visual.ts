@@ -1144,3 +1144,61 @@ test.describe("touch scrollbars", () => {
         await expect(bar).toHaveCount(0);
     });
 });
+
+test("explorer settings follow the system and update an open editor and grid", async ({ page }) => {
+    await openStory(page, "results--populated-with-null");
+    const gear = page.getByRole("button", { name: "Explorer settings" });
+    const dialog = page.getByRole("dialog", { name: "Explorer settings" });
+    const workspace = page.locator('[data-component="DatabaseExplorerView"]');
+    const theme = dialog.getByLabel("Theme");
+    await expect(workspace).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(workspace).toHaveCSS("background-color", "rgb(17, 27, 34)");
+    await gear.click();
+    await expect(theme).toHaveValue("system");
+    await capture(page, "settings-dark.png");
+    await theme.selectOption("light");
+    await expect(workspace).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await dialog.getByLabel("Interface density").selectOption("comfortable");
+    await dialog.getByLabel("Font size").selectOption("16");
+    await dialog.getByLabel("Indentation").selectOption({ label: "2 spaces" });
+    await dialog.getByLabel("Wrap long lines").uncheck();
+    await dialog.getByLabel("Line numbers").uncheck();
+    await expect(dialog.getByLabel("Vim cursor trails")).toBeDisabled();
+    await dialog.getByLabel("Vim mode").check();
+    await expect(dialog.getByLabel("Vim cursor trails")).toBeEnabled();
+    await dialog.getByLabel("Row height").selectOption("32");
+    await dialog.getByLabel("Show NULL as").selectOption("—");
+    await dialog.getByRole("button", { name: "Close settings" }).click();
+    await expect(gear).toBeFocused();
+    await expect(page.locator(".cm-scroller")).toHaveCSS("font-size", "16px");
+    await expect(page.locator(".cm-lineNumbers")).toHaveCount(0);
+    await expect(page.locator(".cm-lineWrapping")).toHaveCount(0);
+    await expect(page.getByRole("combobox", { name: "SQL indentation" })).toHaveValue("  ");
+    await expect(page.locator('[data-component="SqlTabBar"]')).toHaveCSS("height", "48px");
+    await expect(page.getByRole("gridcell", { name: "—" }).first()).toHaveCSS("height", "32px");
+    await page.reload();
+    await gear.click();
+    await expect(theme).toHaveValue("light");
+    await expect(dialog.getByLabel("Vim mode")).toBeChecked();
+    await dialog.getByRole("button", { name: "Reset to defaults" }).click();
+    await expect(theme).toHaveValue("system");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(page.locator(".cm-lineNumbers")).toBeVisible();
+});
+
+test("host palette variables survive light and dark preferences", async ({ page }) => {
+    await openStory(page, "explorer--inline");
+    await page.addStyleTag({ content: "main { --uidex-color-accent: #6932ab; --uidex-color-keyword: #9e47bf; }" });
+    const run = page.getByRole("button", { name: "Run statement" });
+    await expect(run).toHaveCSS("background-color", "rgb(105, 50, 171)");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(run).toHaveCSS("background-color", "rgb(105, 50, 171)");
+    await expect(
+        page
+            .locator(".cm-line span")
+            .filter({ hasText: /^select$/i })
+            .first(),
+    ).toHaveCSS("color", "rgb(158, 71, 191)");
+});

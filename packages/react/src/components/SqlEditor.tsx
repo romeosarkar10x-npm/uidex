@@ -1,3 +1,4 @@
+import { useExplorerSettings, explorerStyle, useExplorerTheme } from "../settings.js";
 import { useOverlayScrollbars } from "./useOverlayScrollbars.js";
 import { Tooltip } from "./Tooltip.js";
 import { ResultToolbarSlot } from "./resultToolbarSlot.js";
@@ -16,6 +17,8 @@ import { tabLabel, type Explorer } from "../store.js";
 
 export function SqlEditor({ explorer, fillHeight = false }: { explorer: Explorer; fillHeight?: boolean }) {
     useOverlayScrollbars();
+    const { settings } = useExplorerSettings();
+    const theme = useExplorerTheme(settings.theme);
     const profile = useStore(explorer.store, (s) => s.profile);
     const tab = useStore(explorer.store, (s) => s.activeTab);
     const tabs = useStore(explorer.store, (s) => s.tabs);
@@ -31,6 +34,8 @@ export function SqlEditor({ explorer, fillHeight = false }: { explorer: Explorer
     return (
         <div
             data-component="SqlEditor"
+            data-uidex-theme={theme}
+            style={explorerStyle(settings)}
             className={`uidex:scrollbars uidex:flex uidex:flex-col ${fillHeight ? "uidex:flex-1 uidex:min-h-0" : "uidex:h-[max(15rem,calc(100cqh_-_22rem))]"}`}
         >
             <Tooltip />
@@ -126,7 +131,7 @@ function ProfileEditor({ explorer, cache, tab }: { explorer: Explorer; cache: Ed
             </span>
             <div
                 data-disabled={!enabled || undefined}
-                className="uidex:data-disabled:opacity-60 uidex:data-disabled:cursor-not-allowed uidex:data-disabled:[&_.cm-content]:cursor-not-allowed uidex:[contain:size] uidex:min-h-[3rem] uidex:flex-1 uidex:overflow-hidden uidex:bg-[#fcfdfd]"
+                className="uidex:data-disabled:opacity-60 uidex:data-disabled:cursor-not-allowed uidex:data-disabled:[&_.cm-content]:cursor-not-allowed uidex:[contain:size] uidex:min-h-[3rem] uidex:flex-1 uidex:overflow-hidden uidex:bg-editor"
                 ref={container}
             />
             {menu && view.current && (
@@ -154,7 +159,7 @@ function ProfileEditor({ explorer, cache, tab }: { explorer: Explorer; cache: Ed
                     }}
                 />
             )}
-            <div className="uidex:flex uidex:flex-wrap uidex:items-center uidex:flex-none uidex:gap-[6px] uidex:px-[8px] uidex:py-[6px] uidex:bg-soft uidex:[border-top:1px_solid_var(--uidex-color-line)]">
+            <div className="uidex:flex uidex:flex-wrap uidex:items-center uidex:flex-none uidex:gap-[6px] uidex:px-[8px] uidex:py-[6px] uidex:bg-soft uidex:[border-top:1px_solid_var(--uidex-paint-line)]">
                 {busy ? (
                     <button
                         className={button}
@@ -169,7 +174,7 @@ function ProfileEditor({ explorer, cache, tab }: { explorer: Explorer; cache: Ed
                 ) : (
                     <>
                         <button
-                            className={`${buttonBase} uidex:bg-accent uidex:text-white uidex:border uidex:border-solid uidex:border-accent uidex:enabled:hover:bg-[#104b40]`}
+                            className={`${buttonBase} uidex:bg-accent uidex:text-on-accent uidex:border uidex:border-solid uidex:border-accent uidex:enabled:hover:bg-accent-hover`}
                             type="button"
                             disabled={!enabled || connectionBusy || !currentAllowed}
                             data-uidex-tip={`Runs ${selected ? "the selected SQL" : "the statement at the cursor"} (${shortcut})`}
@@ -217,7 +222,7 @@ function ProfileEditor({ explorer, cache, tab }: { explorer: Explorer; cache: Ed
                 )}
                 {clipboardStatus && <small role="status">{clipboardStatus}</small>}
                 {formatProblem && (
-                    <span role="alert" className="uidex:text-[#912f28]">
+                    <span role="alert" className="uidex:text-error">
                         Couldn't format the SQL: it doesn't parse. Fix it and try again.
                     </span>
                 )}

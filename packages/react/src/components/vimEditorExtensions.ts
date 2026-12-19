@@ -14,7 +14,7 @@ class LineNumber extends GutterMarker {
     }
 }
 
-const relativeNumbers = gutter({
+export const relativeNumbers = gutter({
     class: "cm-lineNumbers",
     lineMarker(view, line) {
         const current = view.state.doc.lineAt(view.state.selection.main.head).number;
@@ -36,7 +36,7 @@ const theme = EditorView.theme({
     },
 });
 
-export const vimEditorExtensions = [Prec.high(vim({ status: true })), drawSelection(), relativeNumbers, theme];
+export const vimEditorExtensions = [Prec.high(vim({ status: true })), drawSelection(), theme];
 
 export function vimTabDirection(event: KeyboardEvent, mode: vimState) {
     const { keyBuffer, operator } = mode.inputState;

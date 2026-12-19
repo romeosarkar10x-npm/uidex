@@ -3,16 +3,32 @@
 @source "./components";
 @source "./icons.tsx";
 
-@theme static {
-    --color-ink: #172f42;
-    --color-muted: #4b6070;
-    --color-line: #cbd5db;
-    --color-soft: #f2f6f7;
-    --color-surface: #fff;
-    --color-accent: #176151;
-}
-
-@theme inline {
+/* Keep host --uidex-color-* overrides separate from the resolved palette.
+   Reference mode prevents Tailwind from emitting those same names on :root. */
+@theme inline reference {
+    --color-ink: var(--uidex-paint-ink);
+    --color-muted: var(--uidex-paint-muted);
+    --color-line: var(--uidex-paint-line);
+    --color-soft: var(--uidex-paint-soft);
+    --color-surface: var(--uidex-paint-surface);
+    --color-accent: var(--uidex-paint-accent);
+    --color-on-accent: var(--uidex-paint-on-accent);
+    --color-accent-hover: var(--uidex-paint-accent-hover);
+    --color-focus: var(--uidex-paint-focus);
+    --color-editor: var(--uidex-paint-editor);
+    --color-hover: var(--uidex-paint-hover);
+    --color-selection: var(--uidex-paint-selection);
+    --color-error: var(--uidex-paint-error);
+    --color-error-bg: var(--uidex-paint-error-bg);
+    --color-warning: var(--uidex-paint-warning);
+    --color-warning-bg: var(--uidex-paint-warning-bg);
+    --color-statement: var(--uidex-paint-statement);
+    --color-comment: var(--uidex-paint-comment);
+    --color-keyword: var(--uidex-paint-keyword);
+    --color-string: var(--uidex-paint-string);
+    --color-type: var(--uidex-paint-type);
+    --color-number: var(--uidex-paint-number);
+    --color-operator: var(--uidex-paint-operator);
     --font-interface: var(--ux-font-sans, "Work Sans", system-ui, sans-serif);
     --font-code: var(--ux-font-mono, ui-monospace, monospace);
 }
@@ -26,5 +42,62 @@
                 display: none;
             }
         }
+    }
+}
+
+@layer theme {
+    :where([data-uidex-theme="light"]) {
+        color-scheme: light;
+    }
+    :where(:root, :host, [data-uidex-theme="light"]) {
+        --uidex-paint-ink: var(--uidex-color-ink, #172f42);
+        --uidex-paint-muted: var(--uidex-color-muted, #4b6070);
+        --uidex-paint-line: var(--uidex-color-line, #cbd5db);
+        --uidex-paint-soft: var(--uidex-color-soft, #f2f6f7);
+        --uidex-paint-surface: var(--uidex-color-surface, #ffffff);
+        --uidex-paint-accent: var(--uidex-color-accent, #176151);
+        --uidex-paint-on-accent: var(--uidex-color-on-accent, #ffffff);
+        --uidex-paint-accent-hover: var(--uidex-color-accent-hover, #104b40);
+        --uidex-paint-focus: var(--uidex-color-focus, #1266ad);
+        --uidex-paint-editor: var(--uidex-color-editor, #fcfdfd);
+        --uidex-paint-hover: var(--uidex-color-hover, #dcebe7);
+        --uidex-paint-selection: var(--uidex-color-selection, #d4e9e4);
+        --uidex-paint-error: var(--uidex-color-error, #912f28);
+        --uidex-paint-error-bg: var(--uidex-color-error-bg, #fff3f2);
+        --uidex-paint-warning: var(--uidex-color-warning, #865714);
+        --uidex-paint-warning-bg: var(--uidex-color-warning-bg, #fff7e7);
+        --uidex-paint-statement: var(--uidex-color-statement, #187c6514);
+        --uidex-paint-comment: var(--uidex-color-comment, #536872);
+        --uidex-paint-keyword: var(--uidex-color-keyword, #72418a);
+        --uidex-paint-string: var(--uidex-color-string, #176151);
+        --uidex-paint-type: var(--uidex-color-type, #265381);
+        --uidex-paint-number: var(--uidex-color-number, #805115);
+        --uidex-paint-operator: var(--uidex-color-operator, #455666);
+    }
+    :where([data-uidex-theme="dark"]) {
+        color-scheme: dark;
+        --uidex-paint-ink: var(--uidex-color-ink, #e0e9ef);
+        --uidex-paint-muted: var(--uidex-color-muted, #a7bac6);
+        --uidex-paint-line: var(--uidex-color-line, #354752);
+        --uidex-paint-soft: var(--uidex-color-soft, #1b2932);
+        --uidex-paint-surface: var(--uidex-color-surface, #111b22);
+        --uidex-paint-accent: var(--uidex-color-accent, #75d7bd);
+        --uidex-paint-on-accent: var(--uidex-color-on-accent, #09241f);
+        --uidex-paint-accent-hover: var(--uidex-color-accent-hover, #9ee8d4);
+        --uidex-paint-focus: var(--uidex-color-focus, #82bdf5);
+        --uidex-paint-editor: var(--uidex-color-editor, #10191f);
+        --uidex-paint-hover: var(--uidex-color-hover, #24433f);
+        --uidex-paint-selection: var(--uidex-color-selection, #28514b);
+        --uidex-paint-error: var(--uidex-color-error, #ffaaa2);
+        --uidex-paint-error-bg: var(--uidex-color-error-bg, #401f22);
+        --uidex-paint-warning: var(--uidex-color-warning, #f2c579);
+        --uidex-paint-warning-bg: var(--uidex-color-warning-bg, #382d1a);
+        --uidex-paint-statement: var(--uidex-color-statement, #75d7bd1f);
+        --uidex-paint-comment: var(--uidex-color-comment, #9ab2c0);
+        --uidex-paint-keyword: var(--uidex-color-keyword, #d5a5f2);
+        --uidex-paint-string: var(--uidex-color-string, #89dcb5);
+        --uidex-paint-type: var(--uidex-color-type, #90c3f4);
+        --uidex-paint-number: var(--uidex-color-number, #f4c17c);
+        --uidex-paint-operator: var(--uidex-color-operator, #c2d1db);
     }
 }

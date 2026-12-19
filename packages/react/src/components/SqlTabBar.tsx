@@ -116,7 +116,7 @@ export function SqlTabBar({
                 ref={stripRef}
                 role="tablist"
                 aria-label="Workspace tabs"
-                className="uidex:flex uidex:h-full uidex:min-w-0 uidex:items-stretch uidex:overflow-x-auto uidex:[border-left:1px_solid_var(--uidex-color-line)]"
+                className="uidex:flex uidex:h-full uidex:min-w-0 uidex:items-stretch uidex:overflow-x-auto uidex:[border-left:1px_solid_var(--uidex-paint-line)]"
             >
                 {tabs.map((tab, index) => {
                     const name = tabLabel(names, tab);
@@ -124,7 +124,7 @@ export function SqlTabBar({
                         <div
                             key={tab}
                             role="presentation"
-                            className={`uidex:relative uidex:flex uidex:flex-none uidex:items-center uidex:[border-right:1px_solid_var(--uidex-color-line)] uidex:motion-safe:transition-colors uidex:motion-safe:duration-100 ${tab === active ? "uidex:bg-surface uidex:text-accent uidex:shadow-[inset_0_-3px_var(--uidex-color-accent)]" : "uidex:text-muted uidex:hover:bg-accent/10 uidex:hover:text-ink"}`}
+                            className={`uidex:relative uidex:flex uidex:flex-none uidex:items-center uidex:[border-right:1px_solid_var(--uidex-paint-line)] uidex:motion-safe:transition-colors uidex:motion-safe:duration-100 ${tab === active ? "uidex:bg-surface uidex:text-accent uidex:shadow-[inset_0_-3px_var(--uidex-paint-accent)]" : "uidex:text-muted uidex:hover:bg-accent/10 uidex:hover:text-ink"}`}
                             onContextMenu={(event) => {
                                 if (renaming === tab) return;
                                 event.preventDefault();

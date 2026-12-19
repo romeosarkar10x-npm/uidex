@@ -28,6 +28,45 @@ The standalone `ResultGrid` accepts columns and rows without a client. See **Res
 Inspect `data-component` on any UIDEX component root to find its source. Shared icons are exported by
 `@uidex-kit/react/icons`.
 
+## Explorer settings
+
+The connection bar gear opens settings by default. Set `showSettingsButton={false}` when providing another entry point. An uncontrolled `<ExplorerSettings />` shares browser preferences with uncontrolled explorers on the same origin. These preferences contain no SQL or connection details.
+
+For per-instance settings, pass the same state to the controls and the explorer. This bypasses shared preference storage. The host decides whether to persist the state.
+
+```tsx
+import { useState } from "react";
+import type { DatabaseClient } from "@uidex-kit/client";
+import { DatabaseExplorer, ExplorerSettings, defaultExplorerSettings } from "@uidex-kit/react";
+import "@uidex-kit/react/style.css";
+
+function Workspace({ client }: { client: DatabaseClient }) {
+    const [settings, onSettingsChange] = useState(defaultExplorerSettings);
+    const preferences = { settings, onSettingsChange };
+    return (
+        <div data-component="Workspace" className="workspace">
+            <ExplorerSettings {...preferences} />
+            <DatabaseExplorer client={client} {...preferences} showSettingsButton={false} />
+        </div>
+    );
+}
+```
+
+Set CSS variables on the wrapper to integrate a host palette. Unspecified colors follow the active theme. Check contrast in both modes when overriding colors.
+
+```css
+.workspace {
+    --uidex-color-accent: var(--primary);
+    --uidex-color-on-accent: var(--primary-foreground);
+    --uidex-color-surface: var(--background);
+    --uidex-color-ink: var(--foreground);
+    --uidex-color-keyword: var(--syntax-keyword);
+    --ux-font-mono: "JetBrains Mono", monospace;
+}
+```
+
+See [style.css](src/style.css) for the remaining color variables. The default theme is `system`. The `useExplorerSettings()` hook returns the current `settings` and `onSettingsChange` callback. Use `useExplorerTheme(settings.theme)` to resolve the active scheme to `light` or `dark` for host UI.
+
 ## Visual comparisons
 
 `pnpm test:visual` builds the site and runs Playwright against it. For pixel-identical comparisons with CI, build the site, then run this command from the repository root on Linux x86-64.

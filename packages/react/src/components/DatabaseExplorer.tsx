@@ -1,3 +1,10 @@
+import {
+    SettingsContext,
+    explorerStyle,
+    useExplorerTheme,
+    useExplorerSettings,
+    type SettingsProps,
+} from "../settings.js";
 import { useOverlayScrollbars } from "./useOverlayScrollbars.js";
 import { Tooltip } from "./Tooltip.js";
 import { surface } from "./styles.js";
@@ -10,7 +17,8 @@ import type { DraftOptions } from "../drafts.js";
 import { ConnectionBar } from "./ConnectionBar.js";
 import { SidebarLayout, type SidebarProps } from "./SidebarLayout.js";
 /** Each mounted explorer needs its own client session. The host owns the client's transport. */
-export interface DatabaseExplorerProps extends SidebarProps, DraftOptions {
+export interface DatabaseExplorerProps extends SidebarProps, DraftOptions, SettingsProps {
+    showSettingsButton?: boolean;
     client: DatabaseClient;
     initialSql?: string;
     /** Fill the height allocated by the host. */
@@ -52,21 +60,28 @@ export function DatabaseExplorerView({
     explorer,
     fillHeight = false,
     showConnectionBar = true,
+    showSettingsButton = true,
+    settings,
+    onSettingsChange,
     autoFocusEditor = false,
     profileLabel,
     lockWhileRunning = false,
     children,
     ...sidebar
-}: SidebarProps & {
-    explorer: Explorer;
-    fillHeight?: boolean;
-    showConnectionBar?: boolean;
-    autoFocusEditor?: boolean;
-    profileLabel?: string;
-    lockWhileRunning?: boolean;
-    children?: ((explorer: Explorer) => ReactNode) | undefined;
-}) {
+}: SidebarProps &
+    SettingsProps & {
+        showSettingsButton?: boolean;
+        explorer: Explorer;
+        fillHeight?: boolean;
+        showConnectionBar?: boolean;
+        autoFocusEditor?: boolean;
+        profileLabel?: string;
+        lockWhileRunning?: boolean;
+        children?: ((explorer: Explorer) => ReactNode) | undefined;
+    }) {
     useOverlayScrollbars();
+    const preferences = useExplorerSettings({ settings, onSettingsChange });
+    const theme = useExplorerTheme(preferences.settings.theme);
     const notice = useStore(explorer.store, (s) => s.notice);
     const root = useRef<HTMLDivElement>(null);
     useEffect(() => {
@@ -76,19 +91,28 @@ export function DatabaseExplorerView({
             ?.focus({ preventScroll: true });
     }, [autoFocusEditor, explorer]);
     return (
-        <div
-            ref={root}
-            data-component="DatabaseExplorerView"
-            className={`${surface} ${fillHeight ? "uidex:h-full uidex:flex uidex:flex-col uidex:flex-1 uidex:min-h-0 uidex:[&>[data-component=SidebarLayout]]:flex-1 uidex:[&>[data-component=SidebarLayout]]:min-h-0" : ""} uidex:w-full uidex:min-w-0 uidex:overflow-hidden uidex:@container uidex:border uidex:border-solid uidex:border-line`}
-        >
-            <Tooltip />
-            {showConnectionBar && (
-                <ConnectionBar explorer={explorer} profileLabel={profileLabel} lockWhileRunning={lockWhileRunning} />
-            )}
-            {notice && <StatusNote>{notice}</StatusNote>}
-            <SidebarLayout explorer={explorer} {...sidebar}>
-                {children?.(explorer)}
-            </SidebarLayout>
-        </div>
+        <SettingsContext.Provider value={preferences}>
+            <div
+                data-uidex-theme={theme}
+                style={explorerStyle(preferences.settings)}
+                ref={root}
+                data-component="DatabaseExplorerView"
+                className={`${surface} ${fillHeight ? "uidex:h-full uidex:flex uidex:flex-col uidex:flex-1 uidex:min-h-0 uidex:[&>[data-component=SidebarLayout]]:flex-1 uidex:[&>[data-component=SidebarLayout]]:min-h-0" : ""} uidex:w-full uidex:min-w-0 uidex:overflow-hidden uidex:@container uidex:border uidex:border-solid uidex:border-line`}
+            >
+                <Tooltip />
+                {showConnectionBar && (
+                    <ConnectionBar
+                        showSettingsButton={showSettingsButton}
+                        explorer={explorer}
+                        profileLabel={profileLabel}
+                        lockWhileRunning={lockWhileRunning}
+                    />
+                )}
+                {notice && <StatusNote>{notice}</StatusNote>}
+                <SidebarLayout explorer={explorer} {...sidebar}>
+                    {children?.(explorer)}
+                </SidebarLayout>
+            </div>
+        </SettingsContext.Provider>
     );
 }
