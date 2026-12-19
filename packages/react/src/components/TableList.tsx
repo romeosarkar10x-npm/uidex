@@ -73,7 +73,7 @@ export function TableList({ explorer, onOpenTab }: { explorer: Explorer; onOpenT
                     <RefreshIcon />
                 </IconButton>
             </header>
-            <div className="uidex:flex-1 uidex:min-h-0 uidex:overflow-auto uidex:px-[8px] uidex:py-[12px] uidex:[&_p]:m-0">
+            <div className="uidex:flex-1 uidex:min-h-0 uidex:overflow-auto uidex:p-[4px] uidex:[&_p]:m-0">
                 {routineError && <p role="alert">{routineError}</p>}
                 {problem ? (
                     <p role="alert">{problem}</p>
@@ -99,7 +99,7 @@ export function TableList({ explorer, onOpenTab }: { explorer: Explorer; onOpenT
                     ))
                 )}
             </div>
-            <footer className="uidex:px-[12px] uidex:py-[8px] uidex:text-muted uidex:[border-top:1px_solid_var(--uidex-color-line)]">
+            <footer className="uidex:px-[10px] uidex:py-[3px] uidex:text-[12px] uidex:leading-[18px] uidex:text-muted uidex:[border-top:1px_solid_var(--uidex-color-line)]">
                 {problem
                     ? "Can't be listed"
                     : refreshing && !count

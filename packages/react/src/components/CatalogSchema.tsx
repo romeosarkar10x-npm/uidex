@@ -66,10 +66,14 @@ export function CatalogSchema({
     }
     return (
         <section data-component="CatalogSchema" aria-label={"Schema " + schema.name}>
-            {heading && <h3 className="uidex:m-0 uidex:py-[4px] uidex:px-[6px] uidex:wrap-anywhere">{schema.name}</h3>}
+            {heading && (
+                <h3 className="uidex:m-0 uidex:py-[3px] uidex:px-[6px] uidex:text-[13px] uidex:leading-[18px] uidex:wrap-anywhere">
+                    {schema.name}
+                </h3>
+            )}
             {Array.from(groups, ([kind, objects]) => (
                 <section key={kind} aria-label={groupNames[kind] ?? kind}>
-                    <h4 className="uidex:m-0 uidex:uppercase uidex:text-[11px] uidex:tracking-[0.08em] uidex:text-muted uidex:p-[8px]">
+                    <h4 className="uidex:m-0 uidex:uppercase uidex:text-[11px] uidex:tracking-[0.08em] uidex:text-muted uidex:px-[6px] uidex:py-[3px] uidex:leading-[18px]">
                         {groupNames[kind] ?? kind} <span className="uidex:ml-[4px]">{objects.length}</span>
                     </h4>
                     {objects.map((obj) => {
@@ -93,12 +97,12 @@ export function CatalogSchema({
                         return (
                             <div
                                 key={signature}
-                                className="uidex:px-2 uidex:py-1 uidex:font-code"
+                                className="uidex:flex uidex:items-center uidex:min-h-[24px] uidex:gap-1 uidex:px-[6px] uidex:font-code uidex:text-[13px] uidex:leading-[18px]"
                                 data-uidex-tip={obj.resultType ? signature + "\n→ " + obj.resultType : signature}
                             >
                                 <span className="uidex:block uidex:truncate">{signature}</span>
                                 {obj.resultType && (
-                                    <small className="uidex:block uidex:truncate uidex:text-muted">
+                                    <small className="uidex:truncate uidex:ml-auto uidex:max-w-1/2 uidex:text-[12px] uidex:text-muted">
                                         {obj.resultType}
                                     </small>
                                 )}
