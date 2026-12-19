@@ -19,6 +19,9 @@ test("filter records, query stock and return to the same inventory", async ({ pa
     await expect(dialog.getByRole("gridcell", { name: "96", exact: true })).toBeVisible();
     await dialog.getByRole("button", { name: "Close", exact: true }).first().click();
     await expect(page.getByRole("searchbox")).toHaveValue("Talking");
+    await page.getByRole("button", { name: "Clear filters" }).click();
+    await expect(page.getByRole("searchbox")).toHaveValue("");
+    await expect(page.getByText("24 of 24 titles")).toBeVisible();
 });
 test("narrow dark inventory", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 720 });

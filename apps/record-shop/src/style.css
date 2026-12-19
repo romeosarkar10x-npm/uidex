@@ -1,8 +1,14 @@
+@import "@fontsource-variable/dm-sans/wght.css";
+@import "@fontsource/ibm-plex-mono/latin-400.css";
+@import "@fontsource/ibm-plex-mono/latin-600.css";
 @import "tailwindcss/theme.css" layer(theme) prefix(shop);
 @import "tailwindcss/utilities.css" prefix(shop) source(none);
 @source "./main.tsx";
 
 @theme inline {
+    --font-sans: var(--ux-font-sans);
+    --font-mono: var(--ux-font-mono);
+    --color-soft: var(--uidex-color-soft);
     --color-paper: var(--uidex-color-surface);
     --color-ink: var(--uidex-color-ink);
     --color-rust: var(--uidex-color-accent);
@@ -14,7 +20,8 @@ body {
     margin: 0;
 }
 :root {
-    --ux-font-sans: "Helvetica Neue", Arial, sans-serif;
+    --ux-font-sans: "DM Sans Variable", system-ui, sans-serif;
+    --ux-font-mono: "IBM Plex Mono", ui-monospace, monospace;
     --uidex-color-surface: #faf5e9;
     --uidex-color-editor: #fffaf0;
     --uidex-color-ink: #251f19;
