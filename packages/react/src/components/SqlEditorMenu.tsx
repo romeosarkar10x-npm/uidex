@@ -2,7 +2,7 @@ import { startCompletion } from "@codemirror/autocomplete";
 import { openLintPanel } from "@codemirror/lint";
 import type { EditorView } from "@codemirror/view";
 import { getCM } from "@replit/codemirror-vim";
-import { vimMode, vimCursorTrails } from "../useVimPreference.js";
+import { vimMode, vimCursorTrails } from "../editorPreferences.js";
 import { ActionMenu, type MenuPoint } from "./ActionMenu.js";
 
 interface SqlEditorMenuProps {
@@ -42,7 +42,7 @@ export function SqlEditorMenu({
     onPaste,
     onFormat,
 }: SqlEditorMenuProps) {
-    const trailsEnabled = vimCursorTrails.useEnabled();
+    const trailsEnabled = vimCursorTrails.useValue();
     const mode = getCM(editor)?.state.vim;
     const vimCommands = mode && !mode.insertMode;
     return (
@@ -130,10 +130,10 @@ export function SqlEditorMenu({
                             startCompletion(editor);
                             break;
                         case "vim":
-                            vimMode.setEnabled(!vimEnabled);
+                            vimMode.setValue(!vimEnabled);
                             break;
                         case "trails":
-                            vimCursorTrails.setEnabled(!trailsEnabled);
+                            vimCursorTrails.setValue(!trailsEnabled);
                             break;
                     }
                 }}

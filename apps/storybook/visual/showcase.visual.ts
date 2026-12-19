@@ -85,6 +85,37 @@ test("editor tabs keep their drafts and the divider moves the toolbar", async ({
     await editor.fill("SELECT 1;\n".repeat(200));
     expect(await buttonY()).toBe(beforeLongDraft);
 });
+test("SQL indentation follows the status selector across modes, tabs and reloads", async ({ page }) => {
+    await openStory(page, "sql-editor--blank");
+    const editor = page.getByRole("textbox");
+    const indent = page.getByRole("combobox", { name: "SQL indentation" });
+    const lines = editor.locator(".cm-line");
+    await expect(indent).toHaveValue("\t");
+    await editor.fill("abc\ndef");
+    await indent.selectOption({ label: "2 spaces" });
+    expect(await lines.allTextContents()).toEqual(["abc", "def"]);
+    await editor.press("Control+a");
+    await editor.press("Tab");
+    expect(await lines.allTextContents()).toEqual(["  abc", "  def"]);
+    await editor.press("Shift+Tab");
+    await editor.press("Control+Home");
+    await editor.press("Tab");
+    expect(await lines.allTextContents()).toEqual(["  abc", "def"]);
+    await page.getByRole("button", { name: "New SQL tab" }).click();
+    await expect(indent).toHaveValue("  ");
+    await editor.press("Shift+F10");
+    await page.getByRole("menuitem", { name: "Enable Vim mode" }).click();
+    await indent.selectOption({ label: "4 spaces" });
+    await editor.press("i");
+    await editor.press("Tab");
+    await editor.press("x");
+    expect(await lines.first().textContent()).toBe("    x");
+    await page.reload();
+    await expect(indent).toHaveValue("    ");
+    await indent.selectOption({ label: "Tabs (4)" });
+    await expect(indent).toHaveValue("\t");
+});
+
 test("the status line counts selected characters in text and Vim modes", async ({ page }) => {
     await openStory(page, "sql-editor--blank");
     const editor = page.getByRole("textbox");
@@ -160,6 +191,8 @@ test("Vim editing and query shortcuts work from the SQL context menu", async ({ 
     await editor.press("u");
     await expect(editor).toHaveText("SELECT 1;");
     await editor.press("Escape");
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("combobox", { name: "SQL indentation" })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name: "Run statement" })).toBeFocused();
 });

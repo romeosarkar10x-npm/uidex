@@ -690,7 +690,7 @@ describe("DatabaseExplorer", () => {
     it("reports confirmed rollback and preserves an unknown write outcome on disconnect", async () => {
         const f = fixture();
         const root = render(<DatabaseExplorer client={f.client} initialSql="UPDATE t SET n=1; SELECT 1/0;" />);
-        const choice = await screen.findByRole("combobox");
+        const choice = await screen.findByRole("combobox", { name: "Connection" });
         await waitFor(() => {
             expect(choice.hasAttribute("disabled")).toBe(false);
         });

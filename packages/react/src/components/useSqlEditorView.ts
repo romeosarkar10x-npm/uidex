@@ -1,7 +1,8 @@
+import { indentUnit } from "@codemirror/language";
 import { editorStatus, textMode } from "./editorStatus.js";
 import { acceptCompletion, autocompletion, closeCompletion, completionKeymap } from "@codemirror/autocomplete";
 import { getCM, Vim } from "@replit/codemirror-vim";
-import { vimMode, vimCursorTrails } from "../useVimPreference.js";
+import { indentation, vimMode, vimCursorTrails } from "../editorPreferences.js";
 import { postgresSupport } from "../sql.js";
 
 import {
@@ -12,7 +13,6 @@ import {
     historyKeymap,
     indentLess,
     indentMore,
-    insertTab,
 } from "@codemirror/commands";
 
 import { Compartment, EditorState, Prec, Transaction } from "@codemirror/state";
@@ -35,8 +35,9 @@ export interface EditorCache {
 }
 
 export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: number, enabled: boolean) {
-    const vimEnabled = vimMode.useEnabled();
-    const trailsEnabled = vimCursorTrails.useEnabled();
+    const unit = indentation.useValue();
+    const vimEnabled = vimMode.useValue();
+    const trailsEnabled = vimCursorTrails.useValue();
     const [formatProblem, setFormatProblem] = useState(false);
     const instructions = useId();
     const container = useRef<HTMLDivElement>(null);
@@ -218,7 +219,17 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
                         },
                         {
                             key: "Tab",
-                            run: (view) => (view.state.selection.main.empty ? insertTab(view) : indentMore(view)),
+                            run: (view) => {
+                                const { state } = view;
+                                if (state.selection.ranges.some((range) => !range.empty)) return indentMore(view);
+                                view.dispatch(
+                                    state.update(state.replaceSelection(state.facet(indentUnit)), {
+                                        scrollIntoView: true,
+                                        userEvent: "input",
+                                    }),
+                                );
+                                return true;
+                            },
                             shift: indentLess,
                         },
                         ...historyKeymap,
@@ -267,6 +278,7 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
         view.current?.dispatch({
             effects: access.reconfigure([
                 enabled && vimEnabled ? vimEditorExtensions : [lineNumbers(), textMode],
+                indentUnit.of(unit),
                 editorStatus,
                 enabled && vimEnabled && trailsEnabled ? cursorTrail : [],
                 enabled
@@ -302,7 +314,7 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
             cache.focusTab = null;
             view.current?.focus();
         }
-    }, [access, enabled, explorer, vimEnabled, trailsEnabled, cache, tab]);
+    }, [access, enabled, explorer, unit, vimEnabled, trailsEnabled, cache, tab]);
     async function copyText(text: string, message = "Copied to clipboard") {
         try {
             await navigator.clipboard.writeText(text);

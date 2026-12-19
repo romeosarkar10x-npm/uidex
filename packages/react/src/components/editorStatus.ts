@@ -1,3 +1,5 @@
+import { indentUnit } from "@codemirror/language";
+import { indentation, indentOptions } from "../editorPreferences.js";
 import { countColumn } from "@codemirror/state";
 import { EditorView, showPanel, type ViewUpdate } from "@codemirror/view";
 
@@ -15,7 +17,15 @@ function cursorPosition(view: EditorView) {
     selected.className = "uidex-selection-count";
     const position = document.createElement("span");
     position.className = "uidex-editor-position";
-    dom.append(selected, position);
+    const indent = document.createElement("select");
+    indent.setAttribute("aria-label", "SQL indentation");
+    indent.className =
+        "uidex:rounded-none uidex:cursor-pointer uidex:border-0 uidex:bg-transparent uidex:hover:bg-line uidex:[font:inherit] uidex:text-inherit uidex:p-0";
+    for (const { label, unit } of indentOptions) indent.add(new Option(label, unit));
+    indent.onchange = () => {
+        indentation.setValue(indent.value);
+    };
+    dom.append(selected, indent, position);
     position.dataset.uidexTip =
         "Line and display column. A caret after the last character occupies one additional column.";
     function render() {
@@ -33,10 +43,13 @@ function cursorPosition(view: EditorView) {
         selected.textContent = count ? String(count) + " selected" : "";
         position.textContent = `Ln ${String(line.number)}/${String(doc.lines)}  Col ${String(column)}/${String(width)}`;
     }
+    indent.value = view.state.facet(indentUnit);
     render();
     return {
         dom,
         update(update: ViewUpdate) {
+            if (update.state.facet(indentUnit) !== update.startState.facet(indentUnit))
+                indent.value = update.state.facet(indentUnit);
             if (update.selectionSet || update.docChanged) render();
         },
     };
