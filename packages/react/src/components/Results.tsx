@@ -88,7 +88,7 @@ export function Results({ explorer }: { explorer: Explorer }) {
     );
 }
 
-function ResultSummary({ page, offset }: { page: QueryPage; offset: number }) {
+export function ResultSummary({ page, offset }: { page: QueryPage; offset: number }) {
     const affected = page.affectedRows;
     const rows = offset + page.rows.length;
     return (

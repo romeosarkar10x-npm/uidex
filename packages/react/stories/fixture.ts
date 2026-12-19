@@ -19,7 +19,7 @@ export const queries = {
     error: "SELECT missing_column FROM sales.customers;",
     loading: "SELECT pg_sleep(60);",
 };
-const customers: QueryPage = {
+export const customers: QueryPage = {
     columns: [
         { name: "id", typeId: 23 },
         { name: "name", typeId: 25 },
@@ -34,7 +34,7 @@ const customers: QueryPage = {
     affectedRows: null,
     done: true,
 };
-const totals: QueryPage = {
+export const totals: QueryPage = {
     columns: [
         { name: "region", typeId: 25 },
         { name: "orders", typeId: 23 },
@@ -47,7 +47,7 @@ const totals: QueryPage = {
     affectedRows: null,
     done: true,
 };
-const shipments: QueryPage = {
+export const shipments: QueryPage = {
     columns: [
         "shipment_id",
         "customer",
@@ -65,7 +65,7 @@ const shipments: QueryPage = {
     done: true,
 };
 const datasets = { customers, regions: totals, shipments };
-const catalog: CatalogColumn[] = Object.entries(datasets).flatMap(([table, page]) =>
+export const catalog: CatalogColumn[] = Object.entries(datasets).flatMap(([table, page]) =>
     page.columns.map(({ name, typeId }, i) => ({
         schema: "sales",
         table,

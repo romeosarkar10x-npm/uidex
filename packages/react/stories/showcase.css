@@ -24,3 +24,19 @@ body.sb-show-main {
     color: #172f42;
     font: 14px/1.5 var(--ux-font-sans);
 }
+
+@theme inline {
+    --color-paper: var(--uidex-paint-surface);
+    --color-wash: var(--uidex-paint-soft);
+    --color-rule: var(--uidex-paint-line);
+    --color-ink: var(--uidex-paint-ink);
+    --color-subtle: var(--uidex-paint-muted);
+    --color-brand: var(--uidex-paint-accent);
+    --color-tint: var(--uidex-paint-hover);
+    --font-code: var(--ux-font-mono);
+}
+
+body.sb-show-main:has([data-component="StoryTheme"][data-uidex-theme="dark"]) {
+    background: #111b22;
+    color: #e0e9ef;
+}

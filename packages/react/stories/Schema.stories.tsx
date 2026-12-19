@@ -2,7 +2,9 @@ import type { Meta } from "@storybook/react-vite";
 import { userEvent, waitFor, expect } from "storybook/test";
 import { Showcase, type Story } from "./Showcase.js";
 
-export default { title: "Schema sidebar", component: Showcase } satisfies Meta<typeof Showcase>;
+export default { id: "schema-sidebar", title: "Database/Schema sidebar", component: Showcase } satisfies Meta<
+    typeof Showcase
+>;
 async function showSidebar({ canvas, canvasElement }: Parameters<NonNullable<Story["play"]>>[0]) {
     await waitFor(async () => expect(canvas.getByRole("button", { name: "Run all" })).toBeEnabled());
     const layout = canvasElement.querySelector('[data-component="SidebarLayout"]');

@@ -5,7 +5,7 @@ import { indentOptions, useExplorerSettings, explorerStyle, useExplorerTheme } f
 import { useOverlayScrollbars } from "./useOverlayScrollbars.js";
 import { Tooltip } from "./Tooltip.js";
 import { ResultToolbarSlot } from "./resultToolbarSlot.js";
-import { button, buttonBase } from "./styles.js";
+import { button, primaryButton } from "./styles.js";
 import { isolateHistory } from "@codemirror/commands";
 import { formatSql, minifySql, statementRanges } from "../sql.js";
 export { statementRanges } from "../sql.js";
@@ -192,7 +192,7 @@ function ProfileEditor({ explorer, cache, tab }: { explorer: Explorer; cache: Ed
                 ) : (
                     <>
                         <button
-                            className={`${buttonBase} uidex:bg-accent uidex:text-on-accent uidex:border uidex:border-solid uidex:border-accent uidex:enabled:hover:bg-accent-hover`}
+                            className={primaryButton}
                             type="button"
                             disabled={!enabled || connectionBusy || !currentAllowed}
                             data-uidex-tip={`Runs ${selected ? "the selected SQL" : "the statement at the cursor"} (${shortcut})`}

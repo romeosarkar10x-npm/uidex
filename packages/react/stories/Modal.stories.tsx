@@ -3,7 +3,8 @@ import { userEvent } from "storybook/test";
 import { Showcase, type Story } from "./Showcase.js";
 
 export default {
-    title: "Modal",
+    id: "modal",
+    title: "Workspaces/Database dialog",
     component: Showcase,
     args: { dialog: true },
     play: async ({ canvas }) => {

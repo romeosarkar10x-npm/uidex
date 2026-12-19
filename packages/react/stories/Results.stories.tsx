@@ -2,7 +2,7 @@ import type { Meta } from "@storybook/react-vite";
 import { Showcase, run, type Story } from "./Showcase.js";
 import { queries } from "./fixture.js";
 
-export default { title: "Results", component: Showcase } satisfies Meta<typeof Showcase>;
+export default { id: "results", title: "Results/Query states", component: Showcase } satisfies Meta<typeof Showcase>;
 export const PopulatedWithNull: Story = { play: run() };
 export const WideRows: Story = { args: { sql: queries.wide }, play: run() };
 export const Loading: Story = { args: { sql: queries.loading }, play: run() };

@@ -6,6 +6,22 @@ From the repository root, run `pnpm install --frozen-lockfile` and `pnpm storybo
 
 Stories import the React source entry point and stylesheet directly. The library build and npm package include only the compiled library in `dist`.
 
+## Browsing the catalog
+
+Use the **System / Light / Dark** toolbar menu to preview a theme. System follows your browser. The toolbar lets you try a palette without changing the saved explorer preference. The settings stories use the same browser preferences as the other explorer examples.
+
+| Section     | What to try                                                                                                                                                                                                                                        |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Foundations | Open **Colors → Active Theme** to follow the toolbar. Light Palette and Dark Palette stay fixed for comparison. Click a swatch to copy its color or the CSS variable below it to copy its name. Reference includes typography, icons, and density. |
+| Components  | Compare Select variants, open action menus, stop a running query, and drag panel and column dividers.                                                                                                                                              |
+| Database    | Switch connections, explore schemas, and open the table context menu.                                                                                                                                                                              |
+| SQL Editor  | Try the status line, reopen a closed draft, and run sample SQL.                                                                                                                                                                                    |
+| Results     | Inspect individual cells, sort columns, page through rows, export data, and review statement outcomes.                                                                                                                                             |
+| Settings    | Use the standalone preferences page or the settings dialog.                                                                                                                                                                                        |
+| Workspaces  | Try the inline explorer, host-managed session, and database dialog.                                                                                                                                                                                |
+
+Component examples identify **Public** imports, **Internal** implementation details, and **Shared style** examples that use the same classes as the library. Context-dependent parts appear inside their working parent components. Existing story IDs are preserved for bookmarks and browser tests.
+
 ## Reusing the components
 
 Import `@uidex-kit/react/style.css` once. It includes the compiled Tailwind utilities. The explorer and dialog

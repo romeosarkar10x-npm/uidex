@@ -13,10 +13,10 @@ import {
 } from "../settings.js";
 import { CloseIcon, SettingsIcon } from "../icons.js";
 import { IconButton } from "./IconButton.js";
-import { button, surface } from "./styles.js";
+import { button, checkbox, surface } from "./styles.js";
 import { useOverlayScrollbars } from "./useOverlayScrollbars.js";
 
-function SettingsSection({ title, children }: { title: string; children: ReactNode }) {
+export function SettingsSection({ title, children }: { title: string; children: ReactNode }) {
     return (
         <fieldset
             data-component="SettingsSection"
@@ -66,7 +66,7 @@ export function ExplorerSettings(props: SettingsProps) {
                 {label}
                 <input
                     type="checkbox"
-                    className="uidex:appearance-none uidex:rounded-none uidex:box-border uidex:size-[17px] uidex:grid uidex:place-content-center uidex:shrink-0 uidex:m-0 uidex:cursor-pointer uidex:border uidex:border-solid uidex:border-muted uidex:bg-surface uidex:checked:bg-accent uidex:checked:border-accent uidex:checked:after:content-[''] uidex:checked:after:w-[4px] uidex:checked:after:h-[8px] uidex:checked:after:-translate-y-px uidex:checked:after:rotate-45 uidex:checked:after:border-solid uidex:checked:after:border-on-accent uidex:checked:after:[border-width:0_2px_2px_0] uidex:forced-colors:appearance-auto"
+                    className={checkbox}
                     checked={settings[name]}
                     disabled={name === "vimCursorTrails" && !settings.vimMode}
                     onChange={(event) => {
