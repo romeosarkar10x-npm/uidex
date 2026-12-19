@@ -32,7 +32,7 @@ beforeAll(() => {
 });
 afterEach(cleanup);
 
-function fixture(profileNames = ["local"]) {
+function fixture(profileNames = ["local"], capabilities: { schemas?: boolean } = { schemas: true }) {
     const [transport, server] = createMemoryTransport();
     const client = new DatabaseClient(transport);
     const calls: { method: string; params: unknown }[] = [];
@@ -65,11 +65,17 @@ function fixture(profileNames = ["local"]) {
                 "connection.open": () => ({
                     connectionId: crypto.randomUUID(),
                     mode: typeof params === "object" && params && "mode" in params ? params.mode : "readOnly",
-                    capabilities: { catalog: true, execute: true, scripts: true },
+                    capabilities: { catalog: true, execute: true, scripts: true, ...capabilities },
                 }),
                 "catalog.routines": () => [],
                 "catalog.list": () => [
-                    { schema: "sales", table: "Order Events", column: "id", dataType: "integer", nullable: false },
+                    {
+                        ...(capabilities.schemas ? { schema: "sales" } : {}),
+                        table: "Order Events",
+                        column: "id",
+                        dataType: "integer",
+                        nullable: false,
+                    },
                 ],
                 "query.checkSyntax": () => [],
                 "query.execute": () => ({ queryId: crypto.randomUUID() }),
@@ -105,6 +111,23 @@ async function started(f: ReturnType<typeof fixture>) {
 }
 
 describe("DatabaseExplorer", () => {
+    it.each([{}, { schemas: false }])(
+        "browses a flat catalog without a schema selector for %j",
+        async (capabilities) => {
+            const f = fixture(["local"], capabilities);
+            const user = userEvent.setup();
+            render(<DatabaseExplorer client={f.client} />);
+            const table = await screen.findByRole("button", { name: "Order Events" });
+            expect(screen.queryByRole("combobox", { name: "Schema" })).toBeNull();
+            expect(screen.queryByRole("region", { name: /^Schema/ })).toBeNull();
+            await user.dblClick(table);
+            await screen.findByRole("grid");
+            expect(f.calls.find((call) => call.method === "query.execute")?.params).toMatchObject({
+                sql: 'SELECT * FROM "Order Events" LIMIT 2000;',
+            });
+        },
+    );
+
     it("opens a headerless Data tab and restores its full grid when browsing again", async () => {
         const f = fixture();
         f.pages.push(
@@ -114,6 +137,7 @@ describe("DatabaseExplorer", () => {
         const user = userEvent.setup();
         const root = render(<DatabaseExplorer client={f.client} initialSql="select 42;" />);
         const table = await screen.findByRole("button", { name: "Order Events" });
+        expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Schema" }).value).toBe("sales");
         const initialEditor = EditorView.findFromDOM(screen.getByRole("textbox"));
         if (!initialEditor) throw new Error("Missing SQL editor");
         initialEditor.dispatch({ selection: { anchor: 1, head: 6 } });

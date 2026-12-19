@@ -25,7 +25,7 @@ export function CatalogRelationMenu({
         { value: "browse", label: "Browse data", disabled: !browse },
         { value: "open", label: "Open SQL in new tab", title: "Prepare a SELECT query without running it" },
         { value: "name", label: "Copy name", divider: true },
-        { value: "qualified", label: "Copy qualified name" },
+        ...(columns[0]?.schema ? [{ value: "qualified" as const, label: "Copy qualified name" }] : []),
         { value: "names", label: "Copy column names" },
         { value: "select", label: "Copy SELECT top 100", divider: true },
         { value: "count", label: "Copy COUNT" },

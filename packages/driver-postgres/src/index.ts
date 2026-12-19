@@ -14,6 +14,7 @@ export function postgresDriver(config: pg.ClientConfig, options: { queryIdleMs?:
             const client = new pg.Client(config);
             const capabilities = {
                 catalog: true,
+                schemas: true,
                 routines: true,
                 builtInCatalog: true,
                 execute: true,

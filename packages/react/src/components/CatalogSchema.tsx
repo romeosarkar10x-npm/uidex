@@ -7,9 +7,10 @@ interface Schema {
     objects: CatalogObject[];
 }
 
-export function groupCatalog(columns: CatalogColumn[], routines: CatalogRoutine[]): Schema[] {
+export function groupCatalog(columns: CatalogColumn[], routines: CatalogRoutine[], supportsSchemas: boolean): Schema[] {
     const schemas = new Map<string, Schema>();
-    function schema(name: string) {
+    function schema(namespace: string | undefined) {
+        const name = supportsSchemas && namespace ? namespace : "";
         let group = schemas.get(name);
         if (!group) {
             group = { name, objects: [] };
@@ -65,7 +66,7 @@ export function CatalogSchema({
         else groups.set(obj.kind, [obj]);
     }
     return (
-        <section data-component="CatalogSchema" aria-label={"Schema " + schema.name}>
+        <section data-component="CatalogSchema" aria-label={schema.name ? "Schema " + schema.name : undefined}>
             {heading && (
                 <h3 className="uidex:m-0 uidex:py-[4px] uidex:px-[6px] uidex:text-[13px] uidex:leading-[18px] uidex:wrap-anywhere">
                     {schema.name}
@@ -78,7 +79,7 @@ export function CatalogSchema({
                     </h4>
                     {objects.map((obj) => {
                         if ("columns" in obj) {
-                            const id = JSON.stringify([schema.name, obj.name]);
+                            const id = JSON.stringify([obj.columns[0]?.schema, obj.name]);
                             return (
                                 <CatalogRelation
                                     key={id}
@@ -96,7 +97,7 @@ export function CatalogSchema({
                         const signature = obj.name + "(" + obj.arguments + ")";
                         return (
                             <div
-                                key={signature}
+                                key={JSON.stringify([obj.schema, signature])}
                                 className="uidex:flex uidex:items-center uidex:min-h-[26px] uidex:gap-1 uidex:px-[6px] uidex:font-code uidex:text-[13px] uidex:leading-[18px]"
                                 data-uidex-tip={obj.resultType ? signature + "\n→ " + obj.resultType : signature}
                             >

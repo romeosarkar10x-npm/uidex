@@ -20,7 +20,7 @@ interface Page {
 }
 interface DataView {
     connectionId: Connection["connectionId"];
-    schema: string;
+    schema: string | undefined;
     table: string;
     sql: string;
     label: string;

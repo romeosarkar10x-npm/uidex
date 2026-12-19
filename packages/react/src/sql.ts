@@ -160,14 +160,15 @@ export function postgresSupport(
     const tableOptions: Completion[] = [];
     const publicNames = new Set(catalog.filter((row) => row.schema === "public").map((row) => row.table));
     function add(row: CatalogColumn, builtin: boolean) {
-        const { schema, table, column, dataType, kind = "table" } = row;
+        const { table, column, dataType, kind = "table" } = row;
+        const schema = row.schema ?? "";
         const boost = builtin ? -5 : 5;
         const schemaKey = schema.replaceAll(".", "\\.");
         let children = tables.get(schema);
         if (!children) {
             children = Object.create(null) as Record<string, Relation>;
             tables.set(schema, children);
-            namespace[schemaKey] = { self: completion(schema, "schema", boost), children };
+            if (schema) namespace[schemaKey] = { self: completion(schema, "schema", boost), children };
         }
         const key = table.replaceAll(".", "\\.");
         let relation = children[key];
@@ -175,7 +176,10 @@ export function postgresSupport(
             const self = completion(table, kind, boost);
             relation = { self, children: [] };
             children[key] = relation;
-            if (schema !== "public") {
+            if (!schema) {
+                namespace[key] = relation;
+                tableOptions.push(self);
+            } else if (schema !== "public") {
                 if (schema === "pg_catalog" && !publicNames.has(table)) {
                     const alias = { ...self, detail: "pg_catalog " + kind };
                     namespace[key] ??= { self: alias, children: relation.children };
@@ -225,7 +229,8 @@ export function postgresSupport(
                 type: "function",
                 detail: routine.kind + " (" + routine.arguments + ")",
                 apply:
-                    (qualified || routine.schema === "public" ? "" : quote(routine.schema) + ".") + quote(routine.name),
+                    (qualified || !routine.schema || routine.schema === "public" ? "" : quote(routine.schema) + ".") +
+                    quote(routine.name),
             });
         }
         if (!qualified) {
@@ -243,7 +248,11 @@ export function postgresSupport(
                 const first = target.firstChild ?? target;
                 const last = target.lastChild ?? target;
                 const schema =
-                    target.name !== "CompositeIdentifier" ? "public" : identifier(state.sliceDoc(first.from, first.to));
+                    target.name === "CompositeIdentifier"
+                        ? identifier(state.sliceDoc(first.from, first.to))
+                        : tables.has("")
+                          ? ""
+                          : "public";
                 const name = identifier(state.sliceDoc(last.from, last.to)).replaceAll(".", "\\.");
                 const relation = tables.get(schema)?.[name];
                 if (relation) options.push(...relation.children);

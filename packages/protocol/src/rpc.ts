@@ -10,7 +10,7 @@ export const accessModeSchema = z.enum(["readOnly", "readWrite"]);
 export type AccessMode = z.infer<typeof accessModeSchema>;
 export type ConnectionId = z.infer<typeof connectionIdSchema>;
 export const catalogColumnSchema = z.object({
-    schema: z.string(),
+    schema: z.string().optional(),
     table: z.string(),
     kind: z.string().optional(),
     column: z.string(),
@@ -20,7 +20,7 @@ export const catalogColumnSchema = z.object({
 });
 export type CatalogColumn = z.infer<typeof catalogColumnSchema>;
 export const catalogRoutineSchema = z.object({
-    schema: z.string(),
+    schema: z.string().optional(),
     name: z.string(),
     kind: z.enum(["function", "procedure", "aggregate", "window function"]),
     arguments: z.string(),
@@ -74,6 +74,8 @@ export const methods = {
             mode: accessModeSchema,
             capabilities: z.object({
                 catalog: z.boolean(),
+                // Named schemas within a database. Flat catalogs omit schema on columns and routines.
+                schemas: z.boolean().optional(),
                 routines: z.boolean().optional(),
                 builtInCatalog: z.boolean().optional(),
                 execute: z.boolean(),

@@ -3,7 +3,7 @@ import type { CatalogColumn } from "@uidex-kit/protocol";
 const quote = (name: string) => '"' + name.replaceAll('"', '""') + '"';
 
 export function relationSelect({ schema, table }: Pick<CatalogColumn, "schema" | "table">) {
-    const qualified = quote(schema) + "." + quote(table);
+    const qualified = schema ? quote(schema) + "." + quote(table) : quote(table);
     return { qualified, select: "SELECT * FROM " + qualified + " LIMIT 2000;" };
 }
 

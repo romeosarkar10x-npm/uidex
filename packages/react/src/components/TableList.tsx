@@ -10,13 +10,17 @@ export function TableList({ explorer, onOpenTab }: { explorer: Explorer; onOpenT
     const columns = useStore(explorer.store, (s) => s.catalog);
     const refreshing = useStore(explorer.store, (s) => s.refreshing);
     const enabled = useStore(explorer.store, (s) => !!s.connection?.capabilities.catalog);
+    const supportsSchemas = useStore(explorer.store, (s) => !!s.connection?.capabilities.schemas);
     const canBrowse = useStore(explorer.store, (s) => !!s.connection?.capabilities.execute);
     const problem = useStore(explorer.store, (s) => s.catalogError);
     const [filter, setFilter] = useState("");
     const [expanded, setExpanded] = useState(new Set<string>());
     const routines = useStore(explorer.store, (s) => s.routines);
     const routineError = useStore(explorer.store, (s) => s.routineError);
-    const schemas = useMemo(() => groupCatalog(columns, routines), [columns, routines]);
+    const schemas = useMemo(
+        () => groupCatalog(columns, routines, supportsSchemas),
+        [columns, routines, supportsSchemas],
+    );
     const [schemaName, setSchemaName] = useState("");
     const selected = schemas.length === 1 ? schemas[0] : schemas.find((schema) => schema.name === schemaName);
     const visibleSchemas = selected ? [selected] : schemas;
@@ -27,7 +31,9 @@ export function TableList({ explorer, onOpenTab }: { explorer: Explorer; onOpenT
     const groups = visibleSchemas
         .map((schema) => ({
             ...schema,
-            objects: schema.objects.filter((o) => (schema.name + "." + o.name).toLowerCase().includes(query)),
+            objects: schema.objects.filter((o) =>
+                (schema.name ? schema.name + "." + o.name : o.name).toLowerCase().includes(query),
+            ),
         }))
         .filter((s) => s.objects.length);
     function toggle(id: string) {
@@ -102,7 +108,7 @@ export function TableList({ explorer, onOpenTab }: { explorer: Explorer; onOpenT
                 )}
             </div>
             <footer className="uidex:flex uidex:items-center uidex:gap-2 uidex:px-[10px] uidex:py-[5px] uidex:text-[12px] uidex:leading-[18px] uidex:text-muted uidex:[border-top:1px_solid_var(--uidex-color-line)]">
-                {schemas.length > 0 && (
+                {supportsSchemas && schemas.length > 0 && (
                     <select
                         aria-label="Schema"
                         className="uidex:min-w-0 uidex:flex-1 uidex:h-[26px] uidex:rounded-none uidex:border uidex:border-line uidex:border-solid uidex:bg-surface uidex:text-ink uidex:[font:inherit] uidex:px-[4px]"

@@ -30,6 +30,7 @@ test("lists grants, opens both database roles, isolates peers and releases conne
         ).toBe("permission");
         const first = (await client.request("connection.open", { profile: "books" }))._unsafeUnwrap();
         expect(first.mode).toBe("readOnly");
+        expect(first.capabilities.schemas).toBe(true);
         expect((await client.request("catalog.list", { connectionId: first.connectionId }))._unsafeUnwrap()).toEqual([
             {
                 schema: "demo",

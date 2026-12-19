@@ -45,6 +45,35 @@ test("recovers after an unfinished expression and preserves SQL bodies with inte
     expect(statementRanges(text).map(({ from, to }) => text.slice(from, to))).toEqual(parts);
 });
 
+function catalogSuggestions(extension: ReturnType<typeof postgresSupport>) {
+    return async (doc: string, pos = doc.length) => {
+        const state = EditorState.create({ doc, extensions: extension });
+        const context = new CompletionContext(state, pos, true);
+        const sources = state.languageDataAt<CompletionSource>("autocomplete", pos);
+        const results = await Promise.all(sources.map((source) => Promise.resolve(source(context))));
+        return results.flatMap((r) => r?.options ?? []);
+    };
+}
+
+test("flat catalog completion offers unqualified tables, columns and routines", async () => {
+    const suggestions = catalogSuggestions(
+        postgresSupport(
+            [{ table: "orders", column: "order_id", dataType: "integer", nullable: false }],
+            [],
+            [{ name: "order_count", kind: "function", arguments: "", resultType: "integer" }],
+        ),
+    );
+    const tables = await suggestions("SELECT * FROM ord");
+    expect(tables).toContainEqual(expect.objectContaining({ label: "orders", apply: "orders" }));
+    expect(tables).not.toContainEqual(expect.objectContaining({ detail: "schema" }));
+    expect(await suggestions("SELECT ord FROM orders", 10)).toContainEqual(
+        expect.objectContaining({ label: "order_id" }),
+    );
+    expect(await suggestions("SELECT ord")).toContainEqual(
+        expect.objectContaining({ label: "order_count", apply: "order_count" }),
+    );
+});
+
 test("catalog completion preserves names, quotes and scopes while ranking system objects below user tables", async () => {
     const column = (schema: string, table: string, name: string, kind = "table") => ({
         schema,
@@ -68,13 +97,7 @@ test("catalog completion preserves names, quotes and scopes while ranking system
         ],
         [{ name: "customer_score", schema: "sales", kind: "function", arguments: "integer", resultType: "integer" }],
     );
-    async function suggestions(doc: string, pos = doc.length) {
-        const state = EditorState.create({ doc, extensions: extension });
-        const context = new CompletionContext(state, pos, true);
-        const sources = state.languageDataAt<CompletionSource>("autocomplete", pos);
-        const results = await Promise.all(sources.map((source) => Promise.resolve(source(context))));
-        return results.flatMap((r) => r?.options ?? []);
-    }
+    const suggestions = catalogSuggestions(extension);
     expect(await suggestions("SELECT cus FROM customers", 10)).toContainEqual(
         expect.objectContaining({ label: "customer_name", detail: "text" }),
     );

@@ -140,6 +140,7 @@ export function createFixture(emptySchema: boolean, largeCatalog = false) {
                     mode,
                     capabilities: {
                         catalog: true,
+                        schemas: true,
                         routines: largeCatalog,
                         builtInCatalog: true,
                         execute: true,
