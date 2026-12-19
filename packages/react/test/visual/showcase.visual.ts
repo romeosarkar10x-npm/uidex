@@ -220,6 +220,30 @@ test("Vim editing and query shortcuts work from the SQL context menu", async ({ 
     await expect(page.getByRole("button", { name: "Run statement" })).toBeFocused();
 });
 
+test("Escape and Ctrl+[ keep the SQL editor focused inside a dialog", async ({ page }) => {
+    await openStory(page, "modal--workbench");
+    const editor = page.getByRole("textbox", { name: "SQL to run against the database" });
+    await expect(editor).toHaveAttribute("contenteditable", "true");
+    await editor.click();
+    for (const key of ["Escape", "Escape", "Control+["]) {
+        await page.keyboard.press(key);
+        await expect(editor).toBeFocused();
+    }
+    await page.keyboard.press("Shift+F10");
+    await page.getByRole("menuitem", { name: "Enable Vim mode" }).click();
+    for (const key of ["Escape", "Control+["]) {
+        for (const mode of ["i", "v", null]) {
+            if (mode) await page.keyboard.press(mode);
+            await page.keyboard.press(key);
+            await expect(page.getByText("--NORMAL--", { exact: true })).toBeVisible();
+            await expect(editor).toBeFocused();
+        }
+    }
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("combobox", { name: "SQL indentation" })).toBeFocused();
+});
+
 test("Vim Normal mode switches SQL tabs in both directions and keeps editor focus", async ({ page }) => {
     await openStory(page, "sql-editor--editor-tabs");
     const editor = page.getByRole("textbox");

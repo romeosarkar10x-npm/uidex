@@ -26,6 +26,10 @@ import { sqlDiagnostics } from "./sqlDiagnostics.js";
 import { cursorTrail } from "./cursorTrail.js";
 import { relativeNumbers, vimEditorExtensions, vimTabDirection } from "./vimEditorExtensions.js";
 
+function isCtrlBracket(event: KeyboardEvent) {
+    return event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey && event.key === "[";
+}
+
 function rememberEditor(state: EditorState) {
     return { doc: state.doc, selection: state.selection, history: state.field(historyField) };
 }
@@ -148,27 +152,15 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
                                     const box = view.coordsAtPos(pos) ?? view.contentDOM.getBoundingClientRect();
                                     return openMenu(view, pos, { x: box.left, y: box.bottom });
                                 }
-                                if (event.key === "Escape") {
+                                if (event.key === "Escape" || (vimState && isCtrlBracket(event))) {
                                     const dismissed = closeCompletion(view);
-                                    if (getCM(view)) {
+                                    event.stopPropagation();
+                                    if (event.key === "Escape" && (vimState || !dismissed)) {
                                         escapeUntil = performance.now() + 2000;
                                         view.setTabFocusMode(2000);
-                                        return false; // Vim also needs Escape to leave Insert or Visual mode.
                                     }
-                                    if (dismissed) {
-                                        event.preventDefault();
-                                        event.stopPropagation();
-                                        return true;
-                                    }
-                                    if (performance.now() < escapeUntil) {
-                                        escapeUntil = 0;
-                                        return false;
-                                    }
-                                    escapeUntil = performance.now() + 2000;
-                                    view.setTabFocusMode(2000);
-                                    event.preventDefault();
-                                    event.stopPropagation();
-                                    return true;
+                                    // Vim must process the key before we cancel any unhandled browser action.
+                                    return !vimState;
                                 }
                                 if (event.key === "Tab" && performance.now() < escapeUntil) {
                                     escapeUntil = 0;
@@ -193,6 +185,10 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
                             },
                         }),
                     ),
+                    // Vim leaves Escape unhandled in Normal mode, which can close a host dialog.
+                    EditorView.domEventHandlers({
+                        keydown: (event, view) => (event.key === "Escape" || isCtrlBracket(event)) && !!getCM(view),
+                    }),
                     keymap.of([
                         {
                             scope: "sql-vim",
