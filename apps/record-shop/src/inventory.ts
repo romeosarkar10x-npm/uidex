@@ -1,0 +1,33 @@
+export const inventory = [
+    ["Sade", "Love Deluxe", "Soul", 1992, "Epic", 32, 8],
+    ["Talking Heads", "Remain in Light", "Rock", 1980, "Sire", 28, 2],
+    ["Hiroshi Yoshimura", "Green", "Ambient", 1986, "Air", 38, 4],
+    ["Alice Coltrane", "Journey in Satchidananda", "Jazz", 1971, "Impulse!", 35, 0],
+    ["Portishead", "Dummy", "Electronic", 1994, "Go! Beat", 29, 6],
+    ["Marvin Gaye", "What's Going On", "Soul", 1971, "Tamla", 26, 1],
+    ["Nala Sinephro", "Space 1.8", "Jazz", 2021, "Warp", 34, 5],
+    ["Cocteau Twins", "Heaven or Las Vegas", "Rock", 1990, "4AD", 30, 3],
+    ["Aphex Twin", "Selected Ambient Works 85–92", "Electronic", 1992, "Apollo", 40, 7],
+    ["Joni Mitchell", "Blue", "Folk", 1971, "Reprise", 28, 0],
+    ["Erykah Badu", "Baduizm", "Soul", 1997, "Kedar", 36, 9],
+    ["Arthur Russell", "World of Echo", "Ambient", 1986, "Upside", 33, 1],
+    ["Björk", "Post", "Electronic", 1995, "One Little Indian", 29, 4],
+    ["Nick Drake", "Pink Moon", "Folk", 1972, "Island", 27, 2],
+    ["Miles Davis", "In a Silent Way", "Jazz", 1969, "Columbia", 31, 5],
+    ["Fela Kuti", "Expensive Shit", "Afrobeat", 1975, "Sounds Workshop", 34, 0],
+    ["Grace Jones", "Nightclubbing", "Pop", 1981, "Island", 29, 6],
+    ["Kraftwerk", "Computer World", "Electronic", 1981, "Kling Klang", 32, 4],
+    ["Kate Bush", "Hounds of Love", "Pop", 1985, "EMI", 28, 8],
+    ["Brian Eno", "Music for Airports", "Ambient", 1978, "Polydor", 30, 2],
+    ["The Cure", "Disintegration", "Rock", 1989, "Fiction", 42, 5],
+    ["Dorothy Ashby", "Afro-Harping", "Jazz", 1968, "Cadet", 36, 3],
+    ["New Order", "Power, Corruption & Lies", "Rock", 1983, "Factory", 30, 7],
+    ["Solange", "A Seat at the Table", "Soul", 2016, "Columbia", 37, 4],
+] satisfies [string, string, string, number, string, number, number][];
+
+export const catalog = ["artist", "album", "genre", "year", "label", "price", "stock"].map((column, index) => ({
+    table: "records",
+    column,
+    nullable: false,
+    dataType: typeof inventory[0]?.[index] === "number" ? "INTEGER" : "TEXT",
+}));

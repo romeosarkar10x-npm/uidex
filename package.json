@@ -14,6 +14,8 @@
         "storybook": "pnpm --filter @uidex-kit/react^... run build && pnpm --filter @uidex-kit/react run storybook",
         "build:storybook": "pnpm --filter @uidex-kit/react^... run build && pnpm --filter @uidex-kit/react run build:storybook",
         "test:visual": "pnpm build:storybook && pnpm --filter @uidex-kit/react run visual",
+        "record-shop": "pnpm --filter @uidex-kit/record-shop^... run build && pnpm --filter @uidex-kit/record-shop dev",
+        "test:record-shop": "pnpm --filter @uidex-kit/record-shop... run build && pnpm --filter @uidex-kit/record-shop journeys",
         "playground": "pnpm --filter @uidex-kit/playground^... run build && pnpm --filter @uidex-kit/playground dev",
         "playground:host": "pnpm --filter @uidex-kit/playground^... run build && pnpm --filter @uidex-kit/playground host",
         "test:browser": "pnpm --filter @uidex-kit/playground... run build && pnpm --filter @uidex-kit/playground journeys",

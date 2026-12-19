@@ -1,0 +1,61 @@
+@import "tailwindcss/theme.css" layer(theme) prefix(shop);
+@import "tailwindcss/utilities.css" prefix(shop) source(none);
+@source "./main.tsx";
+
+@theme inline {
+    --color-paper: var(--uidex-color-surface);
+    --color-ink: var(--uidex-color-ink);
+    --color-rust: var(--uidex-color-accent);
+    --color-muted: var(--uidex-color-muted);
+    --color-rule: var(--uidex-color-line);
+}
+
+body {
+    margin: 0;
+}
+:root {
+    --ux-font-sans: "Helvetica Neue", Arial, sans-serif;
+    --uidex-color-surface: #faf5e9;
+    --uidex-color-editor: #fffaf0;
+    --uidex-color-ink: #251f19;
+    --uidex-color-muted: #675746;
+    --uidex-color-line: #c7bca7;
+    --uidex-color-soft: #eee5d4;
+    --uidex-color-accent: #ab391b;
+    --uidex-color-accent-hover: #852b13;
+    --uidex-color-focus: #ac3715;
+    --uidex-color-on-accent: #fffaf0;
+    --uidex-color-hover: #f3e2cf;
+    --uidex-color-selection: #f1ceac;
+    --uidex-color-keyword: #a03516;
+    --uidex-color-string: #356053;
+    --uidex-color-type: #674078;
+    --uidex-color-comment: #706454;
+    --uidex-color-number: #853b22;
+    --uidex-color-operator: #614c33;
+    --uidex-color-statement: #ad361411;
+    font-family: var(--ux-font-sans);
+    background: var(--uidex-color-surface);
+    color: var(--uidex-color-ink);
+}
+:root:has([data-uidex-theme="dark"]) {
+    --uidex-color-surface: #211e1b;
+    --uidex-color-editor: #1d1916;
+    --uidex-color-ink: #fcf1d9;
+    --uidex-color-muted: #cabcaa;
+    --uidex-color-line: #594d40;
+    --uidex-color-soft: #332b25;
+    --uidex-color-accent: #ff9069;
+    --uidex-color-accent-hover: #ffae90;
+    --uidex-color-focus: #ff9069;
+    --uidex-color-on-accent: #251f19;
+    --uidex-color-hover: #46332a;
+    --uidex-color-selection: #673b27;
+    --uidex-color-keyword: #ff986f;
+    --uidex-color-string: #a6d6b7;
+    --uidex-color-type: #e9c6fb;
+    --uidex-color-comment: #bca890;
+    --uidex-color-number: #ffc596;
+    --uidex-color-operator: #d0c3ac;
+    --uidex-color-statement: #ff956514;
+}

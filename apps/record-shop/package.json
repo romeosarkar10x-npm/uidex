@@ -1,0 +1,27 @@
+{
+    "name": "@uidex-kit/record-shop",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "vite --host 127.0.0.1 --port 5196 --strictPort",
+        "build": "vite build",
+        "typecheck": "tsc --noEmit",
+        "journeys": "playwright test"
+    },
+    "devDependencies": {
+        "@playwright/test": "1.66.0",
+        "@tailwindcss/vite": "4.3.5",
+        "@types/react": "^19.0.0",
+        "@types/react-dom": "^19.0.0",
+        "@uidex-kit/client": "workspace:*",
+        "@uidex-kit/react": "workspace:*",
+        "react": "^19.0.0",
+        "react-dom": "^19.0.0",
+        "tailwindcss": "4.3.5",
+        "vite": "8.4.2",
+        "@uidex-kit/protocol": "workspace:*",
+        "@uidex-kit/transport-memory": "workspace:*",
+        "sql.js": "^1.13.0",
+        "@types/sql.js": "^1.4.9"
+    }
+}
