@@ -73,7 +73,7 @@ export function CatalogRelation({
                     <button
                         {...menuProps}
                         type="button"
-                        className={`${button} uidex:truncate uidex:text-left uidex:flex-1 uidex:p-0 uidex:pr-1 uidex:underline-offset-2 uidex:hover:underline uidex:focus-visible:underline uidex:focus-visible:text-accent`}
+                        className={`${button} uidex:truncate uidex:text-left uidex:flex-1 uidex:p-0 uidex:pr-1 uidex:underline-offset-2 uidex:hover:underline`}
                         data-uidex-tip={name}
                         aria-description="Open table data"
                         onClick={browse}

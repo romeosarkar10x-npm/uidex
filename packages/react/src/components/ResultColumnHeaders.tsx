@@ -54,11 +54,7 @@ export function ResultColumnHeaders({
                                 <span className="uidex:truncate">{column.name}</span>
                                 <Icon
                                     aria-hidden="true"
-                                    className={
-                                        direction
-                                            ? ""
-                                            : "uidex:opacity-0 uidex:group-hover:opacity-50 uidex:group-focus-visible:opacity-50"
-                                    }
+                                    className={direction ? "" : "uidex:opacity-0 uidex:group-hover:opacity-50"}
                                 />
                             </button>
                         </th>

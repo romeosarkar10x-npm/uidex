@@ -25,7 +25,7 @@ export function ColumnResizeHandle({
             aria-valuetext={String(width) + " pixels"}
             tabIndex={0}
             style={{ left: boundary }}
-            className="uidex:absolute uidex:inset-y-0 uidex:z-2 uidex:w-[8px] uidex:-translate-x-full uidex:touch-none uidex:cursor-col-resize uidex:focus-visible:outline-none! uidex:after:pointer-events-none uidex:after:absolute uidex:after:inset-y-0 uidex:after:right-0 uidex:after:w-[2px] uidex:hover:after:bg-accent uidex:active:after:bg-accent uidex:focus-visible:after:bg-accent"
+            className="uidex:absolute uidex:inset-y-0 uidex:z-2 uidex:w-[8px] uidex:-translate-x-full uidex:touch-none uidex:cursor-col-resize uidex:after:pointer-events-none uidex:after:absolute uidex:after:inset-y-0 uidex:after:right-0 uidex:after:w-[2px] uidex:hover:after:bg-accent uidex:active:after:bg-accent"
             onClick={(e) => {
                 e.stopPropagation();
             }}

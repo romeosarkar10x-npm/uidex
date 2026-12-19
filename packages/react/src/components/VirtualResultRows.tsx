@@ -51,7 +51,6 @@ export function VirtualResultRows({
                 original={offset + original}
                 columns={columns}
                 selectionMask={mask}
-                active={active?.row === shown ? active.column : -1}
             />
         );
     };

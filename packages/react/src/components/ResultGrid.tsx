@@ -101,7 +101,7 @@ function ResultTable({
                 data-column-resize=""
                 ref={boxRef}
                 style={{ scrollPaddingInlineStart: gutter, scrollPaddingBlockStart: rowHeight }}
-                className="uidex:overflow-auto uidex:[overflow-anchor:none] uidex:flex-1 uidex:min-h-[3rem] uidex:border uidex:border-solid uidex:border-line uidex:has-[:focus-visible]:outline-2 uidex:has-[:focus-visible]:outline-solid uidex:has-[:focus-visible]:outline-focus uidex:has-[:focus-visible]:-outline-offset-2"
+                className="uidex:overflow-auto uidex:[overflow-anchor:none] uidex:flex-1 uidex:min-h-[3rem] uidex:border uidex:border-solid uidex:border-line"
                 onScroll={(e) => {
                     const { scrollTop: top, scrollLeft: left } = e.currentTarget;
                     if (scroll) Object.assign(scroll, { top, left });
@@ -118,7 +118,7 @@ function ResultTable({
                         aria-activedescendant={activeId}
                         aria-rowcount={rows + 1}
                         aria-colcount={data.columns.length + 1}
-                        className="uidex:w-full uidex:select-none uidex:cursor-default uidex:font-code uidex:text-[length:calc(var(--uidex-font-size,14px)-1px)] uidex:leading-[18px] uidex:border-spacing-0 uidex:table-fixed uidex:focus:[&_[data-active]]:outline-2 uidex:focus:[&_[data-active]]:outline-solid uidex:focus:[&_[data-active]]:outline-accent uidex:focus:[&_[data-active]]:-outline-offset-2"
+                        className="uidex:w-full uidex:select-none uidex:cursor-default uidex:font-code uidex:text-[length:calc(var(--uidex-font-size,14px)-1px)] uidex:leading-[18px] uidex:border-spacing-0 uidex:table-fixed"
                         {...events}
                     >
                         <colgroup>

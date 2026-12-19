@@ -6,7 +6,7 @@ import { statementRanges } from "../sql.js";
 // CodeMirror owns these elements and installs its theme with each editor instance.
 const editorTheme = EditorView.theme({
     "&": { height: "100%" },
-    "&.cm-focused": { outline: "2px solid var(--uidex-paint-focus)", outlineOffset: "-2px" },
+    "&.cm-focused": { outline: "none" },
     ".cm-content": { padding: "12px 0", caretColor: "var(--uidex-paint-ink)" },
     ".cm-panels, .cm-tooltip": {
         backgroundColor: "var(--uidex-paint-soft)",

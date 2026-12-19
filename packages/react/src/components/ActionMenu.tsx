@@ -109,7 +109,7 @@ export function ActionMenu<const T extends string>({
                     tabIndex={-1}
                     data-uidex-tip={title}
                     className={
-                        "uidex:flex uidex:w-full uidex:justify-between uidex:gap-4 uidex:px-3 uidex:py-1 uidex:[font:inherit] uidex:text-left uidex:text-ink uidex:bg-surface uidex:border-0 uidex:cursor-pointer uidex:hover:bg-soft uidex:focus:bg-soft uidex:disabled:opacity-60 " +
+                        "uidex:flex uidex:w-full uidex:justify-between uidex:gap-4 uidex:px-3 uidex:py-1 uidex:[font:inherit] uidex:text-left uidex:text-ink uidex:bg-surface uidex:border-0 uidex:cursor-pointer uidex:hover:bg-soft uidex:disabled:opacity-60 " +
                         (divider ? "uidex:[border-top:1px_solid_var(--uidex-paint-line)]" : "")
                     }
                     onClick={() => {

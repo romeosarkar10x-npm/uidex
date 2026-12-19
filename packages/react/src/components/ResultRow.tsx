@@ -9,7 +9,6 @@ export const ResultRow = memo(function ResultRow({
     original,
     columns,
     selectionMask,
-    active,
 }: {
     id: string;
     row: QueryPage["rows"][number];
@@ -17,7 +16,6 @@ export const ResultRow = memo(function ResultRow({
     original: number;
     columns: QueryPage["columns"];
     selectionMask: string;
-    active: number;
 }) {
     return (
         <tr data-component="ResultRow" aria-rowindex={shown + 2}>
@@ -38,7 +36,6 @@ export const ResultRow = memo(function ResultRow({
                     aria-selected={selectionMask[col] === "1"}
                     data-grid-row={shown}
                     data-grid-column={col}
-                    data-active={col === active || undefined}
                     className={`${cellClasses} uidex:text-left ${selectionMask[col] === "1" ? selectedBackground : ""}`}
                 >
                     <ResultCell cell={row[col] ?? null} typeId={column.typeId} />

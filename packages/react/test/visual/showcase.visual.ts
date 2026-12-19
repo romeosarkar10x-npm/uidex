@@ -1059,6 +1059,19 @@ test("table columns slide in and out unless reduced motion is requested", async 
     expect(await row.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
 });
 
+test("editor and grid focus leave panels unoutlined and cell selections visible", async ({ page }) => {
+    await openStory(page, "sql-editor--multiple-statements");
+    await page.locator(".cm-content").click();
+    await expect(page.locator(".cm-editor.cm-focused")).toHaveCSS("outline-style", "none");
+    await page.getByRole("button", { name: "Run statement" }).click();
+    const cell = page.getByRole("gridcell").first();
+    await cell.click();
+    await expect(cell).toHaveAttribute("aria-selected", "true");
+    await expect(cell).toHaveCSS("outline-style", "none");
+    await expect(page.getByRole("grid")).toHaveCSS("outline-style", "none");
+    await expect(page.getByRole("region", { name: "Scrollable result rows" })).toHaveCSS("outline-style", "none");
+});
+
 test("toolbar tooltips follow hover and keyboard focus without moving focus", async ({ page }) => {
     await openStory(page, "sql-editor--multiple-statements");
     const run = page.getByRole("button", { name: "Run statement" });
@@ -1076,6 +1089,7 @@ test("toolbar tooltips follow hover and keyboard focus without moving focus", as
     await page.keyboard.press("Tab");
     const all = page.getByRole("button", { name: "Run all" });
     await expect(all).toBeFocused();
+    await expect(all).toHaveCSS("outline-style", "none");
     await expect(tooltip).toContainText("one transaction");
     await page.keyboard.press("Escape");
     await expect(tooltip).toHaveCount(0);
