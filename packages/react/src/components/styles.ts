@@ -7,4 +7,4 @@ export const buttonBase =
 export const button = `${buttonBase} uidex:border uidex:border-solid uidex:border-line uidex:bg-surface uidex:enabled:hover:bg-soft`;
 export const tableAction = `${buttonBase} uidex:min-w-0 uidex:border-0 uidex:bg-transparent uidex:enabled:hover:bg-soft`;
 export const panelHeader =
-    "uidex:h-[54px] uidex:flex uidex:flex-none uidex:items-center uidex:gap-[8px] uidex:px-[14px] uidex:[border-bottom:1px_solid_var(--uidex-color-line)]";
+    "uidex:h-[40px] uidex:pointer-coarse:h-[45px] uidex:flex uidex:flex-none uidex:items-center uidex:bg-soft uidex:[border-bottom:1px_solid_var(--uidex-color-line)]";

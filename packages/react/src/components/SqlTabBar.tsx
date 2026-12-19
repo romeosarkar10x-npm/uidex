@@ -4,7 +4,7 @@ import { CloseIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon } from "../i
 import { tabLabel, type Explorer } from "../store.js";
 import { ActionMenu, type MenuPoint } from "./ActionMenu.js";
 import { ClosedTabsMenu } from "./ClosedTabsMenu.js";
-import { field } from "./styles.js";
+import { field, panelHeader } from "./styles.js";
 
 const tabButton =
     "uidex:inline-flex uidex:items-center uidex:justify-center uidex:flex-none uidex:rounded-none uidex:border-0 uidex:bg-transparent uidex:[font:inherit] uidex:text-inherit uidex:cursor-pointer uidex:disabled:cursor-default uidex:disabled:opacity-50 uidex:p-0";
@@ -100,10 +100,7 @@ export function SqlTabBar({
         explorer.closeTab(tab);
     }
     return (
-        <header
-            data-component="SqlTabBar"
-            className="uidex:flex uidex:h-[54px] uidex:flex-none uidex:items-center uidex:bg-soft uidex:[border-bottom:1px_solid_var(--uidex-color-line)]"
-        >
+        <header data-component="SqlTabBar" className={panelHeader}>
             <button
                 type="button"
                 ref={sidebar.toggleRef}
@@ -119,7 +116,7 @@ export function SqlTabBar({
                 ref={stripRef}
                 role="tablist"
                 aria-label="Workspace tabs"
-                className="uidex:flex uidex:h-full uidex:min-w-0 uidex:items-stretch uidex:overflow-x-auto uidex:[border-left:1px_solid_var(--uidex-color-line)]"
+                className="uidex:flex uidex:h-full uidex:min-w-0 uidex:items-stretch uidex:overflow-x-auto uidex:[scrollbar-width:thin] uidex:[border-left:1px_solid_var(--uidex-color-line)]"
             >
                 {tabs.map((tab, index) => {
                     const name = tabLabel(names, tab);
@@ -194,7 +191,7 @@ export function SqlTabBar({
                                     aria-label="Tab name"
                                     defaultValue={name}
                                     ref={renameInput}
-                                    className={`${field} uidex:absolute uidex:inset-x-0 uidex:w-full uidex:px-1`}
+                                    className={`${field} uidex:absolute uidex:inset-x-0 uidex:w-full uidex:px-1 uidex:min-h-0! uidex:h-full`}
                                     onBlur={(event) => {
                                         if (event.currentTarget.value !== name)
                                             explorer.renameTab(tab, event.currentTarget.value);

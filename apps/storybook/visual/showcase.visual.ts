@@ -24,6 +24,10 @@ test("inline explorer and schema navigation", async ({ page }, info) => {
     await openStory(page, "explorer--inline");
     await expect(page.getByRole("button", { name: "Run statement" })).toBeEnabled();
     if (info.project.name === "narrow") await page.getByRole("button", { name: "Show tables" }).click();
+    const tabBar = page.locator('[data-component="SqlTabBar"]');
+    const sidebarHeader = page.locator('[data-component="TableList"] > header');
+    await expect(tabBar).toHaveCSS("height", "40px");
+    await expect(sidebarHeader).toHaveCSS("height", "40px");
     const table = page.getByRole("button", { name: "customers", exact: true });
     const editor = page.locator(".cm-content");
     const draft = await editor.textContent();
@@ -412,6 +416,7 @@ test.describe("touch SQL tabs", () => {
         const close = page.getByRole("button", { name: "Close Untitled 2" });
         await expect(close).toHaveCSS("opacity", "1");
         await expect(close).toHaveCSS("width", "44px");
+        await expect(close).toHaveCSS("height", "44px");
         await close.tap();
         await expect(page.getByRole("tab", { name: "Untitled 2" })).toHaveCount(0);
         await expect(page.getByRole("tab", { name: "Untitled 1" })).toHaveAttribute("aria-selected", "true");

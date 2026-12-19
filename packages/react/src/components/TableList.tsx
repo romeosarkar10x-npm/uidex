@@ -57,10 +57,10 @@ export function TableList({ explorer, onOpenTab }: { explorer: Explorer; onOpenT
             data-component="TableList"
             aria-label={mixed ? "Database objects" : "The database's tables"}
         >
-            <header className={`${panelHeader} uidex:@max-[768px]:pl-[52px]`}>
+            <header className={`${panelHeader} uidex:gap-[8px] uidex:px-[14px] uidex:@max-[768px]:pl-[52px]`}>
                 {count > 0 ? (
                     <input
-                        className={`${field} uidex:w-full uidex:min-w-0 uidex:p-[5px]`}
+                        className={`${field} uidex:w-full uidex:min-w-0 uidex:px-[5px] uidex:pointer-fine:min-h-[30px] uidex:pointer-coarse:min-h-[44px]`}
                         type="search"
                         aria-label={"Filter the " + noun + " by name"}
                         placeholder={"Filter " + noun}
@@ -73,7 +73,7 @@ export function TableList({ explorer, onOpenTab }: { explorer: Explorer; onOpenT
                     <strong>Tables</strong>
                 )}
                 <IconButton
-                    className="uidex:ml-auto"
+                    className="uidex:ml-auto uidex:pointer-fine:min-h-[30px] uidex:pointer-coarse:min-h-[44px] uidex:pointer-coarse:min-w-[44px]"
                     label="Refresh the tables"
                     disabled={!enabled || refreshing}
                     onClick={() => void explorer.refresh()}
