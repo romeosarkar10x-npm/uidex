@@ -335,6 +335,27 @@ test("Vim preference follows SQL tabs, reloads and other open windows", async ({
     await expect(editor).toHaveText(/i$/);
 });
 
+test("vertical wheel scrolls overflowing workspace tabs without switching tabs", async ({ page }) => {
+    await openStory(page, "sql-editor--editor-tabs");
+    const strip = page.getByRole("tablist", { name: "Workspace tabs" });
+    await expect(strip.getByRole("tab")).toHaveCount(2);
+    const add = page.getByRole("button", { name: "New SQL tab" });
+    for (let i = 0; i < 12; i++) await add.click();
+    const position = () => strip.evaluate((el) => el.scrollLeft);
+    await strip.hover();
+    const end = await position();
+    expect(end).toBeGreaterThan(0);
+    await page.mouse.wheel(0, -100);
+    await expect.poll(position).toBeLessThan(end);
+    await page.mouse.wheel(0, 200);
+    await expect.poll(position).toBe(end);
+    await expect(strip.getByRole("tab", { selected: true })).toHaveText("Untitled 14");
+    const canceled = await strip.evaluate(
+        (el) => !el.dispatchEvent(new WheelEvent("wheel", { deltaY: 100, cancelable: true })),
+    );
+    expect(canceled).toBe(false);
+});
+
 test("SQL tab names size to their labels and background actions keep the selected draft", async ({ page }) => {
     await openStory(page, "sql-editor--editor-tabs");
     const first = page.getByRole("tab", { name: "Untitled 1" });

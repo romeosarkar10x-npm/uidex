@@ -44,10 +44,42 @@ export function SqlTabBar({
         renameInput.current?.select();
     }, [renaming]);
     const tabId = (tab: number) => prefix + "-tab-" + String(tab);
+    const stripRef = useRef<HTMLDivElement>(null);
+    useLayoutEffect(() => {
+        const strip = stripRef.current;
+        if (!strip) return;
+        strip.inert = sidebar.floating;
+        if (sidebar.floating) return;
+
+        function scrollTabs(this: HTMLDivElement, event: WheelEvent) {
+            if (
+                event.ctrlKey ||
+                event.metaKey ||
+                event.shiftKey ||
+                event.defaultPrevented ||
+                Math.abs(event.deltaX) >= Math.abs(event.deltaY)
+            )
+                return;
+            const unit =
+                event.deltaMode === WheelEvent.DOM_DELTA_LINE
+                    ? 16
+                    : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
+                      ? this.clientWidth
+                      : 1;
+            const before = this.scrollLeft;
+            this.scrollLeft += event.deltaY * unit;
+            // Leave the page free to scroll when the strip fits or reaches an edge.
+            if (this.scrollLeft !== before) event.preventDefault();
+        }
+        strip.addEventListener("wheel", scrollTabs, { passive: false });
+        return () => {
+            strip.removeEventListener("wheel", scrollTabs);
+        };
+    }, [sidebar.floating]);
     const focusTab = useRef(false);
     useLayoutEffect(() => {
         const button = document.getElementById(prefix + "-tab-" + String(active));
-        const strip = button?.closest('[role="tablist"]');
+        const strip = stripRef.current;
         if (strip && strip.scrollWidth > strip.clientWidth)
             button?.parentElement?.scrollIntoView({ block: "nearest", inline: "nearest" });
         if (focusTab.current) {
@@ -84,9 +116,7 @@ export function SqlTabBar({
                 {sidebar.visible ? <PanelLeftCloseIcon /> : <PanelLeftOpenIcon />}
             </button>
             <div
-                ref={(node) => {
-                    if (node) node.inert = sidebar.floating;
-                }}
+                ref={stripRef}
                 role="tablist"
                 aria-label="Workspace tabs"
                 className="uidex:flex uidex:h-full uidex:min-w-0 uidex:items-stretch uidex:overflow-x-auto uidex:[border-left:1px_solid_var(--uidex-color-line)]"
