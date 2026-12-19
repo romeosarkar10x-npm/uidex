@@ -31,10 +31,16 @@ test("inline explorer and schema navigation", async ({ page }, info) => {
     const table = page.getByRole("button", { name: "customers", exact: true });
     const editor = page.locator(".cm-content");
     const draft = await editor.textContent();
+    const row = table.locator("..");
+    const position = await row.evaluate((el) => ({ x: el.clientWidth - 16, y: el.clientHeight / 2 }));
+    await row.hover({ position });
+    await expect(table).toHaveCSS("text-decoration-line", "none");
+    await row.click({ position });
+    await expect(page.getByRole("tab", { name: /customers.*Data/ })).toHaveCount(0);
     await table.hover();
     await expect(table).toHaveCSS("text-decoration-line", "underline");
     const toggle = page.getByRole("button", { name: "Toggle columns for customers" });
-    await expect(table.locator("..")).toHaveCSS("background-color", "rgb(220, 235, 231)");
+    await expect(row).toHaveCSS("background-color", "rgb(220, 235, 231)");
     await toggle.click();
     await expect(page.getByRole("list", { name: "Columns of customers" })).toBeVisible();
     await expect(
