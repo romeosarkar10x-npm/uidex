@@ -1,5 +1,5 @@
 import { Prec } from "@codemirror/state";
-import { drawSelection, EditorView, gutter, GutterMarker } from "@codemirror/view";
+import { EditorView, gutter, GutterMarker } from "@codemirror/view";
 import { vim, type vimState } from "@replit/codemirror-vim";
 
 class LineNumber extends GutterMarker {
@@ -36,7 +36,7 @@ const theme = EditorView.theme({
     },
 });
 
-export const vimEditorExtensions = [Prec.high(vim({ status: true })), drawSelection(), theme];
+export const vimEditorExtensions = [Prec.high(vim({ status: true })), theme];
 
 export function vimTabDirection(event: KeyboardEvent, mode: vimState) {
     const { keyBuffer, operator } = mode.inputState;

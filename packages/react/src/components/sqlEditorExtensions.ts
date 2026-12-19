@@ -1,13 +1,14 @@
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { EditorState, RangeSetBuilder, StateField } from "@codemirror/state";
-import { Decoration, EditorView } from "@codemirror/view";
+import { Decoration, drawSelection, EditorView } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import { statementRanges } from "../sql.js";
 // CodeMirror owns these elements and installs its theme with each editor instance.
 const editorTheme = EditorView.theme({
     "&": { height: "100%" },
     "&.cm-focused": { outline: "none" },
-    ".cm-content": { padding: "12px 0", caretColor: "var(--uidex-paint-ink)" },
+    ".cm-content": { padding: "12px 0" },
+    ".cm-cursor": { borderLeftColor: "var(--uidex-paint-ink)" },
     ".cm-panels, .cm-tooltip": {
         backgroundColor: "var(--uidex-paint-soft)",
         color: "var(--uidex-paint-ink)",
@@ -95,4 +96,10 @@ const highlightTarget = StateField.define({
     provide: (field) => EditorView.decorations.from(field),
 });
 
-export const editorAppearance = [editorTheme, statementList, highlightTarget, syntaxHighlighting(sqlHighlight)];
+export const editorAppearance = [
+    editorTheme,
+    drawSelection(),
+    statementList,
+    highlightTarget,
+    syntaxHighlighting(sqlHighlight),
+];

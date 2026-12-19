@@ -162,20 +162,49 @@ test("the status line counts selected characters in text and Vim modes", async (
     await expect(count).toBeHidden();
 });
 
+test("the text caret follows the active end of a selection in both themes", async ({ page }) => {
+    await openStory(page, "sql-editor--blank");
+    const editor = page.getByRole("textbox");
+    await editor.fill("SELECT 1;");
+    const cursor = page.locator(".cm-cursor-primary");
+    const selection = page.locator(".cm-selectionBackground").first();
+    for (const colorScheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme });
+        for (const forward of [true, false]) {
+            await editor.press(forward ? "Home" : "End");
+            await editor.press(forward ? "Shift+End" : "Shift+Home");
+            await expect(cursor).toBeVisible();
+            await expect(cursor).toHaveCSS(
+                "border-left-color",
+                await editor.evaluate((el) => getComputedStyle(el).color),
+            );
+            await expect
+                .poll(async () => {
+                    const range = await selection.boundingBox();
+                    const caret = await cursor.boundingBox();
+                    if (!range || !caret) return Infinity;
+                    return Math.abs(caret.x - range.x - (forward ? range.width : 0));
+                })
+                .toBeLessThan(2);
+        }
+    }
+});
+
 test("Vim Visual uses the text selection color in both themes", async ({ page }) => {
     await openStory(page, "sql-editor--blank");
     const editor = page.getByRole("textbox");
     await editor.fill("SELECT 1;");
-    const textColor = () =>
-        editor.locator(".cm-line").evaluate((line) => getComputedStyle(line, "::selection").backgroundColor);
+    await editor.press("Control+a");
+    const selection = page.locator(".cm-selectionBackground").first();
+    const textColor = () => selection.evaluate((el) => getComputedStyle(el).backgroundColor);
     const light = await textColor();
     await page.emulateMedia({ colorScheme: "dark" });
     await expect.poll(textColor).not.toBe(light);
     const dark = await textColor();
+    await editor.press("ArrowLeft");
     await editor.press("Shift+F10");
     await page.getByRole("menuitem", { name: "Enable Vim mode" }).click();
     await page.keyboard.type("0v4l");
-    const selection = page.locator(".cm-selectionBackground").first();
     await expect(selection).toHaveCSS("background-color", dark);
     await page.emulateMedia({ colorScheme: "light" });
     await expect(selection).toHaveCSS("background-color", light);
