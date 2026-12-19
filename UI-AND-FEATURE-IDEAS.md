@@ -47,7 +47,7 @@ Review of commit `556dbb3`. These are proposals for the web app and embedded Rea
 
 ## 3. Table browsing
 
-- **B01** **Driver** Add a Data tab opened by double-click or an explicit Browse data action. Keep single-click expansion immediate. Avoid toggling the branch twice on double-click.
+- **B01** Open a Data tab by clicking a table name or choosing Browse data. Use the chevron to expand columns independently. When execution is unavailable, the whole row toggles columns.
 - **B02** Keep Open SQL in new tab as a separate, nonexecuting action. In a Data tab, Show SQL reveals the exact generated statement and Open as SQL creates an editable copy.
 - **B03** Reuse the open Data tab for the same connection, schema and object. Offer Open another view for independent filters and positions.
 - **B04** **Driver** Start with a bounded preview. Show the limit, ordering and a deliberate way to request more. Avoid a full table scan just to display a total.

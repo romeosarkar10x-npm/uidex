@@ -32,7 +32,7 @@ beforeAll(() => {
 });
 afterEach(cleanup);
 
-function fixture(profileNames = ["local"], capabilities: { schemas?: boolean } = { schemas: true }) {
+function fixture(profileNames = ["local"], capabilities: { schemas?: boolean; execute?: boolean } = { schemas: true }) {
     const [transport, server] = createMemoryTransport();
     const client = new DatabaseClient(transport);
     const calls: { method: string; params: unknown }[] = [];
@@ -169,6 +169,16 @@ describe("DatabaseExplorer", () => {
             vi.unstubAllGlobals();
         }
     });
+    it("keeps table names as column toggles when execution is unavailable", async () => {
+        const f = fixture(["local"], { execute: false });
+        render(<DatabaseExplorer client={f.client} />);
+        const table = await screen.findByRole("button", { name: "Order Events" });
+        await userEvent.click(table);
+        expect(table.getAttribute("aria-expanded")).toBe("true");
+        expect(screen.getByRole("list", { name: "Columns of Order Events" })).toBeTruthy();
+        expect(f.calls.some(({ method }) => method === "query.execute")).toBe(false);
+    });
+
     it.each([{}, { schemas: false }])(
         "browses a flat catalog without a schema selector for %j",
         async (capabilities) => {
@@ -178,7 +188,7 @@ describe("DatabaseExplorer", () => {
             const table = await screen.findByRole("button", { name: "Order Events" });
             expect(screen.queryByRole("combobox", { name: "Schema" })).toBeNull();
             expect(screen.queryByRole("region", { name: /^Schema/ })).toBeNull();
-            await user.dblClick(table);
+            await user.click(table);
             await screen.findByRole("grid");
             expect(f.calls.find((call) => call.method === "query.execute")?.params).toMatchObject({
                 sql: 'SELECT * FROM "Order Events" LIMIT 2000;',
@@ -201,13 +211,15 @@ describe("DatabaseExplorer", () => {
         initialEditor.dispatch({ selection: { anchor: 1, head: 6 } });
         const executions = () => f.calls.filter((call) => call.method === "query.execute");
         f.hold.add("query.fetch");
-        await user.dblClick(table);
+        await user.click(table);
         await waitFor(() => {
             expect(f.pending.has("query.fetch")).toBe(true);
         });
         expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy();
         f.pending.get("query.fetch")?.();
-        expect(table.getAttribute("aria-expanded")).toBe("true");
+        expect(
+            screen.getByRole("button", { name: "Toggle columns for Order Events" }).getAttribute("aria-expanded"),
+        ).toBe("false");
         const grid = await screen.findByRole("grid");
         expect(grid.getAttribute("aria-rowcount")).toBe("16");
         expect(screen.getByText("15 rows returned")).toBeTruthy();
@@ -359,7 +371,7 @@ describe("DatabaseExplorer", () => {
         expect(screen.queryByRole("tab", { name: "Untitled 3" })).toBeNull();
         expect(screen.getByRole("tab", { name: "Untitled 2", selected: true })).toBeTruthy();
         expect(screen.getByRole("button", { name: "Close Invoices" }).hasAttribute("disabled")).toBe(true);
-        fireEvent.click(screen.getByRole("button", { name: "Order Events" }));
+        fireEvent.click(screen.getByRole("button", { name: "Toggle columns for Order Events" }));
         expect(screen.getByRole("button", { name: "Run all" }).hasAttribute("disabled")).toBe(true);
         f.pending.get("query.fetch")?.();
         await waitFor(() => {
@@ -577,7 +589,7 @@ describe("DatabaseExplorer", () => {
     it("keeps a failed format and its message intact when expanding a table", async () => {
         const f = fixture();
         render(<DatabaseExplorer client={f.client} initialSql="SELEC FROM (" />);
-        const table = await screen.findByRole("button", { name: "Order Events" });
+        const table = await screen.findByRole("button", { name: "Toggle columns for Order Events" });
         fireEvent.click(screen.getByRole("button", { name: "Format all" }));
         expect(screen.getByRole("alert").textContent).toContain("Couldn't format");
         expect(screen.getByRole("textbox").textContent).toBe("SELEC FROM (");
@@ -613,7 +625,7 @@ describe("DatabaseExplorer", () => {
         const renderA = render(<DatabaseExplorer client={a.client} />);
         const renderB = render(<DatabaseExplorer client={b.client} initialSql="select 2" />);
         const ui = within(renderA.container);
-        const table = await ui.findByRole("button", { name: "Order Events" });
+        const table = await ui.findByRole("button", { name: "Toggle columns for Order Events" });
         table.focus();
         await user.keyboard("{Enter}");
         expect(table.getAttribute("aria-expanded")).toBe("true");

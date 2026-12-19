@@ -1,6 +1,6 @@
 import type { CatalogColumn } from "@uidex-kit/protocol";
 import { ChevronRightIcon, PrimaryKeyIcon } from "../icons.js";
-import { useState } from "react";
+import { useState, type ButtonHTMLAttributes } from "react";
 import { CatalogRelationMenu } from "./CatalogRelationMenu.js";
 import type { MenuPoint } from "./ActionMenu.js";
 
@@ -30,39 +30,58 @@ export function CatalogRelation({
                   browseData(relation);
               }
             : undefined;
+    const menuProps: ButtonHTMLAttributes<HTMLButtonElement> = {
+        "aria-haspopup": "menu",
+        onContextMenu(event) {
+            event.preventDefault();
+            setError(false);
+            setMenu({ point: { x: event.clientX, y: event.clientY }, trigger: event.currentTarget });
+        },
+        onKeyDown(event) {
+            if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
+            event.preventDefault();
+            const box = event.currentTarget.getBoundingClientRect();
+            setError(false);
+            setMenu({ point: { x: box.left, y: box.bottom }, trigger: event.currentTarget });
+        },
+    };
+    const button =
+        "uidex:rounded-none uidex:border-0 uidex:bg-transparent uidex:cursor-pointer uidex:font-code uidex:text-[length:calc(var(--uidex-font-size,14px)-1px)] uidex:leading-[18px] uidex:text-inherit";
     return (
         <div data-component="CatalogRelation">
-            <button
-                className="uidex:flex uidex:items-center uidex:w-full uidex:min-h-[var(--uidex-catalog-height,26px)] uidex:gap-1 uidex:px-1 uidex:py-0 uidex:rounded-none uidex:border-0 uidex:bg-transparent uidex:font-code uidex:text-[length:calc(var(--uidex-font-size,14px)-1px)] uidex:leading-[18px] uidex:text-ink uidex:hover:bg-hover uidex:hover:text-accent uidex:aria-expanded:text-accent uidex:cursor-pointer"
-                type="button"
-                data-uidex-tip={name}
-                aria-expanded={open}
-                aria-haspopup="menu"
-                onDoubleClick={browse}
-                onClick={(event) => {
-                    // The first click toggles immediately. Further clicks in the gesture belong to browsing.
-                    if (browse && event.detail > 1) return;
-                    setVisited(true);
-                    onToggle();
-                }}
-                onContextMenu={(event) => {
-                    event.preventDefault();
-                    setError(false);
-                    setMenu({ point: { x: event.clientX, y: event.clientY }, trigger: event.currentTarget });
-                }}
-                onKeyDown={(event) => {
-                    if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
-                    event.preventDefault();
-                    const box = event.currentTarget.getBoundingClientRect();
-                    setError(false);
-                    setMenu({ point: { x: box.left, y: box.bottom }, trigger: event.currentTarget });
-                }}
+            <div
+                className={`uidex:flex uidex:min-h-[var(--uidex-catalog-height,26px)] uidex:hover:bg-hover uidex:hover:text-accent ${open ? "uidex:text-accent" : "uidex:text-ink"}`}
             >
-                <ChevronRightIcon
-                    className={`uidex:motion-safe:transition-transform uidex:motion-safe:ease-out ${open ? "uidex:rotate-90 uidex:motion-safe:duration-[180ms]" : "uidex:motion-safe:duration-[120ms]"}`}
-                />
-                <span className="uidex:truncate">{name}</span>
-            </button>
+                <button
+                    {...menuProps}
+                    className={`${button} uidex:flex uidex:items-center uidex:gap-1 uidex:px-1 uidex:py-0 ${browse ? "uidex:flex-none" : "uidex:w-full"}`}
+                    type="button"
+                    data-uidex-tip={browse ? "Toggle columns" : name}
+                    aria-label={browse ? "Toggle columns for " + name : undefined}
+                    aria-expanded={open}
+                    onClick={() => {
+                        setVisited(true);
+                        onToggle();
+                    }}
+                >
+                    <ChevronRightIcon
+                        className={`uidex:motion-safe:transition-transform uidex:motion-safe:ease-out ${open ? "uidex:rotate-90 uidex:motion-safe:duration-[180ms]" : "uidex:motion-safe:duration-[120ms]"}`}
+                    />
+                    {!browse && <span className="uidex:truncate">{name}</span>}
+                </button>
+                {browse && (
+                    <button
+                        {...menuProps}
+                        type="button"
+                        className={`${button} uidex:truncate uidex:text-left uidex:flex-1 uidex:p-0 uidex:pr-1 uidex:underline-offset-2 uidex:hover:underline uidex:focus-visible:underline uidex:focus-visible:text-accent`}
+                        data-uidex-tip={name}
+                        aria-description="Open table data"
+                        onClick={browse}
+                    >
+                        {name}
+                    </button>
+                )}
+            </div>
             {menu && (
                 <CatalogRelationMenu
                     columns={cols}

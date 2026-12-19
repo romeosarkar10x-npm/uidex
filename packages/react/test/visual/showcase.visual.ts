@@ -32,15 +32,17 @@ test("inline explorer and schema navigation", async ({ page }, info) => {
     const editor = page.locator(".cm-content");
     const draft = await editor.textContent();
     await table.hover();
-    await expect(table).toHaveCSS("background-color", "rgb(220, 235, 231)");
-    await table.click();
+    await expect(table).toHaveCSS("text-decoration-line", "underline");
+    const toggle = page.getByRole("button", { name: "Toggle columns for customers" });
+    await expect(table.locator("..")).toHaveCSS("background-color", "rgb(220, 235, 231)");
+    await toggle.click();
     await expect(page.getByRole("list", { name: "Columns of customers" })).toBeVisible();
     await expect(
         page.getByRole("list", { name: "Columns of customers" }).getByRole("img", { name: "Primary key" }),
     ).toBeVisible();
     await capture(page, "expanded-schema.png");
-    await table.click();
-    await expect(table).toHaveAttribute("aria-expanded", "false");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await expect(editor).toHaveText(draft ?? "");
     await table.click({ button: "right" });
     await page.getByRole("menuitem", { name: "Open SQL in new tab" }).click();
@@ -503,8 +505,7 @@ test.describe("touch SQL tabs", () => {
 test("Data tabs survive reload and load rows on activation", async ({ page }, info) => {
     await openStory(page, "modal--persistent-sql");
     if (info.project.name === "narrow") await page.getByRole("button", { name: "Show tables" }).click();
-    await page.getByRole("button", { name: "customers", exact: true }).click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Browse data" }).click();
+    await page.getByRole("button", { name: "customers", exact: true }).click();
     await expect(page.getByRole("grid")).toBeVisible();
     await page.reload();
     const data = page.getByRole("tab", { name: '"sales"."customers" Data' });
@@ -987,7 +988,10 @@ test("sidebar scripts copy without executing or changing the draft", async ({ pa
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await openStory(page, "schema-sidebar--browse-tables");
     const table = page.getByRole("button", { name: "customers", exact: true });
-    await expect(table).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByRole("button", { name: "Toggle columns for customers" })).toHaveAttribute(
+        "aria-expanded",
+        "true",
+    );
     const editor = page.locator(".cm-content");
     const draft = await editor.textContent();
     for (const [label, sql] of [
@@ -1028,8 +1032,8 @@ test("dragging the sidebar past its minimum closes it and remembers its width", 
 test("table columns slide in and out unless reduced motion is requested", async ({ page }, info) => {
     await openStory(page, "explorer--inline");
     if (info.project.name === "narrow") await page.getByRole("button", { name: "Show tables" }).click();
-    const table = page.getByRole("button", { name: "customers", exact: true });
-    const row = table.locator("..");
+    const toggle = page.getByRole("button", { name: "Toggle columns for customers" });
+    const row = page.locator('[data-component="CatalogRelation"]').filter({ has: toggle });
     await page.emulateMedia({ reducedMotion: "no-preference" });
     for (const open of [true, false]) {
         const heights = await row.evaluate(async (el) => {
@@ -1050,7 +1054,7 @@ test("table columns slide in and out unless reduced motion is requested", async 
         expect(heights.after > heights.before).toBe(open);
     }
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await table.click();
+    await toggle.click();
     await expect(page.getByRole("list", { name: "Columns of customers" })).toBeVisible();
     expect(await row.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
 });

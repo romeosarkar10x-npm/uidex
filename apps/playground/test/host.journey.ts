@@ -65,7 +65,7 @@ test("browse and query a table, reject a reader write and commit an authorized u
     await connect(page, "reader");
     await expect(page.getByRole("combobox", { name: "Connection" }).getByRole("option")).toHaveCount(1);
     const table = page.getByRole("button", { name: "books", exact: true });
-    await table.click();
+    await page.getByRole("button", { name: "Toggle columns for books" }).click();
     await expect(page.getByRole("list", { name: "Columns of books" })).toContainText("title");
     await table.press("Shift+F10");
     await page.getByRole("menuitem", { name: "Open SQL in new tab" }).click();
