@@ -1,4 +1,5 @@
 import { PGliteWorker } from "@electric-sql/pglite/worker";
+import { databaseId } from "./databaseId.js";
 import { diagnostics } from "./diagnostics.js";
 import { demoClient } from "./client.js";
 
@@ -38,7 +39,7 @@ async function openSession(tab: string, log: ReturnType<typeof diagnostics>) {
             events.dispatchEvent(new Event("refresh"));
         }
     });
-    const db = new PGliteWorker(worker, { id: "uidex-switchyard", meta: tab });
+    const db = new PGliteWorker(worker, { id: databaseId, meta: tab });
     const isLeader = () => initializedHere || db.isLeader;
     let timer: number | undefined;
     try {
@@ -63,7 +64,7 @@ async function openSession(tab: string, log: ReturnType<typeof diagnostics>) {
         clearTimeout(timer);
     }
     log("Worker connected", { leader: isLeader() });
-    const channel = new BroadcastChannel("uidex-switchyard-changes");
+    const channel = new BroadcastChannel(databaseId + "-changes");
     const refresh = () => {
         events.dispatchEvent(new Event("refresh"));
     };

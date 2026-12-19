@@ -1,42 +1,22 @@
 import { PGlite } from "@electric-sql/pglite";
-import { OpfsAhpFS } from "@electric-sql/pglite/opfs-ahp";
+import { Memfs2OpfsFS } from "@electric-sql/pglite/memfs2opfs";
+import { databaseId } from "./databaseId.js";
 import { diagnostics } from "./diagnostics.js";
 import { worker } from "@electric-sql/pglite/worker";
 
 void worker({
     async init({ meta }) {
         const log = diagnostics(String(meta));
-        // PGlite passes an explicit target on first open, then replenishes after queries.
-        class LoggedFilesystem extends OpfsAhpFS {
-            override async maintainPool(size?: number) {
-                const before = this.state.pool.length;
-                // An interrupted first open can leave AHP metadata without a PostgreSQL
-                // cluster. PGlite then requests the smaller reopen pool even though
-                // it still needs to copy the entire initdb output into PGDATA.
-                const opening = size !== undefined;
-                const hasVersion = this.state.root.children["PG_VERSION"]?.type === "file";
-                const target = opening && !hasVersion ? this.initialPoolSize : (size ?? this.maintainedPoolSize);
-                if (opening) log("Opening OPFS pool", { before, requested: size, target, hasVersion });
-                try {
-                    await super.maintainPool(target);
-                } catch (error) {
-                    log("Pool maintenance failed", { before, target, free: this.state.pool.length }, error);
-                    throw error;
-                }
-                if (opening || before === 0) log("OPFS pool ready", { before, target, free: this.state.pool.length });
-            }
-        }
-        const fs = new LoggedFilesystem("uidex-switchyard");
+        // Flush changes to OPFS with bounded concurrency. AHP keeps a handle
+        // for every PostgreSQL file, which can exhaust Chrome's renderer limit.
+        const maxConcurrentWrites = 4;
+        const fs = new Memfs2OpfsFS(databaseId, { maxConcurrentWrites });
         let stage = "Opening PGlite";
-        log(stage, {
-            directory: fs.dataDir,
-            initialPoolSize: fs.initialPoolSize,
-            maintainedPoolSize: fs.maintainedPoolSize,
-        });
+        log(stage, { directory: fs.dataDir, backend: "memfs2opfs", maxConcurrentWrites });
         try {
             const db = await PGlite.create({ fs });
             stage = "Initializing departures";
-            log(stage, { free: fs.state.pool.length });
+            log(stage);
             await db.exec(`
                 DO $$ BEGIN
                     IF to_regclass('public.departures') IS NULL THEN
@@ -55,11 +35,11 @@ void worker({
             `);
             // Only the elected leader runs init. Report after OPFS is ready, even if
             // the early election event preceded the worker client's subscription.
-            log("Leader ready", { free: fs.state.pool.length });
+            log("Leader ready");
             self.postMessage({ switchyardLeader: true });
             return db;
         } catch (error) {
-            log(stage + " failed", { free: (fs as Partial<OpfsAhpFS>).state?.pool.length ?? null }, error);
+            log(stage + " failed", { directory: databaseId }, error);
             self.postMessage({ switchyardError: error instanceof Error ? error.message : String(error) });
             throw error;
         }
