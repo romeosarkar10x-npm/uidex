@@ -20,7 +20,7 @@ Task 8 (Electron) is paused with partial local changes. Task 9 (packaging and re
 
 ## Workspace and package boundaries
 
-Name the private pnpm workspace root `uidex-kit` because the package name `uidex` was already taken. Use Node with `packages/*`, `apps/*`, one committed lockfile and pinned Node and pnpm versions. Create packages as their milestones land. Use `workspace:^` for internal library dependencies and publish the libraries independently. Choose and verify the npm scope for the public libraries before the first release. [pnpm workspaces](https://pnpm.io/workspaces)
+Name the private pnpm workspace root `uidex-kit` because the package name `uidex` was already taken. Use Node with `packages/*`, `packages/transports/*`, `apps/*`, one committed lockfile and pinned Node and pnpm versions. Create packages as their milestones land. Use `workspace:^` for internal library dependencies and publish the libraries independently. Choose and verify the npm scope for the public libraries before the first release. [pnpm workspaces](https://pnpm.io/workspaces)
 
 | Location | Responsibility |
 | --- | --- |
@@ -28,7 +28,7 @@ Name the private pnpm workspace root `uidex-kit` because the package name `uidex
 | `packages/client` | Framework-independent DatabaseClient interface, request correlation, timeouts, subscriptions and disposal. |
 | `packages/server` | Node dispatcher, authenticated sessions, connection profiles, permissions, driver interface and cursor ownership. |
 | `packages/driver-postgres` | PostgreSQL connection lifecycle, catalog inspection, safe value encoding, query execution and cancellation. |
-| `packages/transport-memory`, `transport-ws`, `transport-electron` | Deliver the same messages in process, over a socket, or through a restricted Electron preload bridge. Give browser and Node bindings separate entry points. |
+| `packages/transports/{memory,ws,electron}` | Deliver the same messages in process, over a socket, or through a restricted Electron preload bridge. Give browser and Node bindings separate entry points. |
 | `packages/react` | Embeddable explorer, instance-scoped Zustand store, components, styles and colocated stories. React is a peer dependency. |
 | `apps/playground`, `apps/desktop` | Private browser and Electron integration examples use the public package exports. Storybook lives in `packages/react`. |
 

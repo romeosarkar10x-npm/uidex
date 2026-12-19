@@ -4,7 +4,7 @@
     "repository": {
         "type": "git",
         "url": "git+https://github.com/romeosarkar10x-npm/uidex.git",
-        "directory": "packages/transport-electron"
+        "directory": "packages/transports/electron"
     },
     "publishConfig": {
         "access": "public"

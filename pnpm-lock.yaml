@@ -222,7 +222,7 @@ importers:
         version: link:../../packages/react
       '@uidex-kit/transport-electron':
         specifier: workspace:*
-        version: link:../../packages/transport-electron
+        version: link:../../packages/transports/electron
       electron:
         specifier: 45.7.0
         version: 45.7.0(supports-color@7.2.0)
@@ -264,7 +264,7 @@ importers:
         version: link:../../packages/server
       '@uidex-kit/transport-ws':
         specifier: workspace:*
-        version: link:../../packages/transport-ws
+        version: link:../../packages/transports/ws
       react:
         specifier: ^19.0.0
         version: 19.3.1
@@ -312,7 +312,7 @@ importers:
         version: link:../../packages/react
       '@uidex-kit/transport-memory':
         specifier: workspace:*
-        version: link:../../packages/transport-memory
+        version: link:../../packages/transports/memory
       react:
         specifier: ^19.0.0
         version: 19.3.1
@@ -360,7 +360,7 @@ importers:
         version: link:../../packages/react
       '@uidex-kit/transport-ws':
         specifier: workspace:*
-        version: link:../../packages/transport-ws
+        version: link:../../packages/transports/ws
       lucide-react:
         specifier: ^0.577.0
         version: 0.577.0(react@19.3.1)
@@ -421,7 +421,7 @@ importers:
         version: link:../client
       '@uidex-kit/transport-memory':
         specifier: workspace:^
-        version: link:../transport-memory
+        version: link:../transports/memory
 
   packages/protocol:
     dependencies:
@@ -518,7 +518,7 @@ importers:
         version: 19.3.0(@types/react@19.3.3)
       '@uidex-kit/transport-memory':
         specifier: workspace:^
-        version: link:../transport-memory
+        version: link:../transports/memory
       jsdom:
         specifier: ^27.0.0
         version: 27.4.0(supports-color@7.2.0)
@@ -547,17 +547,17 @@ importers:
         specifier: ^8.2.0
         version: 8.2.0
 
-  packages/transport-electron:
+  packages/transports/electron:
     dependencies:
       '@uidex-kit/protocol':
         specifier: workspace:^
-        version: link:../protocol
+        version: link:../../protocol
       '@uidex-kit/server':
         specifier: workspace:^
-        version: link:../server
+        version: link:../../server
       '@uidex-kit/transport-memory':
         specifier: workspace:^
-        version: link:../transport-memory
+        version: link:../memory
       neverthrow:
         specifier: ^8.2.0
         version: 8.2.0
@@ -566,30 +566,30 @@ importers:
         specifier: 45.7.0
         version: 45.7.0(supports-color@7.2.0)
 
-  packages/transport-memory:
+  packages/transports/memory:
     dependencies:
       '@uidex-kit/protocol':
         specifier: workspace:^
-        version: link:../protocol
+        version: link:../../protocol
       neverthrow:
         specifier: ^8.2.0
         version: 8.2.0
     devDependencies:
       '@uidex-kit/client':
         specifier: workspace:^
-        version: link:../client
+        version: link:../../client
       '@uidex-kit/server':
         specifier: workspace:^
-        version: link:../server
+        version: link:../../server
 
-  packages/transport-ws:
+  packages/transports/ws:
     dependencies:
       '@uidex-kit/protocol':
         specifier: workspace:^
-        version: link:../protocol
+        version: link:../../protocol
       '@uidex-kit/server':
         specifier: workspace:^
-        version: link:../server
+        version: link:../../server
       neverthrow:
         specifier: ^8.2.0
         version: 8.2.0
@@ -602,10 +602,10 @@ importers:
         version: 8.18.2
       '@uidex-kit/client':
         specifier: workspace:^
-        version: link:../client
+        version: link:../../client
       '@uidex-kit/driver-postgres':
         specifier: workspace:^
-        version: link:../driver-postgres
+        version: link:../../driver-postgres
 
 packages:
 

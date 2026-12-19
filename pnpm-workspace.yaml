@@ -1,6 +1,7 @@
 packages:
     - "apps/*"
     - "packages/*"
+    - "packages/transports/*"
 allowBuilds:
     esbuild: true
     "@parcel/watcher": false

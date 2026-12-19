@@ -28,7 +28,7 @@ jobs:
             - if: steps.versions.outputs.pending == 'true'
               run: |
                   pnpm install --frozen-lockfile
-                  pnpm --filter './packages/*' run build
+                  pnpm --filter './packages/**' run build
                   while read -r package; do
                       pnpm --dir "$package" pack --pack-destination "$RUNNER_TEMP/release"
                   done < "$RUNNER_TEMP/pending"

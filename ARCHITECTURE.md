@@ -72,9 +72,9 @@ The [React store](packages/react/src/store.ts) keeps the 20 most recently closed
 - **Database behavior** belongs in the driver. For example, [catalog.ts](packages/driver-postgres/src/catalog.ts) determines which PostgreSQL objects are visible to the connected role.
 - **Shared behavior** belongs in the protocol and client/server pair. For a new RPC method, update the protocol schemas, client result decoder, dispatcher handler, driver interface, and implementation together.
 - **Workspace behavior** belongs in the [React store](packages/react/src/store.ts) and [components](packages/react/src/components). Keep per-connection state separate from per-tab state. Check the [public exports](packages/react/src/index.ts) before changing an embedding API.
-- **Host integration** belongs in the relevant app. [Web](apps/web/README.md) and [playground](apps/playground/README.md) use [WebSockets](packages/transport-ws). [Desktop](apps/desktop/README.md) uses an [Electron bridge](packages/transport-electron).
+- **Host integration** belongs in the relevant app. [Web](apps/web/README.md) and [playground](apps/playground/README.md) use [WebSockets](packages/transports/ws). [Desktop](apps/desktop/README.md) uses an [Electron bridge](packages/transports/electron).
 - **Themed embedding example** lives in [Side B Records](apps/record-shop/README.md). Its standalone grid and SQL dialog share sample inventory. An app-local in-memory transport runs queries in a browser SQLite worker.
-- **Component development and visual tests** live in the React package. [Storybook](packages/react/STORYBOOK.md) loads the library source directly and uses an [in-memory transport](packages/transport-memory) with [fixture responses](packages/react/stories/fixture.ts).
+- **Component development and visual tests** live in the React package. [Storybook](packages/react/STORYBOOK.md) loads the library source directly and uses an [in-memory transport](packages/transports/memory) with [fixture responses](packages/react/stories/fixture.ts).
 
 ## Verify a capability change
 

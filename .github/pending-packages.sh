@@ -3,7 +3,7 @@ set -euo pipefail
 
 pending="$RUNNER_TEMP/pending"
 : > "$pending"
-for manifest in packages/*/package.json; do
+for manifest in packages/*/package.json packages/transports/*/package.json; do
     if ! jq -e '.private != true and .publishConfig.access == "public"' "$manifest" >/dev/null; then
         continue
     fi

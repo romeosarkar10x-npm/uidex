@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { WebSocket } from "ws";
 import { DatabaseClient } from "@uidex-kit/client";
 import { postgresDriver } from "@uidex-kit/driver-postgres";
-import { startPostgres } from "../../driver-postgres/test/fixture.js";
+import { startPostgres } from "../../../driver-postgres/test/fixture.js";
 import { channel } from "../src/channel.js";
 import { listenWebSocket } from "@uidex-kit/transport-ws/node";
 
