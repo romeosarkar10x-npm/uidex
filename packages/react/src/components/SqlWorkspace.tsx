@@ -52,7 +52,7 @@ function EditorSplit({ explorer, hidden }: { explorer: Explorer; hidden: boolean
     const active = useStore(explorer.store, (s) => s.activeTab);
     const editorId = useId();
     const resize = (value: number) => {
-        setPercent(Math.max(30, Math.min(80, Math.round(value))));
+        setPercent(Math.max(30, Math.min(80, value)));
     };
     return (
         <div
@@ -74,7 +74,7 @@ function EditorSplit({ explorer, hidden }: { explorer: Explorer; hidden: boolean
                 aria-valuemin={30}
                 aria-valuemax={80}
                 aria-valuenow={percent}
-                aria-valuetext={String(percent) + "% editor height"}
+                aria-valuetext={String(Math.round(percent)) + "% editor height"}
                 data-uidex-tip="Drag to resize the editor, double-click to reset"
                 onDoubleClick={() => {
                     resize(48);

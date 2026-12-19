@@ -90,9 +90,14 @@ test("editor tabs keep their drafts and the divider moves the toolbar", async ({
     if (!handle) throw new Error("The editor divider is hidden");
     await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
     await page.mouse.down();
+    const dividerY = () => divider.evaluate((node) => node.getBoundingClientRect().y);
+    for (const offset of [1, 2, 3]) {
+        await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2 - offset);
+        await expect.poll(dividerY).toBeCloseTo(handle.y - offset, 1);
+    }
     await page.mouse.move(handle.x + handle.width / 2, handle.y - 40);
     await page.mouse.up();
-    expect(await divider.evaluate((node) => node.getBoundingClientRect().y)).toBeLessThan(handle.y);
+    expect(await dividerY()).toBeLessThan(handle.y);
     await capture(page, "editor-tabs.png");
     await first.press("End");
     const editor = page.getByRole("textbox");
