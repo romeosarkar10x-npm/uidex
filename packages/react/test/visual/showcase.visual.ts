@@ -220,6 +220,28 @@ test("Vim editing and query shortcuts work from the SQL context menu", async ({ 
     await expect(page.getByRole("button", { name: "Run statement" })).toBeFocused();
 });
 
+test("the Storybook preview keeps Vim keyboard input after Escape and Ctrl+[", async ({ page }) => {
+    await page.goto("/?path=/story/sql-editor--blank");
+    const preview = page.frameLocator("#storybook-preview-iframe");
+    const editor = preview.getByRole("textbox", { name: "SQL to run against the database" });
+    await expect(editor).toHaveAttribute("contenteditable", "true");
+    await editor.click({ button: "right" });
+    await preview.getByRole("menuitem", { name: "Enable Vim mode" }).click();
+    // Locator.press would refocus the editor and hide focus loss to the Storybook manager.
+    await page.keyboard.press("i");
+    for (const key of ["Escape", "Control+["]) {
+        await page.keyboard.press("Control+Space");
+        await expect(preview.getByRole("listbox")).toBeVisible();
+        await page.keyboard.press(key);
+        await expect(preview.getByRole("listbox")).toBeHidden();
+        await expect(preview.getByText("--NORMAL--", { exact: true })).toBeVisible();
+        await expect(page.locator("#storybook-preview-iframe")).toBeFocused();
+        await expect(editor).toBeFocused();
+        await page.keyboard.press("i");
+        await expect(preview.getByText("--INSERT--", { exact: true })).toBeVisible();
+    }
+});
+
 test("Escape and Ctrl+[ keep the SQL editor focused inside a dialog", async ({ page }) => {
     await openStory(page, "modal--workbench");
     const editor = page.getByRole("textbox", { name: "SQL to run against the database" });
