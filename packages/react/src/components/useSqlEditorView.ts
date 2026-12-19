@@ -1,3 +1,4 @@
+import { editorStatus, textMode } from "./editorStatus.js";
 import { acceptCompletion, autocompletion, closeCompletion, completionKeymap } from "@codemirror/autocomplete";
 import { getCM, Vim } from "@replit/codemirror-vim";
 import { vimMode, vimCursorTrails } from "../useVimPreference.js";
@@ -265,7 +266,8 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
     useEffect(() => {
         view.current?.dispatch({
             effects: access.reconfigure([
-                enabled && vimEnabled ? vimEditorExtensions : lineNumbers(),
+                enabled && vimEnabled ? vimEditorExtensions : [lineNumbers(), textMode],
+                editorStatus,
                 enabled && vimEnabled && trailsEnabled ? cursorTrail : [],
                 enabled
                     ? [

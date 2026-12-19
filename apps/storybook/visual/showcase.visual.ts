@@ -85,6 +85,51 @@ test("editor tabs keep their drafts and the divider moves the toolbar", async ({
     await editor.fill("SELECT 1;\n".repeat(200));
     expect(await buttonY()).toBe(beforeLongDraft);
 });
+test("the status line counts selected characters in text and Vim modes", async ({ page }) => {
+    await openStory(page, "sql-editor--blank");
+    const editor = page.getByRole("textbox");
+    const count = page.locator(".uidex-selection-count");
+    await editor.fill("abc\n😀");
+    await editor.press("Control+a");
+    await expect(count).toHaveText("5 selected");
+    await editor.press("ArrowLeft");
+    await expect(count).toBeHidden();
+    await editor.press("Shift+F10");
+    await page.getByRole("menuitem", { name: "Enable Vim mode" }).click();
+    await editor.pressSequentially("gg0vl");
+    await expect(count).toHaveText("2 selected");
+    await editor.press("Escape");
+    await expect(count).toBeHidden();
+});
+
+test("the sidebar resize target stays above both editor status lines", async ({ page }, info) => {
+    await openStory(page, "sql-editor--blank");
+    const editor = page.getByRole("textbox");
+    const position = page.locator(".uidex-editor-position");
+    const handle = page.getByRole("separator", { name: "Resize the tables" });
+    await editor.fill("select 1;");
+    await editor.press("Home");
+    await editor.press("ArrowRight");
+    await expect(position).toHaveText("Ln 1/1 Col 2/9");
+    for (const mode of ["TEXT", "NORMAL"]) {
+        if (mode === "NORMAL") {
+            await editor.click({ button: "right" });
+            await page.getByRole("menuitem", { name: "Enable Vim mode" }).click();
+        }
+        await expect(page.getByText("--" + mode + "--", { exact: true })).toBeVisible();
+        await expect(position).toBeVisible();
+        const status = await position.boundingBox();
+        if (!status) throw new Error("Missing editor status");
+        if (info.project.name === "narrow") await page.getByRole("button", { name: "Show tables" }).click();
+        const box = await handle.boundingBox();
+        if (!box) throw new Error("Missing sidebar divider");
+        await page.mouse.move(box.x + box.width - 2, status.y + status.height / 2);
+        await expect(handle).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+        expect(await handle.evaluate((node) => node.matches(":hover"))).toBe(true);
+        if (info.project.name === "narrow") await page.keyboard.press("Escape");
+    }
+});
+
 test("Vim editing and query shortcuts work from the SQL context menu", async ({ page }) => {
     await openStory(page, "sql-editor--blank");
     const editor = page.getByRole("textbox");
@@ -156,7 +201,7 @@ test("Vim Tab jumps forward in Normal mode and only indents in Insert mode", asy
     await editor.fill(sql);
     await editor.press("Shift+F10");
     await page.getByRole("menuitem", { name: "Enable Vim mode" }).click();
-    const position = page.locator(".uidex-vim-position");
+    const position = page.locator(".uidex-editor-position");
     await editor.pressSequentially("ggG");
     await editor.press("Control+o");
     await expect(position).toContainText("Ln 1/3");
@@ -186,7 +231,7 @@ test("Vim shows relative lines and block cursors, uses the clipboard and runs th
     await expect(menu.getByRole("menuitem", { name: "Run statement" })).toHaveText(/Ctrl\+Enter/);
     await menu.getByRole("menuitem", { name: "Enable Vim mode" }).click();
     await editor.pressSequentially("ggj0");
-    const position = page.locator(".uidex-vim-position");
+    const position = page.locator(".uidex-editor-position");
     await expect(position).toHaveText("Ln 2/4  Col 1/9");
     await expect(page.locator(".cm-lineNumbers .cm-gutterElement:visible").allTextContents()).resolves.toEqual([
         "1",
@@ -300,7 +345,7 @@ test("Vim cursor trails follow large jumps and respect the browser motion prefer
     expect(await trail.evaluate((el) => el.getAnimations().length)).toBe(0);
     await jump("0", "height");
     await jump("G", "width");
-    await expect(page.locator(".uidex-vim-position")).toHaveText(/Ln 100\/100/);
+    await expect(page.locator(".uidex-editor-position")).toHaveText(/Ln 100\/100/);
     const block = await page.locator(".cm-fat-cursor").first().boundingBox();
     const endpoint = await trail.boundingBox();
     if (!block || !endpoint) throw new Error("Missing Vim cursor or trail endpoint");

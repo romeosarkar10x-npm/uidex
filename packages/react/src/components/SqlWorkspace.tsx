@@ -1,3 +1,4 @@
+import { PanelResizeHandle } from "./PanelResizeHandle.js";
 import { ResultToolbarSlot } from "./resultToolbarSlot.js";
 import { useId, useRef, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
@@ -29,7 +30,7 @@ export function SqlWorkspace({ explorer, sidebar, children }: SqlWorkspaceProps)
                 }}
                 role="tabpanel"
                 aria-labelledby={prefix + "-tab-" + String(active)}
-                className="uidex:flex-1 uidex:min-h-0 uidex:overflow-auto uidex:[container-type:size]"
+                className="uidex:isolate uidex:flex-1 uidex:min-h-0 uidex:overflow-auto uidex:[container-type:size]"
             >
                 {children === undefined ? (
                     <ResultToolbarSlot.Provider value={{ element, attach }}>
@@ -66,9 +67,7 @@ function EditorSplit({ explorer, hidden }: { explorer: Explorer; hidden: boolean
             >
                 <SqlEditor explorer={explorer} fillHeight />
             </div>
-            <div
-                role="separator"
-                tabIndex={0}
+            <PanelResizeHandle
                 aria-label="Resize SQL editor"
                 aria-controls={editorId}
                 aria-orientation="horizontal"
@@ -77,7 +76,6 @@ function EditorSplit({ explorer, hidden }: { explorer: Explorer; hidden: boolean
                 aria-valuenow={percent}
                 aria-valuetext={String(percent) + "% editor height"}
                 data-uidex-tip="Drag to resize the editor, double-click to reset"
-                className="uidex:flex uidex:h-[10px] uidex:flex-none uidex:items-center uidex:justify-center uidex:touch-none uidex:cursor-row-resize uidex:bg-soft uidex:[border-bottom:1px_solid_var(--uidex-color-line)] uidex:hover:bg-[#d7e8e3] uidex:focus-visible:bg-[#d7e8e3]"
                 onDoubleClick={() => {
                     resize(48);
                 }}
@@ -102,9 +100,7 @@ function EditorSplit({ explorer, hidden }: { explorer: Explorer; hidden: boolean
                 onLostPointerCapture={() => {
                     drag.current = null;
                 }}
-            >
-                <span aria-hidden="true" className="uidex:w-[32px] uidex:h-[2px] uidex:bg-muted" />
-            </div>
+            />
             <div className="uidex:min-h-0 uidex:flex-1 uidex:overflow-auto">
                 {!hidden && <Results key={active} explorer={explorer} />}
             </div>

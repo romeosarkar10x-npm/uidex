@@ -1,3 +1,4 @@
+import { PanelResizeHandle } from "./PanelResizeHandle.js";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
 import type { Explorer } from "../store.js";
@@ -96,7 +97,7 @@ export function SidebarLayout({
             />
             <div
                 className={[
-                    "uidex:flex-none uidex:bg-soft uidex:absolute uidex:inset-y-0 uidex:left-0 uidex:z-3 uidex:aria-hidden:translate-x-[calc(-100%_-_8px)] uidex:aria-hidden:pointer-events-none uidex:[border-right:1px_solid_var(--uidex-color-line)]",
+                    "uidex:flex-none uidex:bg-soft uidex:absolute uidex:inset-y-0 uidex:left-0 uidex:z-3 uidex:aria-hidden:translate-x-[calc(-100%_-_8px)] uidex:aria-hidden:pointer-events-none",
                     narrow ? "uidex:max-w-[calc(100%_-_38px)] uidex:shadow-[4px_0_12px_#14232c22]" : "uidex:max-w-1/2",
                     !dragging &&
                         "uidex:motion-safe:transition-transform uidex:motion-safe:duration-[180ms] uidex:motion-safe:ease-out",
@@ -116,10 +117,7 @@ export function SidebarLayout({
                         if (floating) dismiss();
                     }}
                 />
-                <div
-                    className="uidex:absolute uidex:right-[-4px] uidex:inset-y-0 uidex:w-[8px] uidex:cursor-col-resize uidex:touch-none uidex:z-3 uidex:hover:bg-[#17615140] uidex:focus-visible:bg-[#17615140]"
-                    role="separator"
-                    tabIndex={0}
+                <PanelResizeHandle
                     aria-label="Resize the tables"
                     aria-orientation="vertical"
                     aria-valuenow={width}

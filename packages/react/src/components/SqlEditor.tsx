@@ -152,7 +152,7 @@ function ProfileEditor({ explorer, cache, tab }: { explorer: Explorer; cache: Ed
                     }}
                 />
             )}
-            <div className="uidex:flex uidex:flex-wrap uidex:items-center uidex:flex-none uidex:gap-[6px] uidex:px-[8px] uidex:pt-[6px] uidex:bg-soft uidex:[border-top:1px_solid_var(--uidex-color-line)]">
+            <div className="uidex:flex uidex:flex-wrap uidex:items-center uidex:flex-none uidex:gap-[6px] uidex:px-[8px] uidex:py-[6px] uidex:bg-soft uidex:[border-top:1px_solid_var(--uidex-color-line)]">
                 {busy ? (
                     <button
                         className={button}
