@@ -14,4 +14,5 @@ jobs:
             - run: pnpm test:browser
             - run: pnpm test:web
             - run: pnpm test:record-shop
+            - run: pnpm test:pglite
             - run: xvfb-run -a pnpm test:desktop

@@ -1,0 +1,31 @@
+@import "@fontsource-variable/dm-sans/wght.css";
+@import "@fontsource/ibm-plex-mono/latin-400.css";
+@import "@fontsource/ibm-plex-mono/latin-600.css";
+@import "tailwindcss/theme.css" layer(theme) prefix(rail);
+@import "tailwindcss/utilities.css" prefix(rail) source(none);
+@source "./";
+@theme inline {
+    --font-mono: "IBM Plex Mono", monospace;
+    --font-sans: "DM Sans Variable", sans-serif;
+    --color-ink: var(--uidex-color-ink);
+    --color-paper: var(--uidex-color-surface);
+    --color-rule: var(--uidex-color-line);
+}
+body {
+    margin: 0;
+    font-family: "DM Sans Variable", sans-serif;
+}
+:root {
+    --uidex-color-surface: #f7f6f0;
+    --uidex-color-ink: #13202b;
+    --uidex-color-line: #b7bcb9;
+    --uidex-color-soft: #e7e9e4;
+    --uidex-color-accent: #00685d;
+}
+:root:has(main[data-uidex-theme="dark"]) {
+    --uidex-color-surface: #101922;
+    --uidex-color-ink: #f7f6f0;
+    --uidex-color-line: #45535d;
+    --uidex-color-soft: #22313e;
+    --uidex-color-accent: #63e2c1;
+}

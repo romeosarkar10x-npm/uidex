@@ -303,6 +303,7 @@ test("a Pages project site runs SQL through a separately configured backend", as
         const demos = page.getByRole("navigation", { name: "Demos" });
         await expect(demos.getByRole("link", { name: "Storybook" })).toHaveAttribute("href", "./storybook/");
         await expect(demos.getByRole("link", { name: "Record shop" })).toHaveAttribute("href", "./record-shop/");
+        await expect(demos.getByRole("link", { name: "PGlite" })).toHaveAttribute("href", "./pglite/");
         await page.getByLabel("Backend URL").fill(backend);
         await button(page, "Use backend").click();
         await saveProfile(page, "Pages reader", postgres.reader, true);

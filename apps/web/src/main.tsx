@@ -173,6 +173,9 @@ function App() {
                             <a className="web:underline" href="./record-shop/" target="_blank" rel="noreferrer">
                                 Record shop
                             </a>
+                            <a className="web:underline" href="./pglite/" target="_blank" rel="noreferrer">
+                                PGlite
+                            </a>
                         </nav>
                     )}
                     {backendOrigin && manager && (

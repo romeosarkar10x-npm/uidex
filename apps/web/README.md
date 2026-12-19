@@ -30,7 +30,7 @@ UIDEX_PORT=8790 UIDEX_DATA_DIR="$HOME/.uidex-dev" pnpm web
 
 ## GitHub Pages frontend
 
-In the repository’s **Settings → Pages**, select **GitHub Actions** as the source. The **CI** workflow deploys on pushes to `main`. Choose **Actions → CI → Run workflow** for a manual Pages deployment. The workspace opens at the site root. Its header links to Storybook at `./storybook/` and the [Side B Records demo](../record-shop/README.md) at `./record-shop/`. Both demos work without a backend. Run `pnpm build:pages` to build the same static site locally in `apps/web/dist/pages`.
+In the repository’s **Settings → Pages**, select **GitHub Actions** as the source. The **CI** workflow deploys on pushes to `main`. Choose **Actions → CI → Run workflow** for a manual Pages deployment. The workspace opens at the site root. Its header links to Storybook at `./storybook/`, the [Side B Records demo](../record-shop/README.md) at `./record-shop/`, and [Switchyard](../pglite/README.md) at `./pglite/`. All three work without a backend. Run `pnpm build:pages` to build the same static site locally in `apps/web/dist/pages`.
 
 On the backend machine, build the server dependencies and start the API. Replace the example origin with the frontend’s exact origin. A project site such as `https://example.github.io/uidex_kit/` has the origin `https://example.github.io`. Every project under that origin shares the browser permission.
 
