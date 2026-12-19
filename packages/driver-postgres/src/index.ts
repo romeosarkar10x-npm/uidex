@@ -2,11 +2,9 @@ import { catalogColumnSchema, catalogRoutineSchema, type AccessMode, type RpcErr
 import type { DatabaseDriver, DriverConnection } from "@uidex-kit/server";
 import { ResultAsync } from "neverthrow";
 import pg from "pg";
-import { hasSqlDetails, parse } from "libpg-query";
+import { catalogSql, routinesSql, checkSyntax } from "@uidex-kit/postgres-common";
 
 import { queryOperations } from "./queries.js";
-
-import { catalogSql, routinesSql } from "./catalog.js";
 
 export function postgresDriver(config: pg.ClientConfig, options: { queryIdleMs?: number } = {}): DatabaseDriver {
     return {
@@ -18,6 +16,7 @@ export function postgresDriver(config: pg.ClientConfig, options: { queryIdleMs?:
                 routines: true,
                 builtInCatalog: true,
                 execute: true,
+                cancellation: true,
                 scripts: true,
                 syntaxDiagnostics: true,
                 databaseTiming: false,
@@ -90,17 +89,4 @@ export function postgresDriver(config: pg.ClientConfig, options: { queryIdleMs?:
             }));
         },
     };
-}
-
-async function checkSyntax(statements: string[]) {
-    const errors = [];
-    for (const [statement, sql] of statements.entries()) {
-        try {
-            await parse(sql);
-        } catch (cause) {
-            if (!hasSqlDetails(cause) || !cause.sqlDetails) throw cause;
-            errors.push({ statement, offset: cause.sqlDetails.cursorPosition, message: cause.sqlDetails.message });
-        }
-    }
-    return errors;
 }

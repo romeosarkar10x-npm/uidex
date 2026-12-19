@@ -2,105 +2,19 @@ import { randomUUID } from "node:crypto";
 import {
     MAX_PAGE_BYTES,
     MAX_PAGE_ROWS,
-    MAX_SCRIPT_STATEMENTS,
     type StatementResult,
     queryIdSchema,
     type AccessMode,
     type Cell,
     type QueryId,
     type QueryPage,
-    type RpcError,
 } from "@uidex-kit/protocol";
 import type { DriverConnection } from "@uidex-kit/server";
-import { hasSqlDetails, parse } from "libpg-query";
+import { QueryFailure, rpcError, statements, cell } from "@uidex-kit/postgres-common";
 import { ResultAsync, errAsync } from "neverthrow";
 import Cursor from "pg-cursor";
 import pg from "pg";
 import { StoredRows } from "./stored-rows.js";
-
-class QueryFailure extends Error {
-    constructor(
-        readonly kind: RpcError["kind"],
-        message: string,
-        readonly rolledBack?: true,
-        readonly position?: number,
-    ) {
-        super(message);
-    }
-}
-function rpcError(cause: unknown): RpcError {
-    if (cause instanceof QueryFailure)
-        return {
-            kind: cause.kind,
-            message: cause.message,
-            ...(cause.rolledBack && { rolledBack: true }),
-            ...(cause.position && { position: cause.position }),
-        };
-    if (cause instanceof pg.DatabaseError) {
-        const kind =
-            cause.code === "42501" || cause.code === "25006"
-                ? "permission"
-                : cause.code === "57014"
-                  ? "cancellation"
-                  : "database";
-        const position = Number(cause.position);
-        return { kind, message: cause.message, ...(Number.isSafeInteger(position) && position > 0 && { position }) };
-    }
-    return { kind: "database", message: "PostgreSQL query failed" };
-}
-
-async function statements(sql: string, mode: AccessMode, script: boolean) {
-    const { stmts = [] } = await parse(sql).catch((cause: unknown) => {
-        const detail = hasSqlDetails(cause) ? cause.sqlDetails : undefined;
-        throw new QueryFailure(
-            "invalidParams",
-            detail?.message ?? "Invalid PostgreSQL statement",
-            undefined,
-            detail && detail.cursorPosition + 1,
-        );
-    });
-    if (!script && stmts.length !== 1) throw new QueryFailure("invalidParams", "Execute one SQL statement at a time");
-    if (stmts.length > MAX_SCRIPT_STATEMENTS)
-        throw new QueryFailure("invalidParams", `A run supports up to ${String(MAX_SCRIPT_STATEMENTS)} statements`);
-    const bytes = Buffer.from(sql);
-    let previousByte = 0;
-    let offset = 0;
-    return stmts.map(({ stmt, stmt_location = 0, stmt_len = 0 }) => {
-        const allowed = ["SelectStmt", "InsertStmt", "UpdateStmt", "DeleteStmt", "MergeStmt"];
-        if (!stmt || !allowed.some((key) => Object.hasOwn(stmt, key)))
-            throw new QueryFailure("permission", "Only queries and data changes are supported");
-        if (mode === "readOnly" && !Object.hasOwn(stmt, "SelectStmt"))
-            throw new QueryFailure("permission", "Connection is read-only");
-        offset += Array.from(bytes.toString("utf8", previousByte, stmt_location)).length;
-        previousByte = stmt_location;
-        return {
-            sql: bytes.toString("utf8", stmt_location, stmt_len ? stmt_location + stmt_len : bytes.length),
-            offset,
-        };
-    });
-}
-
-function cell(value: string | null, typeId: number): Cell {
-    if (value === null) return null;
-    switch (typeId) {
-        case 16:
-            return value === "t";
-        case 21:
-        case 23:
-            return Number(value);
-        case 20:
-            return { type: "bigint", value };
-        case 1700:
-            return { type: "decimal", value };
-        case 1114:
-        case 1184:
-            return { type: "timestamp", value };
-        case 17:
-            return { type: "binary", value };
-        default:
-            return value;
-    }
-}
 
 type Row = (string | null)[];
 function read(cursor: Cursor<Row>, count: number) {

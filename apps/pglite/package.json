@@ -17,13 +17,15 @@
         "@types/react": "^19.0.0",
         "@types/react-dom": "^19.0.0",
         "@uidex-kit/client": "workspace:*",
-        "@uidex-kit/protocol": "workspace:*",
         "@uidex-kit/react": "workspace:*",
         "@uidex-kit/transport-memory": "workspace:*",
         "react": "^19.0.0",
         "react-dom": "^19.0.0",
         "tailwindcss": "4.3.5",
         "vite": "8.4.2",
-        "@electric-sql/pglite": "0.6.3"
+        "libpg-query": "^18.3.0",
+        "@electric-sql/pglite": "0.6.3",
+        "@uidex-kit/driver-pglite": "workspace:*",
+        "@uidex-kit/server": "workspace:*"
     }
 }

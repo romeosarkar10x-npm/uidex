@@ -44,9 +44,11 @@ export function DataTab({ explorer }: { explorer: Explorer }) {
             {loading && (
                 <StatusNote>
                     Loading data…{" "}
-                    <button type="button" className={button} onClick={() => void explorer.stop()}>
-                        Stop
-                    </button>
+                    {connection?.capabilities.cancellation !== false && (
+                        <button type="button" className={button} onClick={() => void explorer.stop()}>
+                            Stop
+                        </button>
+                    )}
                 </StatusNote>
             )}
             {phase === "stopping" && <StatusNote>Stopping…</StatusNote>}

@@ -21,6 +21,9 @@ void worker({
                     END IF;
                 END $$;
             `);
+            // Only the elected leader runs init. Report after OPFS is ready, even if
+            // the early election event preceded the worker client's subscription.
+            self.postMessage({ switchyardLeader: true });
             return db;
         } catch (error) {
             self.postMessage({ switchyardError: String(error) });

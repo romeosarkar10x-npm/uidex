@@ -11,6 +11,14 @@ export async function connect() {
         throw new Error("This browser does not provide the required storage or worker APIs.");
     await navigator.storage.getDirectory();
     const worker = new Worker(new URL("./database.worker.ts", import.meta.url), { type: "module" });
+    let initializedHere = false;
+    const events = new EventTarget();
+    worker.addEventListener("message", ({ data }: MessageEvent<{ switchyardLeader?: boolean } | null>) => {
+        if (data?.switchyardLeader) {
+            initializedHere = true;
+            events.dispatchEvent(new Event("refresh"));
+        }
+    });
     const db = new PGliteWorker(worker, { id: "uidex-switchyard" });
     let timer: number | undefined;
     try {
@@ -36,15 +44,23 @@ export async function connect() {
     }
     const channel = new BroadcastChannel("uidex-switchyard-changes");
     const tab = "Tab " + crypto.randomUUID().slice(0, 4).toUpperCase();
+    const refresh = () => {
+        events.dispatchEvent(new Event("refresh"));
+    };
+    channel.addEventListener("message", refresh);
+    db.onLeaderChange(refresh);
     const changed = () => {
         channel.postMessage("refresh");
-        channel.dispatchEvent(new Event("message"));
+        refresh();
     };
     const client = demoClient(db, changed);
     return {
         db,
         tab,
-        channel,
+        events,
+        get isLeader() {
+            return initializedHere || db.isLeader;
+        },
         client,
         async dispatch(destination: string) {
             await db.query("INSERT INTO public.departures(destination, dispatched_by) VALUES ($1, $2)", [

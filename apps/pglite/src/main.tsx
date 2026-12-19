@@ -19,17 +19,17 @@ function Switchyard({ session }: { session: Session }) {
     const { settings } = useExplorerSettings();
     const theme = useExplorerTheme(settings.theme);
     const [open, setOpen] = useState(false);
-    const [leader, setLeader] = useState(session.db.isLeader);
+    const [leader, setLeader] = useState(session.isLeader);
     const [rows, setRows] = useState<string[][]>([]);
     const [error, setError] = useState("");
     const [destination, setDestination] = useState("North Pier");
     const [busy, setBusy] = useState(false);
     useEffect(() => {
-        const { db, channel } = session;
+        const { db, events } = session;
         let revision = 0;
         function refresh() {
             const current = ++revision;
-            setLeader(db.isLeader);
+            setLeader(session.isLeader);
             void db
                 .query<string[]>(
                     `SELECT 'SY-' || (1000 + id::bigint), destination, dispatched_by,
@@ -49,11 +49,9 @@ function Switchyard({ session }: { session: Session }) {
                 });
         }
         refresh();
-        const unsubscribe = db.onLeaderChange(refresh);
-        channel.addEventListener("message", refresh);
+        events.addEventListener("refresh", refresh);
         return () => {
-            unsubscribe();
-            channel.removeEventListener("message", refresh);
+            events.removeEventListener("refresh", refresh);
         };
     }, [session]);
     function dispatch() {

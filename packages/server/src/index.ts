@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import {
     PROTOCOL_VERSION,
     errorResponse,
@@ -36,7 +35,7 @@ export function attachDispatcher(
     transport: Transport,
     profiles: ReadonlyMap<string, AccessProfile> = new Map(),
 ): () => Promise<void> {
-    const sessionId = sessionIdSchema.parse(randomUUID());
+    const sessionId = sessionIdSchema.parse(globalThis.crypto.randomUUID());
     let initialized = false;
     let disposed = false;
     let opening = false;
@@ -66,7 +65,7 @@ export function attachDispatcher(
                         return err({ kind: "disconnect", message: "Session closed" });
                     }
                     const old = active;
-                    const connectionId = connectionIdSchema.parse(randomUUID());
+                    const connectionId = connectionIdSchema.parse(globalThis.crypto.randomUUID());
                     active = { id: connectionId, driver: connected.value };
                     if (old) await old.driver.close();
                     return ok({ connectionId, mode, capabilities: connected.value.capabilities });
@@ -131,7 +130,11 @@ export function attachDispatcher(
             withConnection(connectionId, (driver) => driver.closeQuery(queryId, false)),
         ),
         "query.cancel": bind(methods["query.cancel"].params, ({ connectionId, queryId }) =>
-            withConnection(connectionId, (driver) => driver.closeQuery(queryId, true)),
+            withConnection(connectionId, (driver) =>
+                driver.capabilities.cancellation === false
+                    ? errAsync({ kind: "invalidRequest", message: "Query cancellation unavailable" })
+                    : driver.closeQuery(queryId, true),
+            ),
         ),
         "catalog.routines": bind(methods["catalog.routines"].params, ({ connectionId }) =>
             withConnection(

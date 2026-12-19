@@ -1,0 +1,40 @@
+{
+    "name": "@uidex-kit/driver-pglite",
+    "version": "0.1.0",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/romeosarkar10x-npm/uidex.git",
+        "directory": "packages/driver-pglite"
+    },
+    "publishConfig": {
+        "access": "public"
+    },
+    "type": "module",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "import": "./dist/index.js"
+        }
+    },
+    "files": [
+        "dist"
+    ],
+    "scripts": {
+        "build": "tsc -p tsconfig.build.json",
+        "typecheck": "tsc --noEmit"
+    },
+    "dependencies": {
+        "@uidex-kit/protocol": "workspace:^",
+        "@uidex-kit/postgres-common": "workspace:^",
+        "@uidex-kit/server": "workspace:^",
+        "neverthrow": "^8.2.0"
+    },
+    "devDependencies": {
+        "@electric-sql/pglite": "0.6.3",
+        "@uidex-kit/client": "workspace:^",
+        "@uidex-kit/transport-memory": "workspace:^"
+    },
+    "peerDependencies": {
+        "@electric-sql/pglite": "^0.6.3"
+    }
+}

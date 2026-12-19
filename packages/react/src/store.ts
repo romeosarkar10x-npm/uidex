@@ -607,7 +607,7 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
 
     async function stop() {
         const run = active;
-        if (!run || run.stopping) return;
+        if (!run || run.stopping || run.connection.capabilities.cancellation === false) return;
         run.stopping = true;
         updateQuery(run.tab, { phase: "stopping" });
         if (!run.handle) return;

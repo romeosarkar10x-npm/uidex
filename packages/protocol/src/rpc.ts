@@ -80,6 +80,7 @@ export const methods = {
                 builtInCatalog: z.boolean().optional(),
                 execute: z.boolean(),
                 databaseTiming: z.boolean().optional(),
+                cancellation: z.boolean().optional(),
                 scripts: z.boolean().optional(),
                 syntaxDiagnostics: z.boolean().optional(),
             }),

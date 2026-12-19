@@ -23,6 +23,10 @@ test("dispatch across tabs, take over the worker and reopen from OPFS", async ({
 });
 
 test("SQL writes refresh the board", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("console", (message) => {
+        if (message.type() === "error") errors.push(message.text());
+    });
     await page.goto("/");
     await page.getByRole("button", { name: "Open SQL" }).click({ timeout: 12000 });
     const dialog = page.getByRole("dialog");
@@ -31,9 +35,16 @@ test("SQL writes refresh the board", async ({ page }) => {
     await expect(dialog.getByText("Control").first()).toBeVisible();
     await dialog.locator(".cm-content").fill("DELETE FROM public.departures;");
     await run.click();
-    await expect(dialog.getByText(/read-only transaction/i).first()).toBeVisible();
+    await expect(dialog.getByText(/Connection is read-only/i).first()).toBeVisible();
     await dialog.getByText("Switchyard · Read-only").click();
     await page.getByText("Switchyard · Read/write").click();
+    await dialog
+        .locator(".cm-content")
+        .fill(
+            "CREATE TABLE stations (id integer PRIMARY KEY); INSERT INTO stations VALUES (7); SELECT * FROM stations;",
+        );
+    await dialog.getByRole("button", { name: "Run all", exact: true }).click();
+    await expect(dialog.getByRole("button", { name: "stations", exact: true })).toBeVisible();
     await dialog
         .locator(".cm-content")
         .fill("INSERT INTO public.departures (destination) VALUES ('Airport') RETURNING *;");
@@ -41,6 +52,7 @@ test("SQL writes refresh the board", async ({ page }) => {
     await expect(dialog.getByRole("gridcell", { name: "Airport" })).toBeVisible();
     await dialog.getByRole("button", { name: "Close", exact: true }).first().click();
     await expect(page.getByText("Airport")).toBeVisible();
+    expect(errors).toEqual([]);
 });
 test("unavailable storage offers retry", async ({ page }) => {
     await page.addInitScript(() => Object.defineProperty(navigator, "storage", { value: undefined }));

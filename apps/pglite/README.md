@@ -11,6 +11,6 @@ VALUES ('South Bank') RETURNING *;
 
 The [multi-tab worker](https://pglite.dev/docs/multi-tab-worker) shares one PostgreSQL session across tabs on this origin in this browser profile. [OPFS](https://pglite.dev/docs/filesystems) keeps committed data across visits until site storage is cleared or evicted. Use Chrome or Firefox on HTTPS or localhost. If OPFS cannot open, the demo offers a retry. There is no fallback database.
 
-The [adapter](src/client.ts) supports schema browsing and individual statements. It buffers results before paging. Closing a query discards the result and cannot interrupt a running statement on the shared worker. Run only trusted SQL. Read/write changes persist, including changes to the table the board uses. The worker creates and seeds the table on startup if it is missing.
+The [host](src/client.ts) connects the [PGlite driver](../../packages/driver-pglite/README.md) through the standard UIDEX dispatcher. The driver supports catalog browsing, syntax checks, individual statements and atomic scripts. Switchyard opts into table changes in read/write mode. It buffers results before paging. Closing a query discards the result and cannot interrupt a running statement on the shared worker. Run only trusted SQL. Read/write changes persist, including changes to the table the board uses. The worker creates and seeds the table on startup if it is missing.
 
 Run `pnpm test:pglite` for Chromium integration tests. The Pages build includes the demo at `./pglite/`.

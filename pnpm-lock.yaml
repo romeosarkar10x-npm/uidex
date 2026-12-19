@@ -262,15 +262,21 @@ importers:
       '@uidex-kit/client':
         specifier: workspace:*
         version: link:../../packages/client
-      '@uidex-kit/protocol':
+      '@uidex-kit/driver-pglite':
         specifier: workspace:*
-        version: link:../../packages/protocol
+        version: link:../../packages/driver-pglite
       '@uidex-kit/react':
         specifier: workspace:*
         version: link:../../packages/react
+      '@uidex-kit/server':
+        specifier: workspace:*
+        version: link:../../packages/server
       '@uidex-kit/transport-memory':
         specifier: workspace:*
         version: link:../../packages/transports/memory
+      libpg-query:
+        specifier: ^18.3.0
+        version: 18.3.0
       react:
         specifier: ^19.0.0
         version: 19.3.1
@@ -434,17 +440,42 @@ importers:
         specifier: ^8.2.0
         version: 8.2.0
 
-  packages/driver-postgres:
+  packages/driver-pglite:
     dependencies:
+      '@uidex-kit/postgres-common':
+        specifier: workspace:^
+        version: link:../postgres-common
       '@uidex-kit/protocol':
         specifier: workspace:^
         version: link:../protocol
       '@uidex-kit/server':
         specifier: workspace:^
         version: link:../server
-      libpg-query:
-        specifier: ^18.3.0
-        version: 18.3.0
+      neverthrow:
+        specifier: ^8.2.0
+        version: 8.2.0
+    devDependencies:
+      '@electric-sql/pglite':
+        specifier: 0.6.3
+        version: 0.6.3
+      '@uidex-kit/client':
+        specifier: workspace:^
+        version: link:../client
+      '@uidex-kit/transport-memory':
+        specifier: workspace:^
+        version: link:../transports/memory
+
+  packages/driver-postgres:
+    dependencies:
+      '@uidex-kit/postgres-common':
+        specifier: workspace:^
+        version: link:../postgres-common
+      '@uidex-kit/protocol':
+        specifier: workspace:^
+        version: link:../protocol
+      '@uidex-kit/server':
+        specifier: workspace:^
+        version: link:../server
       neverthrow:
         specifier: ^8.2.0
         version: 8.2.0
@@ -470,6 +501,15 @@ importers:
       '@uidex-kit/transport-memory':
         specifier: workspace:^
         version: link:../transports/memory
+
+  packages/postgres-common:
+    dependencies:
+      '@uidex-kit/protocol':
+        specifier: workspace:^
+        version: link:../protocol
+      libpg-query:
+        specifier: ^18.3.0
+        version: 18.3.0
 
   packages/protocol:
     dependencies:

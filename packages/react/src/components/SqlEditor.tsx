@@ -52,6 +52,7 @@ function ProfileEditor({ explorer, cache, tab }: { explorer: Explorer; cache: Ed
     const toolbarSlot = useContext(ResultToolbarSlot);
     const draft = useStore(explorer.store, (s) => s.draft);
     const enabled = useStore(explorer.store, (s) => !!s.connection?.capabilities.execute);
+    const canCancel = useStore(explorer.store, (s) => s.connection?.capabilities.cancellation !== false);
     const runningElsewhere = useStore(explorer.store, (s) =>
         s.runningTab !== null && s.runningTab !== s.activeTab ? tabLabel(s, s.runningTab) : null,
     );
@@ -179,16 +180,18 @@ function ProfileEditor({ explorer, cache, tab }: { explorer: Explorer; cache: Ed
             )}
             <div className="uidex:flex uidex:flex-wrap uidex:items-center uidex:flex-none uidex:gap-[6px] uidex:px-[8px] uidex:py-[6px] uidex:bg-soft uidex:[border-top:1px_solid_var(--uidex-paint-line)]">
                 {busy ? (
-                    <button
-                        className={button}
-                        type="button"
-                        onClick={() => void explorer.stop()}
-                        data-uidex-tip="Stop the running query"
-                        disabled={phase === "stopping"}
-                    >
-                        <StopIcon />
-                        Stop
-                    </button>
+                    canCancel && (
+                        <button
+                            className={button}
+                            type="button"
+                            onClick={() => void explorer.stop()}
+                            data-uidex-tip="Stop the running query"
+                            disabled={phase === "stopping"}
+                        >
+                            <StopIcon />
+                            Stop
+                        </button>
+                    )
                 ) : (
                     <>
                         <button

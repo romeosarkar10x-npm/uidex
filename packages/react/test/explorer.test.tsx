@@ -32,7 +32,10 @@ beforeAll(() => {
 });
 afterEach(cleanup);
 
-function fixture(profileNames = ["local"], capabilities: { schemas?: boolean; execute?: boolean } = { schemas: true }) {
+function fixture(
+    profileNames = ["local"],
+    capabilities: { schemas?: boolean; execute?: boolean; cancellation?: boolean } = { schemas: true },
+) {
     const [transport, server] = createMemoryTransport();
     const client = new DatabaseClient(transport);
     const calls: { method: string; params: unknown }[] = [];
@@ -198,6 +201,23 @@ describe("DatabaseExplorer", () => {
         },
     );
 
+    it.each([true, false])("shows Stop according to cancellation=%s in SQL and Data tabs", async (cancellation) => {
+        for (const data of [false, true]) {
+            const f = fixture(["local"], { schemas: true, cancellation });
+            f.hold.add("query.fetch");
+            const root = render(<DatabaseExplorer client={f.client} initialSql="select 1;" />);
+            const table = await screen.findByRole("button", { name: "Order Events" });
+            await userEvent.setup().click(data ? table : screen.getByRole("button", { name: "Run statement" }));
+            await waitFor(() => {
+                expect(f.pending.has("query.fetch")).toBe(true);
+            });
+            expect(Boolean(screen.queryByRole("button", { name: "Stop" }))).toBe(cancellation);
+            f.pending.get("query.fetch")?.();
+            await screen.findByRole("grid");
+            root.unmount();
+            f.client.dispose();
+        }
+    });
     it("opens a headerless Data tab and restores its full grid when browsing again", async () => {
         const f = fixture();
         f.pages.push(

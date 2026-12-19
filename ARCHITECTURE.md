@@ -1,6 +1,6 @@
 # UIDEX architecture
 
-UIDEX embeds a database explorer in a host application. The host supplies a client session for each mounted explorer. React owns the workspace, the server manages the active connection, and a driver talks to the database. PostgreSQL is the current driver.
+UIDEX embeds a database explorer in a host application. The host supplies a client session for each mounted explorer. React owns the workspace, the server manages the active connection, and a driver talks to the database. The PostgreSQL driver uses Node and the PGlite driver accepts a host-owned in-process database or browser worker.
 
 This guide describes the implementation. See [PLAN.md](PLAN.md) for the roadmap and [AGENTS.md](AGENTS.md) for contributor instructions.
 
@@ -9,7 +9,7 @@ This guide describes the implementation. See [PLAN.md](PLAN.md) for the roadmap 
 ```text
 DatabaseExplorer → explorer store → DatabaseClient
                                          ↕ Transport
-                                    attachDispatcher → DriverConnection → PostgreSQL
+                                    attachDispatcher → DriverConnection → PostgreSQL or PGlite
 ```
 
 The [protocol](packages/protocol/src/rpc.ts) defines the RPC methods, parameters, results, errors, and capabilities shared by both ends. The [transport interface](packages/protocol/src/transport.ts) carries messages and close events. It has no database operations of its own.
@@ -24,18 +24,25 @@ The [protocol](packages/protocol/src/rpc.ts) defines the RPC methods, parameters
 
 A capability describes what the current connection supports. The host controls which profiles and modes a peer can open. Database permissions and server checks enforce access even when a client bypasses the UI.
 
-The [connection.open result](packages/protocol/src/rpc.ts) defines the capability type used by [DriverConnection](packages/server/src/driver.ts). The [PostgreSQL driver](packages/driver-postgres/src/index.ts) supplies the values. React reads them from the active connection. Treat an absent optional flag as unsupported.
+The [connection.open result](packages/protocol/src/rpc.ts) defines the capability type used by [DriverConnection](packages/server/src/driver.ts). The [PostgreSQL](packages/driver-postgres/src/index.ts) and [PGlite](packages/driver-pglite/src/index.ts) drivers supply the values. React reads them from the active connection. Treat absent optional flags as unsupported except for cancellation, which predates capability negotiation.
 
-| Capability          | What it enables                                                        |
-| ------------------- | ---------------------------------------------------------------------- |
-| `catalog`           | Load tables, views, and columns with `catalog.list`.                   |
-| `schemas`           | Group objects by schema within a database and offer a schema selector. |
-| `routines`          | Load functions and procedures through `catalog.routines`.              |
-| `builtInCatalog`    | Load system objects separately for editor suggestions.                 |
-| `execute`           | Run statements and browse table data.                                  |
-| `scripts`           | Run multiple statements and retrieve their individual outcomes.        |
-| `syntaxDiagnostics` | Ask the driver to check SQL syntax.                                    |
-| `databaseTiming`    | Display database execution timing when returned.                       |
+| Capability          | What it enables                                                                                         |
+| ------------------- | ------------------------------------------------------------------------------------------------------- |
+| `catalog`           | Load tables, views, and columns with `catalog.list`.                                                    |
+| `schemas`           | Group objects by schema within a database and offer a schema selector.                                  |
+| `routines`          | Load functions and procedures through `catalog.routines`.                                               |
+| `builtInCatalog`    | Load system objects separately for editor suggestions.                                                  |
+| `execute`           | Run statements and browse table data.                                                                   |
+| `scripts`           | Run multiple statements and retrieve their individual outcomes.                                         |
+| `syntaxDiagnostics` | Ask the driver to check SQL syntax.                                                                     |
+| `cancellation`      | Show Stop and accept query.cancel unless explicitly false. PGlite cannot interrupt a running statement. |
+| `databaseTiming`    | Display database execution timing when returned.                                                        |
+
+### PostgreSQL and PGlite
+
+Both drivers import [postgres-common](packages/postgres-common/src/index.ts) for catalog SQL, PostgreSQL syntax diagnostics, statement splitting, access-mode validation, cell decoding and SQLSTATE mapping. A top-level SELECT can contain writes in a CTE, so both drivers also enforce read-only mode at execution time. The shared parser accepts SELECT, INSERT, UPDATE, DELETE and MERGE in read/write mode. PGlite hosts can opt into table changes with `allowSchemaChanges`.
+
+The Node driver owns its connections, temporary files, cursors, timing and cancellation. The [PGlite driver](packages/driver-pglite/README.md) wraps operations in transactions on a host-owned instance, buffers results for paging, and releases handles without closing the database. Both support atomic scripts. The dispatcher works in browsers and Node via Web Crypto.
 
 ### Example: schema selection
 
@@ -69,12 +76,12 @@ The [React store](packages/react/src/store.ts) keeps the 20 most recently closed
 
 ## Where to make a change
 
-- **Database behavior** belongs in the driver. For example, [catalog.ts](packages/driver-postgres/src/catalog.ts) determines which PostgreSQL objects are visible to the connected role.
+- **Database behavior** belongs in the driver. For example, [catalog.ts](packages/postgres-common/src/catalog.ts) determines which PostgreSQL objects are visible to the connected role.
 - **Shared behavior** belongs in the protocol and client/server pair. For a new RPC method, update the protocol schemas, client result decoder, dispatcher handler, driver interface, and implementation together.
 - **Workspace behavior** belongs in the [React store](packages/react/src/store.ts) and [components](packages/react/src/components). Keep per-connection state separate from per-tab state. Check the [public exports](packages/react/src/index.ts) before changing an embedding API.
 - **Host integration** belongs in the relevant app. [Web](apps/web/README.md) and [playground](apps/playground/README.md) use [WebSockets](packages/transports/ws). [Desktop](apps/desktop/README.md) uses an [Electron bridge](packages/transports/electron).
 - **Themed embedding example** lives in [Side B Records](apps/record-shop/README.md). Its standalone grid and SQL dialog share sample inventory. An app-local in-memory transport runs queries in a browser SQLite worker.
-- **Browser PostgreSQL demo** lives in [Switchyard](apps/pglite/README.md). Its app-local adapter connects UIDEX over the memory transport to a PGlite multi-tab worker. The elected leader opens OPFS and serves SQL and dispatch actions. Tabs broadcast refresh requests after writes and read the latest departures from PostgreSQL.
+- **Browser PostgreSQL demo** lives in [Switchyard](apps/pglite/README.md). Its [host](apps/pglite/src/client.ts) uses the memory transport and standard dispatcher with the PGlite driver. The elected leader opens OPFS and serves SQL and dispatch actions. Tabs broadcast refresh requests after writes and read the latest departures from PostgreSQL.
 - **Component development and visual tests** live in the React package. [Storybook](packages/react/STORYBOOK.md) loads the library source directly and uses an [in-memory transport](packages/transports/memory) with [fixture responses](packages/react/stories/fixture.ts).
 
 ## Verify a capability change
@@ -85,5 +92,6 @@ Trace the flag from the driver through the protocol to its consumers. Test enabl
 | -------------------- | ---------------------------------------------------------------------------------------------- |
 | `pnpm typecheck`     | Shared types across packages and hosts                                                         |
 | `pnpm test`          | Unit and component behavior, including [explorer tests](packages/react/test/explorer.test.tsx) |
+| `pnpm test:pglite`   | Browser worker, OPFS persistence, cross-tab dispatch, SQL and schema changes                   |
 | `pnpm test:postgres` | Real driver and RPC behavior against disposable PostgreSQL instances using Docker              |
 | `pnpm test:visual`   | Storybook interactions and screenshots at desktop and narrow widths                            |
