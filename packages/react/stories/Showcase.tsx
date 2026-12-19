@@ -10,6 +10,7 @@ export function Showcase({
     draftStorageKey,
     emptySchema = false,
     largeCatalog = false,
+    refreshDelayMs = 0,
     dialog = false,
     unsupported = false,
 }: {
@@ -17,18 +18,19 @@ export function Showcase({
     draftStorageKey?: string;
     emptySchema?: boolean;
     largeCatalog?: boolean;
+    refreshDelayMs?: number;
     dialog?: boolean;
     unsupported?: boolean;
 }) {
     const [client, setClient] = useState<DatabaseClient | null>(null);
     const [open, setOpen] = useState(false);
     useEffect(() => {
-        const fixture = createFixture(emptySchema, largeCatalog);
+        const fixture = createFixture(emptySchema, largeCatalog, refreshDelayMs);
         setClient(fixture);
         return () => {
             fixture.dispose();
         };
-    }, [emptySchema, largeCatalog]);
+    }, [emptySchema, largeCatalog, refreshDelayMs]);
     return (
         <main
             data-component="Showcase"

@@ -16,6 +16,16 @@ export const BrowseTables: Story = {
         await userEvent.click(await context.canvas.findByRole("button", { name: "Toggle columns for customers" }));
     },
 };
+export const SlowRefresh: Story = {
+    args: { refreshDelayMs: 5000 },
+    play: async (context) => {
+        await showSidebar(context);
+        const refresh = await context.canvas.findByRole("button", { name: "Refresh the tables" });
+        await waitFor(async () => expect(refresh).toBeEnabled());
+        await userEvent.click(refresh);
+    },
+};
+
 export const EmptySchema: Story = { args: { emptySchema: true, sql: "SELECT 1;" }, play: showSidebar };
 
 export const LargeMixedCatalog: Story = { args: { largeCatalog: true }, play: showSidebar };

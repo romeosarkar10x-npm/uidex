@@ -119,9 +119,10 @@ const routines = [
     { schema: "analytics", name: "refresh_activity", kind: "procedure", arguments: "", resultType: null },
 ];
 
-export function createFixture(emptySchema: boolean, largeCatalog = false) {
+export function createFixture(emptySchema: boolean, largeCatalog = false, refreshDelayMs = 0) {
     const [transport, server] = createMemoryTransport();
     const client = new DatabaseClient(transport, 2_147_483_647);
+    let catalogLoaded = false;
     let mode: AccessMode = "readOnly";
     let sql = "";
     let pending: string | number | undefined;
@@ -134,6 +135,7 @@ export function createFixture(emptySchema: boolean, largeCatalog = false) {
             case "profiles.list":
                 return reply([{ name: "Warehouse", modes: ["readOnly", "readWrite"] }]);
             case "connection.open":
+                catalogLoaded = false;
                 mode = methods[method].params.parse(params).mode ?? "readOnly";
                 return reply({
                     connectionId: "df55944b-bc77-4d97-9bda-09fed360ae61",
@@ -149,7 +151,7 @@ export function createFixture(emptySchema: boolean, largeCatalog = false) {
                 });
             case "catalog.routines":
                 return reply(largeCatalog ? routines : []);
-            case "catalog.list":
+            case "catalog.list": {
                 if (methods[method].params.parse(params).builtIn)
                     return reply([
                         {
@@ -169,7 +171,14 @@ export function createFixture(emptySchema: boolean, largeCatalog = false) {
                             nullable: true,
                         },
                     ]);
-                return reply(emptySchema ? [] : largeCatalog ? [...catalog, ...largeSchema] : catalog);
+                const columns = emptySchema ? [] : largeCatalog ? [...catalog, ...largeSchema] : catalog;
+                if (catalogLoaded && refreshDelayMs > 0) {
+                    window.setTimeout(() => reply(columns), refreshDelayMs);
+                    return;
+                }
+                catalogLoaded = true;
+                return reply(columns);
+            }
             case "query.execute":
                 sql = methods[method].params.parse(params).sql;
                 return reply({ queryId: "ba433751-d222-4cd8-bf4a-bb4795170831" });

@@ -55,6 +55,7 @@ export function TableList({ explorer, onOpenTab }: { explorer: Explorer; onOpenT
         <aside
             className="uidex:flex uidex:flex-col uidex:h-full uidex:min-w-0"
             data-component="TableList"
+            aria-busy={refreshing}
             aria-label={mixed ? "Database objects" : "The database's tables"}
         >
             <header className={`${panelHeader} uidex:gap-[8px] uidex:px-[14px] uidex:@max-[768px]:pl-[52px]`}>
@@ -62,6 +63,7 @@ export function TableList({ explorer, onOpenTab }: { explorer: Explorer; onOpenT
                     <input
                         className={`${field} uidex:w-full uidex:min-w-0 uidex:px-[5px] uidex:pointer-fine:min-h-[30px] uidex:pointer-coarse:min-h-[44px]`}
                         type="search"
+                        disabled={refreshing}
                         aria-label={"Filter the " + noun + " by name"}
                         placeholder={"Filter " + noun}
                         value={filter}
@@ -73,15 +75,22 @@ export function TableList({ explorer, onOpenTab }: { explorer: Explorer; onOpenT
                     <strong>Tables</strong>
                 )}
                 <IconButton
-                    className="uidex:ml-auto uidex:pointer-fine:min-h-[30px] uidex:pointer-coarse:min-h-[44px] uidex:pointer-coarse:min-w-[44px]"
+                    variant="table"
+                    className="uidex:ml-auto uidex:flex-none uidex:px-[11px] uidex:enabled:hover:bg-hover! uidex:pointer-fine:min-h-[30px] uidex:pointer-coarse:min-h-[44px] uidex:pointer-coarse:min-w-[44px]"
                     label="Refresh the tables"
+                    aria-busy={refreshing}
                     disabled={!enabled || refreshing}
                     onClick={() => void explorer.refresh()}
                 >
-                    <RefreshIcon />
+                    <RefreshIcon className={refreshing ? "uidex:motion-safe:animate-spin" : ""} />
                 </IconButton>
             </header>
-            <div className="uidex:flex-1 uidex:min-h-0 uidex:overflow-auto uidex:p-[4px] uidex:[&_p]:m-0">
+            <div
+                ref={(node) => {
+                    if (node) node.inert = refreshing;
+                }}
+                className="uidex:flex-1 uidex:min-h-0 uidex:overflow-auto uidex:p-[4px] uidex:[&_p]:m-0 uidex:inert:opacity-60"
+            >
                 {routineError && <p role="alert">{routineError}</p>}
                 {problem ? (
                     <p role="alert">{problem}</p>
@@ -113,7 +122,7 @@ export function TableList({ explorer, onOpenTab }: { explorer: Explorer; onOpenT
                         aria-label="Schema"
                         className="uidex:min-w-0 uidex:flex-1 uidex:h-[26px] uidex:rounded-none uidex:border uidex:border-line uidex:border-solid uidex:bg-surface uidex:text-ink uidex:[font:inherit] uidex:px-[4px]"
                         value={selected?.name ?? ""}
-                        disabled={schemas.length === 1}
+                        disabled={refreshing || schemas.length === 1}
                         onChange={(event) => {
                             setSchemaName(event.target.value);
                         }}

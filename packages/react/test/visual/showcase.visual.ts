@@ -613,6 +613,32 @@ test("query states and stop", async ({ page }) => {
     await expect(page.getByRole("gridcell", { name: "null", exact: true })).toBeVisible();
 });
 
+test("refresh disables the sidebar while pending and respects reduced motion", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await openStory(page, "schema-sidebar--slow-refresh");
+    const refresh = page.getByRole("button", { name: "Refresh the tables" });
+    const icon = refresh.locator("svg");
+    await expect(refresh).toHaveAttribute("aria-busy", "true");
+    await expect(refresh).toBeDisabled();
+    await expect(icon).toHaveCSS("animation-name", "spin");
+    const filter = page.getByRole("searchbox");
+    await expect(filter).toBeDisabled();
+    const table = page.getByRole("button", { name: "customers", exact: true, includeHidden: true });
+    await expect(table).toBeVisible();
+    await table.click({ force: true });
+    await table.click({ button: "right", force: true });
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect(page.getByRole("tab", { name: /customers.*Data/ })).toHaveCount(0);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(icon).toHaveCSS("animation-name", "none");
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await expect(refresh).toBeEnabled({ timeout: 7000 });
+    await expect(icon).toHaveCSS("animation-name", "none");
+    await expect(filter).toBeEnabled();
+    await table.click();
+    await expect(page.getByRole("grid")).toBeVisible();
+});
+
 test("sidebar and editor stories expose their featured interactions", async ({ page }) => {
     await openStory(page, "schema-sidebar--browse-tables");
     await expect(page.getByRole("list", { name: "Columns of customers" })).toBeVisible();
