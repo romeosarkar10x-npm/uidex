@@ -191,10 +191,9 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
                     }),
                     keymap.of([
                         {
-                            scope: "sql-vim",
+                            scope: "sql-run",
                             key: "Shift-Enter",
-                            run: (view) => {
-                                if (getCM(view)?.state.vim?.visualMode) return false;
+                            run: () => {
                                 trigger.current?.(false);
                                 return true;
                             },

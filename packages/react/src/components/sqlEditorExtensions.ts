@@ -14,9 +14,11 @@ const editorTheme = EditorView.theme({
         borderColor: "var(--uidex-paint-line)",
     },
     ".cm-placeholder": { color: "var(--uidex-paint-muted)" },
-    ".cm-selectionBackground, &.cm-focused .cm-selectionBackground, .cm-content ::selection": {
-        backgroundColor: "var(--uidex-paint-selection)",
-    },
+    // Match CodeMirror’s focused selection layer so its default color cannot override the theme.
+    ".cm-selectionBackground, &.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-content ::selection":
+        {
+            backgroundColor: "var(--uidex-paint-selection)",
+        },
     ".cm-scroller": {
         overflow: "auto",
         font: 'var(--uidex-font-size, 14px)/1.6 var(--ux-font-mono, "IBM Plex Mono", ui-monospace, monospace)',

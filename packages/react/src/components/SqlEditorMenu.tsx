@@ -70,7 +70,7 @@ export function SqlEditorMenu({
                     {
                         value: "run",
                         label: selected ? "Run selection" : "Run statement",
-                        hint: vimCommands && !mode.visualMode ? "Shift+Enter" : mac ? "⌘Enter" : "Ctrl+Enter",
+                        hint: "Shift+Enter",
                         disabled: !canRun,
                         divider: true,
                     },

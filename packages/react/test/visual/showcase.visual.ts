@@ -156,6 +156,25 @@ test("the status line counts selected characters in text and Vim modes", async (
     await expect(count).toBeHidden();
 });
 
+test("Vim Visual uses the text selection color in both themes", async ({ page }) => {
+    await openStory(page, "sql-editor--blank");
+    const editor = page.getByRole("textbox");
+    await editor.fill("SELECT 1;");
+    const textColor = () =>
+        editor.locator(".cm-line").evaluate((line) => getComputedStyle(line, "::selection").backgroundColor);
+    const light = await textColor();
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect.poll(textColor).not.toBe(light);
+    const dark = await textColor();
+    await editor.press("Shift+F10");
+    await page.getByRole("menuitem", { name: "Enable Vim mode" }).click();
+    await page.keyboard.type("0v4l");
+    const selection = page.locator(".cm-selectionBackground").first();
+    await expect(selection).toHaveCSS("background-color", dark);
+    await page.emulateMedia({ colorScheme: "light" });
+    await expect(selection).toHaveCSS("background-color", light);
+});
+
 test("the sidebar resize target stays above both editor status lines", async ({ page }, info) => {
     await openStory(page, "sql-editor--blank");
     const editor = page.getByRole("textbox");
@@ -195,7 +214,7 @@ test("Vim editing and query shortcuts work from the SQL context menu", async ({ 
     await editor.press("i");
     await expect(page.getByText("--INSERT--", { exact: true })).toBeVisible();
     await editor.pressSequentially("SELECT 1;");
-    await editor.press("Control+Enter");
+    await editor.press("Shift+Enter");
     await expect(page.getByRole("columnheader", { name: "?column?" })).toBeVisible();
     await editor.press("Control+Space");
     await expect(page.getByRole("listbox")).toBeVisible();
@@ -320,6 +339,29 @@ test("Vim Tab jumps forward in Normal mode and only indents in Insert mode", asy
     expect(await editor.locator(".cm-line").last().textContent()).toBe("\tSELECT 3;");
 });
 
+for (const mode of ["Text", "Vim Visual"]) {
+    test(`Shift+Enter runs only the selected SQL in ${mode} mode`, async ({ page }) => {
+        await openStory(page, "sql-editor--blank");
+        const editor = page.getByRole("textbox");
+        await editor.fill("SELECT 1 + 2;");
+        if (mode === "Vim Visual") {
+            await editor.press("Shift+F10");
+            await page.getByRole("menuitem", { name: "Enable Vim mode" }).click();
+            await page.keyboard.type("0v7l");
+        } else {
+            await editor.press("Home");
+            for (let i = 0; i < 8; i++) await page.keyboard.press("Shift+ArrowRight");
+        }
+        await expect(page.getByRole("button", { name: "Run selection" })).toHaveAttribute(
+            "data-uidex-tip",
+            /Shift\+Enter/,
+        );
+        await page.keyboard.press("Shift+Enter");
+        await expect(page.getByRole("gridcell", { name: "1", exact: true })).toBeVisible();
+        await expect(editor).toHaveText("SELECT 1 + 2;");
+    });
+}
+
 test("Vim shows relative lines and block cursors, uses the clipboard and runs the current statement", async ({
     page,
     context,
@@ -330,7 +372,7 @@ test("Vim shows relative lines and block cursors, uses the clipboard and runs th
     await editor.fill("SELECT 2;\nSELECT 1;\nSELECT 3;\nSELECT 4;");
     await editor.press("Shift+F10");
     const menu = page.getByRole("menu");
-    await expect(menu.getByRole("menuitem", { name: "Run statement" })).toHaveText(/Ctrl\+Enter/);
+    await expect(menu.getByRole("menuitem", { name: "Run statement" })).toHaveText(/Shift\+Enter/);
     await menu.getByRole("menuitem", { name: "Enable Vim mode" }).click();
     await editor.pressSequentially("ggj0");
     const position = page.locator(".uidex-editor-position");
@@ -361,7 +403,7 @@ test("Vim shows relative lines and block cursors, uses the clipboard and runs th
     await expect(insertCursor).toBeVisible();
     expect((await insertCursor.boundingBox())?.width).toBeGreaterThan(4);
     await editor.press("Shift+F10");
-    await expect(menu.getByRole("menuitem", { name: "Run statement" })).toHaveText(/Ctrl\+Enter/);
+    await expect(menu.getByRole("menuitem", { name: "Run statement" })).toHaveText(/Shift\+Enter/);
 });
 
 test("Vim Insert mode reads the live clipboard for Ctrl+R then + and preserves named registers", async ({
@@ -1171,8 +1213,8 @@ test("toolbar tooltips follow hover and keyboard focus without moving focus", as
     await expect(run).toBeEnabled();
     await run.hover();
     const tooltip = page.getByRole("tooltip");
-    await expect(tooltip).toContainText("Ctrl+Enter");
-    await expect(run).toHaveAccessibleDescription(/Ctrl\+Enter/);
+    await expect(tooltip).toContainText("Shift+Enter");
+    await expect(run).toHaveAccessibleDescription(/Shift\+Enter/);
     await tooltip.hover();
     await expect(tooltip).toBeVisible();
     await page.keyboard.press("Escape");

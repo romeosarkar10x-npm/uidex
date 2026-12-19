@@ -14,7 +14,8 @@ Mod = ⌘ on macOS, Ctrl elsewhere. Shortcut labels in the UI follow the platfor
 
 | Keys | Action | Rule |
 | --- | --- | --- |
-| Mod+Enter | Run selection / statement at cursor | EDITOR-13, RUN |
+| Shift+Enter | Run selection / statement at cursor | EDITOR-13, RUN |
+| Mod+Enter | Alternate shortcut for Run current in Text and Vim Insert or Visual mode | EDITOR-13 |
 | Mod+Shift+Enter | Run all | EDITOR-13 |
 | Tab / Shift+Tab | Accept suggestion, or indent / outdent | EDITOR-11 |
 | Escape | Close suggestions; else enter tab-focus mode for 2 s (stops the event once) | EDITOR-12 |

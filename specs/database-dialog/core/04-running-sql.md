@@ -15,7 +15,7 @@ long it took.
 
 | Scope | Trigger | Text sent |
 | --- | --- | --- |
-| **current** | Run statement / Run selection button, Mod+Enter | The **run target** (below). |
+| **current** | Run statement / Run selection button, Shift+Enter | The **run target** (below). |
 | **all** | Run all button, Mod+Shift+Enter | The whole editor text. |
 
 ### Run target algorithm (RUN-1)
@@ -85,7 +85,7 @@ When **idle** (result not loading), in order:
 
 | Control | Label | Enabled when | Tooltip |
 | --- | --- | --- | --- |
-| Primary button, ▶ icon | `Run selection` if target kind is selection, else `Run statement` | `canRun && target != null` | `Runs the selected SQL (⌘Enter)` / `Runs the statement at the cursor (⌘Enter)` |
+| Primary button, ▶ icon | `Run selection` if target kind is selection, else `Run statement` | `canRun && target != null` | `Runs the selected SQL (Shift+Enter)` / `Runs the statement at the cursor (Shift+Enter)` |
 | Secondary button | `Run all` | `canRun && sql.trim() !== ""` | `Runs all the SQL, as one transaction (⌘⇧Enter)` |
 | *(format module)* | `Format` | see module | |
 
@@ -94,7 +94,7 @@ When **running**: all of the above are replaced by a single button **Stop** (fil
 
 After the buttons: the format problem text (format module) and then the **run time** (RUN-7).
 
-Shortcut labels follow the platform: `⌘Enter` / `⌘⇧Enter` on macOS, `Ctrl+Enter` / `Ctrl+Shift+Enter` elsewhere.
+Run current uses `Shift+Enter` on every platform. Run all uses `⌘⇧Enter` on macOS and `Ctrl+Shift+Enter` elsewhere.
 
 ## Run time (`RunTime`) (RUN-7)
 
@@ -106,9 +106,9 @@ Shortcut labels follow the platform: `⌘Enter` / `⌘⇧Enter` on macOS, `Ctrl+
 
 ## Acceptance criteria
 
-- **Given** the SQL `SELECT 1; SELECT 2;` with the caret inside `SELECT 2`, **when** Mod+Enter is pressed, **then** exactly `SELECT 2;` is sent.
+- **Given** the SQL `SELECT 1; SELECT 2;` with the caret inside `SELECT 2`, **when** Shift+Enter is pressed, **then** exactly `SELECT 2;` is sent.
 - **Given** a non-blank selection, **then** the primary button reads `Run selection` and sends exactly the selected text.
-- **Given** a run is in flight, **then** only `Stop` shows, and Mod+Enter does nothing.
+- **Given** a run is in flight, **then** only `Stop` shows, and Shift+Enter does nothing.
 - **Given** Stop is clicked, **then** the timer reads `Stopped after …` and the result area shows `Stopped. What the database had kept is still there.`
 - **Given** a permitted data change succeeds, **then** the table list reloads.
 - **Given** a UIDEX PostgreSQL connection in write mode, **when** `CREATE TABLE` is submitted, **then** the UI shows `Only queries and data changes are supported` and the table is not created.

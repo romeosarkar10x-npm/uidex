@@ -84,8 +84,7 @@ function ProfileEditor({ explorer, cache, tab }: { explorer: Explorer; cache: Ed
     const currentAllowed = !!target && (!multiSelection || scripts);
     const allAllowed = !!draft.trim() && (scripts || ranges.length === 1);
     const mac = /Mac|iPhone|iPad/.test(navigator.userAgent);
-    const modEnter = mac ? "⌘Enter" : "Ctrl+Enter";
-    const shortcut = vimEnabled ? `Shift+Enter in Normal mode, ${modEnter} in Insert or Visual mode` : modEnter;
+    const shortcut = "Shift+Enter";
     const run = (all: boolean) => {
         if (!enabled || busy || connectionBusy || (all ? !allAllowed : !currentAllowed)) return;
         const start = all ? 0 : selected ? selection.from : (part?.from ?? 0);

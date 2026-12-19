@@ -41,7 +41,7 @@ the keyboard rules below.
 | Tab | Accept the open suggestion if there is one; otherwise indent (selection → indent lines; caret → insert indentation). | EDITOR-11 |
 | Shift+Tab | Outdent. | EDITOR-11 |
 | Escape | 1st press: close suggestions if open; otherwise turn on **tab-focus mode** for 2 s (Tab/Shift+Tab move focus out) and **stop** the Escape from reaching the dialog. A 2nd Escape within 2 s is NOT stopped, so it closes the dialog. Any other key resets the count. | EDITOR-12 |
-| Mod+Enter | Run current (selection or statement at cursor). MUST take priority over any "insert blank line" binding. | EDITOR-13 |
+| Shift+Enter | Run current (selection or statement at cursor). MUST take priority over any "insert blank line" binding. | EDITOR-13 |
 | Mod+Shift+Enter | Run all. | EDITOR-13 |
 
 - **EDITOR-14** Escape-then-Tab exists because Tab indents. Without it keyboard users would be trapped in the field

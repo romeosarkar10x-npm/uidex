@@ -9,7 +9,7 @@ If omitted: No visual cue; Run statement still works the same.
 
 ## Purpose
 
-Shows which statement **Run statement / Mod+Enter** will send, before the user presses it.
+Shows which statement **Run statement / Shift+Enter** will send, before the user presses it.
 
 ## Behaviour
 

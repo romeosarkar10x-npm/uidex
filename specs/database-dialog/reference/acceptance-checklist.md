@@ -38,7 +38,7 @@ Default fixture: a database with `public.customers`, `public.orders`, a view, an
 | ✓ | Scenario | Module | Story |
 | --- | --- | --- | --- |
 | ☐ | Several statements on one line: only the statement at the caret is highlighted | highlight | [Several statements on one line] |
-| ☐ | Mod+Enter runs only the statement at the caret; a selection runs only the selection | running | — |
+| ☐ | Shift+Enter runs only the statement at the caret; a selection runs only the selection | running | — |
 | ☐ | Stop mid-run: `Stopped after …` and the aborted message | running | — |
 | ☐ | Format pretty-prints; Mod+Z undoes it; a parse error shows the message | format | — |
 | ☐ | Typed SQL comes back after closing and reopening | persistence | — |
