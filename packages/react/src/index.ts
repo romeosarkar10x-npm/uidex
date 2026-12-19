@@ -1,3 +1,4 @@
+export { Select, type SelectProps } from "./components/Select.js";
 export { ExplorerSettings } from "./components/ExplorerSettings.js";
 export {
     defaultExplorerSettings,

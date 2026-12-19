@@ -136,9 +136,11 @@ describe("DatabaseExplorer", () => {
                     .querySelector('[data-component="DatabaseExplorerView"]')
                     ?.getAttribute("data-uidex-theme"),
             ).toBe("dark");
-            fireEvent.change(screen.getByLabelText("Theme"), { target: { value: "light" } });
+            fireEvent.click(screen.getByLabelText("Theme"));
+            fireEvent.click(screen.getByRole("option", { name: "Light" }));
             expect(change).toHaveBeenCalledWith({ ...settings, theme: "light" });
-            fireEvent.change(screen.getByLabelText("SQL indentation"), { target: { value: "    " } });
+            fireEvent.click(screen.getByLabelText("SQL indentation"));
+            fireEvent.click(screen.getByRole("option", { name: "4 spaces" }));
             expect(change).toHaveBeenCalledWith({ ...settings, indentation: "    " });
             expect(storage.setItem).not.toHaveBeenCalled();
             root.unmount();
@@ -157,13 +159,13 @@ describe("DatabaseExplorer", () => {
         try {
             const first = render(<ExplorerSettings />);
             expect(screen.getByLabelText<HTMLInputElement>("Vim mode").checked).toBe(true);
-            expect(screen.getByLabelText<HTMLSelectElement>("Indentation").value).toBe("    ");
+            expect(screen.getByLabelText<HTMLButtonElement>("Indentation").value).toBe("    ");
             first.unmount();
             stored.set("uidex.explorer.settings.v1", JSON.stringify({ theme: "dark", rowHeight: -1, indentation: 42 }));
             const second = render(<ExplorerSettings />);
-            expect(screen.getByLabelText<HTMLSelectElement>("Theme").value).toBe("dark");
-            expect(screen.getByLabelText<HTMLSelectElement>("Row height").value).toBe("24");
-            expect(screen.getByLabelText<HTMLSelectElement>("Indentation").value).toBe("\t");
+            expect(screen.getByLabelText<HTMLButtonElement>("Theme").value).toBe("dark");
+            expect(screen.getByLabelText<HTMLButtonElement>("Row height").value).toBe("24");
+            expect(screen.getByLabelText<HTMLButtonElement>("Indentation").value).toBe("\t");
             second.unmount();
         } finally {
             vi.unstubAllGlobals();
@@ -205,7 +207,7 @@ describe("DatabaseExplorer", () => {
         const user = userEvent.setup();
         const root = render(<DatabaseExplorer client={f.client} initialSql="select 42;" />);
         const table = await screen.findByRole("button", { name: "Order Events" });
-        expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Schema" }).value).toBe("sales");
+        expect(screen.getByRole<HTMLButtonElement>("combobox", { name: "Schema" }).value).toBe("sales");
         const initialEditor = EditorView.findFromDOM(screen.getByRole("textbox"));
         if (!initialEditor) throw new Error("Missing SQL editor");
         initialEditor.dispatch({ selection: { anchor: 1, head: 6 } });
@@ -569,17 +571,19 @@ describe("DatabaseExplorer", () => {
         await screen.findByRole("button", { name: "Order Events" });
         fireEvent.click(screen.getByRole("button", { name: "Format all" }));
         const choice = screen.getByRole("combobox", { name: "Connection" });
-        await userEvent.selectOptions(choice, "2");
+        await userEvent.click(choice);
+        await userEvent.click(screen.getByRole("option", { name: "second · Read-only" }));
         await waitFor(() => {
-            expect((choice as HTMLSelectElement).value).toBe("2");
+            expect((choice as HTMLButtonElement).value).toBe("2");
         });
         expect(onSqlChange).toHaveBeenCalledWith("first", false, "SELECT 1");
         const editor = screen.getByRole("textbox", { name: "SQL to run against the database" });
         fireEvent.keyDown(editor, { key: "z", keyCode: 90, ctrlKey: true });
         expect(editor.textContent).toBe("select 1");
-        await userEvent.selectOptions(choice, "0");
+        await userEvent.click(choice);
+        await userEvent.click(screen.getByRole("option", { name: "first · Read-only" }));
         await waitFor(() => {
-            expect((choice as HTMLSelectElement).value).toBe("0");
+            expect((choice as HTMLButtonElement).value).toBe("0");
         });
         expect(screen.getByRole("textbox", { name: "SQL to run against the database" }).textContent).toBe("SELECT 1");
         root.unmount();
@@ -764,9 +768,10 @@ describe("DatabaseExplorer", () => {
         await waitFor(() => {
             expect(choice.hasAttribute("disabled")).toBe(false);
         });
-        fireEvent.change(choice, { target: { value: "1" } });
+        await userEvent.click(choice);
+        await userEvent.click(screen.getByRole("option", { name: "local · Read/write" }));
         await waitFor(() => {
-            expect((choice as HTMLSelectElement).value).toBe("1");
+            expect((choice as HTMLButtonElement).value).toBe("1");
         });
         f.failures.set("query.scriptResult", {
             kind: "database",

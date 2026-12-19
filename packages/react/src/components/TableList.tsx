@@ -1,3 +1,4 @@
+import { Select } from "./Select.js";
 import type { CatalogColumn } from "@uidex-kit/protocol";
 import { field, panelHeader } from "./styles.js";
 import { IconButton } from "./IconButton.js";
@@ -118,22 +119,18 @@ export function TableList({ explorer, onOpenTab }: { explorer: Explorer; onOpenT
             </div>
             <footer className="uidex:flex uidex:items-center uidex:gap-2 uidex:px-[10px] uidex:py-[5px] uidex:text-[12px] uidex:leading-[18px] uidex:text-muted uidex:[border-top:1px_solid_var(--uidex-paint-line)]">
                 {supportsSchemas && schemas.length > 0 && (
-                    <select
-                        aria-label="Schema"
-                        className="uidex:min-w-0 uidex:flex-1 uidex:h-[26px] uidex:rounded-none uidex:border uidex:border-line uidex:border-solid uidex:bg-surface uidex:text-ink uidex:[font:inherit] uidex:px-[4px]"
+                    <Select
+                        label="Schema"
+                        variant="compact"
+                        className="uidex:flex-1"
                         value={selected?.name ?? ""}
                         disabled={refreshing || schemas.length === 1}
-                        onChange={(event) => {
-                            setSchemaName(event.target.value);
-                        }}
-                    >
-                        {schemas.length > 1 && <option value="">All schemas</option>}
-                        {schemas.map(({ name }) => (
-                            <option key={name} value={name}>
-                                {name}
-                            </option>
-                        ))}
-                    </select>
+                        onChange={setSchemaName}
+                        options={[
+                            ...(schemas.length > 1 ? [{ value: "", label: "All schemas" }] : []),
+                            ...schemas.map(({ name }) => ({ value: name, label: name })),
+                        ]}
+                    />
                 )}
                 <span className="uidex:shrink-0">
                     {problem

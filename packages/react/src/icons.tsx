@@ -10,6 +10,7 @@ import {
     ChevronLeft,
     ChevronRight,
     ChevronDown,
+    Check,
     RefreshCw,
     PanelLeftClose,
     PanelLeftOpen,
@@ -42,6 +43,7 @@ export const CloseIcon = icon("CloseIcon", X);
 export const ChevronLeftIcon = icon("ChevronLeftIcon", ChevronLeft);
 export const ChevronRightIcon = icon("ChevronRightIcon", ChevronRight);
 export const ChevronDownIcon = icon("ChevronDownIcon", ChevronDown);
+export const CheckIcon = icon("CheckIcon", Check);
 export const RefreshIcon = icon("RefreshIcon", RefreshCw);
 export const PanelLeftCloseIcon = icon("PanelLeftCloseIcon", PanelLeftClose);
 export const PanelLeftOpenIcon = icon("PanelLeftOpenIcon", PanelLeftOpen);

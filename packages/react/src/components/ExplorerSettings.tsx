@@ -1,3 +1,4 @@
+import { Select } from "./Select.js";
 import { preventBrowserMenu } from "./preventBrowserMenu.js";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
@@ -12,7 +13,7 @@ import {
 } from "../settings.js";
 import { CloseIcon, SettingsIcon } from "../icons.js";
 import { IconButton } from "./IconButton.js";
-import { button, field, surface } from "./styles.js";
+import { button, surface } from "./styles.js";
 import { useOverlayScrollbars } from "./useOverlayScrollbars.js";
 
 function SettingsSection({ title, children }: { title: string; children: ReactNode }) {
@@ -43,22 +44,19 @@ export function ExplorerSettings(props: SettingsProps) {
         return (
             <label className={row}>
                 {label}
-                <select
-                    className={
-                        field + " uidex:w-[9rem] uidex:max-w-[55%] uidex:px-2 uidex:font-normal uidex:cursor-pointer"
-                    }
+                <Select
+                    label={label}
+                    className="uidex:w-[9rem] uidex:max-w-[55%]"
                     value={String(settings[name])}
-                    onChange={(event) => {
-                        const option = options[event.currentTarget.selectedIndex];
+                    options={options.map((value, index) => ({
+                        value: String(value),
+                        label: labels?.[index] ?? String(value) + " px",
+                    }))}
+                    onChange={(value) => {
+                        const option = options.find((item) => String(item) === value);
                         if (option !== undefined) set(name, option);
                     }}
-                >
-                    {options.map((value, index) => (
-                        <option key={String(value)} value={String(value)}>
-                            {labels?.[index] ?? String(value) + " px"}
-                        </option>
-                    ))}
-                </select>
+                />
             </label>
         );
     }

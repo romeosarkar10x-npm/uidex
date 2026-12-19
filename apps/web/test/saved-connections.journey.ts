@@ -119,12 +119,14 @@ test("saved connections support refresh, shared links, browser history and faile
     await queryIdentity(page, postgres.writer.user, "before switch");
     await button(page, "Settings").click();
     await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
-    await page.getByLabel("Theme").selectOption("dark");
+    await page.getByLabel("Theme").click();
+    await page.getByRole("option", { name: "Dark" }).click();
     await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
     await button(page, "Back").click();
     await expect(page.getByRole("gridcell", { name: "before switch", exact: true })).toBeVisible();
     await button(page, "Settings").click();
-    await page.getByLabel("Theme").selectOption("system");
+    await page.getByLabel("Theme").click();
+    await page.getByRole("option", { name: "System" }).click();
     await page.keyboard.press("Escape");
     await expect(button(page, "Settings")).toBeFocused();
     const writerUrl = page.url();

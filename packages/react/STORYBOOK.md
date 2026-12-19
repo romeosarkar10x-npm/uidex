@@ -28,6 +28,38 @@ The standalone `ResultGrid` accepts columns and rows without a client. See **Res
 Inspect `data-component` on any UIDEX component root to find its source. Shared icons are exported by
 `@uidex-kit/react/icons`.
 
+## Themed dropdowns
+
+`Select` is the controlled dropdown used for connections, schemas, settings, and SQL indentation.
+Give each option a unique string or number. The `onChange` callback receives that value directly.
+Use `variant="compact"` for tight rows or `variant="inline"` for borderless status controls.
+
+```tsx
+import { useState } from "react";
+import { Select } from "@uidex-kit/react";
+import "@uidex-kit/react/style.css";
+
+function SchemaPicker() {
+    const [schema, setSchema] = useState("sales");
+    return (
+        <div data-component="SchemaPicker" data-uidex-theme="dark">
+            <Select
+                label="Schema"
+                value={schema}
+                options={[
+                    { value: "sales", label: "Sales" },
+                    { value: "analytics", label: "Analytics" },
+                ]}
+                onChange={setSchema}
+            />
+        </div>
+    );
+}
+```
+
+The menu inherits the nearest themed container's surface, text, border, hover, selection, and accent colors.
+Type a prefix to find an option, use the arrow keys to navigate, and press Enter to select or Escape to cancel.
+
 ## Explorer settings
 
 The connection bar gear opens settings by default. Set `showSettingsButton={false}` when providing another entry point. An uncontrolled `<ExplorerSettings />` shares browser preferences with uncontrolled explorers on the same origin. These preferences contain no SQL or connection details.

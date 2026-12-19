@@ -1,6 +1,7 @@
+import { Select } from "./Select.js";
 import { preventBrowserMenu } from "./preventBrowserMenu.js";
 import { ExplorerSettingsButton } from "./ExplorerSettings.js";
-import { field, surface } from "./styles.js";
+import { surface } from "./styles.js";
 import { useStore } from "zustand";
 import { DatabaseIcon } from "../icons.js";
 import type { Explorer } from "../store.js";
@@ -36,32 +37,29 @@ export function ConnectionBar({
             {!inline && <DatabaseIcon aria-hidden="true" />}
             <label className="uidex:flex uidex:items-center uidex:gap-[10px] uidex:flex-wrap uidex:min-w-0 uidex:font-semibold">
                 <span className={inline ? "uidex:sr-only" : "uidex:@max-[480px]:sr-only"}>Connection</span>
-                <select
-                    className={`${field} uidex:px-[8px] uidex:py-[4px] uidex:max-w-full`}
+                <Select
+                    label="Connection"
+                    className="uidex:max-w-full"
                     value={choice}
                     disabled={connecting || disconnected || busy || !options.length}
-                    onChange={(e) => {
-                        const selected = options[Number(e.target.value)];
+                    placeholder={
+                        connecting
+                            ? "Connecting…"
+                            : disconnected
+                              ? "Disconnected"
+                              : options.length
+                                ? "Choose a connection"
+                                : "No profiles available"
+                    }
+                    options={options.map((o, value) => ({
+                        value,
+                        label: (profileLabel ?? o.profile) + " · " + mode(o.mode),
+                    }))}
+                    onChange={(index) => {
+                        const selected = options[index];
                         if (selected) void explorer.connect(selected.profile, selected.mode);
                     }}
-                >
-                    {choice < 0 && (
-                        <option value={-1}>
-                            {connecting
-                                ? "Connecting…"
-                                : disconnected
-                                  ? "Disconnected"
-                                  : options.length
-                                    ? "Choose a connection"
-                                    : "No profiles available"}
-                        </option>
-                    )}
-                    {options.map((o, i) => (
-                        <option key={i} value={i}>
-                            {profileLabel ?? o.profile} · {mode(o.mode)}
-                        </option>
-                    ))}
-                </select>
+                />
             </label>
             {showSettingsButton && <ExplorerSettingsButton />}
         </div>

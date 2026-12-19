@@ -1,5 +1,3 @@
-import { indentUnit } from "@codemirror/language";
-import { indentOptions, type ExplorerPreferences } from "../settings.js";
 import { countColumn } from "@codemirror/state";
 import { EditorView, showPanel, type ViewUpdate } from "@codemirror/view";
 
@@ -10,22 +8,14 @@ export const textMode = showPanel.of(() => {
     return { dom };
 });
 
-function cursorPosition(view: EditorView, setIndent: (unit: ExplorerPreferences["indentation"]) => void) {
+function cursorPosition(view: EditorView, setHost: (node: HTMLElement | null) => void) {
     const dom = document.createElement("div");
     dom.className = "uidex-editor-status";
     const selected = document.createElement("span");
     selected.className = "uidex-selection-count";
     const position = document.createElement("span");
     position.className = "uidex-editor-position";
-    const indent = document.createElement("select");
-    indent.setAttribute("aria-label", "SQL indentation");
-    indent.className =
-        "uidex:rounded-none uidex:cursor-pointer uidex:border-0 uidex:bg-transparent uidex:hover:bg-line uidex:[font:inherit] uidex:text-inherit uidex:p-0";
-    for (const { label, unit } of indentOptions) indent.add(new Option(label, unit));
-    indent.onchange = () => {
-        const option = indentOptions[indent.selectedIndex];
-        if (option) setIndent(option.unit);
-    };
+    const indent = document.createElement("span");
     dom.append(selected, indent, position);
     position.dataset.uidexTip =
         "Line and display column. A caret after the last character occupies one additional column.";
@@ -44,13 +34,16 @@ function cursorPosition(view: EditorView, setIndent: (unit: ExplorerPreferences[
         selected.textContent = count ? String(count) + " selected" : "";
         position.textContent = `Ln ${String(line.number)}/${String(doc.lines)}  Col ${String(column)}/${String(width)}`;
     }
-    indent.value = view.state.facet(indentUnit);
     render();
     return {
         dom,
+        mount() {
+            setHost(indent);
+        },
+        destroy() {
+            setHost(null);
+        },
         update(update: ViewUpdate) {
-            if (update.state.facet(indentUnit) !== update.startState.facet(indentUnit))
-                indent.value = update.state.facet(indentUnit);
             if (update.selectionSet || update.docChanged) render();
         },
     };
@@ -78,7 +71,7 @@ const statusTheme = EditorView.theme({
     },
 });
 
-export const editorStatus = (setIndent: (unit: ExplorerPreferences["indentation"]) => void) => [
-    showPanel.of((view) => cursorPosition(view, setIndent)),
+export const editorStatus = (setHost: (node: HTMLElement | null) => void) => [
+    showPanel.of((view) => cursorPosition(view, setHost)),
     statusTheme,
 ];

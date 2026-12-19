@@ -1,5 +1,7 @@
+import { createPortal } from "react-dom";
+import { Select } from "./Select.js";
 import { preventBrowserMenu } from "./preventBrowserMenu.js";
-import { useExplorerSettings, explorerStyle, useExplorerTheme } from "../settings.js";
+import { indentOptions, useExplorerSettings, explorerStyle, useExplorerTheme } from "../settings.js";
 import { useOverlayScrollbars } from "./useOverlayScrollbars.js";
 import { Tooltip } from "./Tooltip.js";
 import { ResultToolbarSlot } from "./resultToolbarSlot.js";
@@ -61,6 +63,8 @@ function ProfileEditor({ explorer, cache, tab }: { explorer: Explorer; cache: Ed
     const busy = ["executing", "fetching", "stopping"].includes(phase);
     const {
         vimEnabled,
+        indentHost,
+        preferences,
         instructions,
         container,
         view,
@@ -135,6 +139,19 @@ function ProfileEditor({ explorer, cache, tab }: { explorer: Explorer; cache: Ed
                 className="uidex:data-disabled:opacity-60 uidex:data-disabled:cursor-not-allowed uidex:data-disabled:[&_.cm-content]:cursor-not-allowed uidex:[contain:size] uidex:min-h-[3rem] uidex:flex-1 uidex:overflow-hidden uidex:bg-editor"
                 ref={container}
             />
+            {indentHost &&
+                createPortal(
+                    <Select
+                        label="SQL indentation"
+                        variant="inline"
+                        value={preferences.settings.indentation}
+                        options={indentOptions.map(({ label, unit }) => ({ label, value: unit }))}
+                        onChange={(indentation) => {
+                            preferences.onSettingsChange({ ...preferences.settings, indentation });
+                        }}
+                    />,
+                    indentHost,
+                )}
             {menu && view.current && (
                 <SqlEditorMenu
                     point={menu}

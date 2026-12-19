@@ -48,16 +48,8 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
         lineNumbers: numbers,
         fontSize,
     } = preferences.settings;
-    const latest = useRef(preferences);
-    latest.current = preferences;
-    const status = useMemo(
-        () =>
-            editorStatus((indentation) => {
-                const { settings, onSettingsChange } = latest.current;
-                onSettingsChange({ ...settings, indentation });
-            }),
-        [],
-    );
+    const [indentHost, setIndentHost] = useState<HTMLElement | null>(null);
+    const status = useMemo(() => editorStatus(setIndentHost), []);
     const [formatProblem, setFormatProblem] = useState(false);
     const instructions = useId();
     const container = useRef<HTMLDivElement>(null);
@@ -366,6 +358,8 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
     }
     return {
         vimEnabled,
+        indentHost,
+        preferences,
         instructions,
         container,
         view,

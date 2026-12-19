@@ -15,7 +15,7 @@ test("executes over isolated IPC and releases an in-flight query when the window
         });
         try {
             const page = await app.firstWindow();
-            await expect(page.getByRole("combobox", { name: "Connection" })).toHaveValue("0");
+            await expect(page.getByRole("combobox", { name: "Connection" })).toHaveAttribute("value", "0");
             expect(
                 await page.evaluate(() => ({
                     node: typeof process,
