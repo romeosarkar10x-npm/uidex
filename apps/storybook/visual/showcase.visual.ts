@@ -877,8 +877,13 @@ test("dragging the sidebar past its minimum closes it and remembers its width", 
     await expect(handle).toHaveAttribute("aria-valuenow", "200");
     await page.mouse.move(box.x - 190, box.y + 10);
     await page.mouse.up();
-    await page.getByRole("button", { name: "Show tables" }).click();
+    const bar = page.locator('[data-component="SqlTabBar"]');
+    const show = bar.getByRole("button", { name: "Show tables" });
+    await show.click();
     await expect(handle).toHaveAttribute("aria-valuenow", width ?? "");
+    await bar.getByRole("button", { name: "Hide tables" }).click();
+    await expect(handle).toBeHidden();
+    await expect(show).toBeFocused();
 });
 
 test("table columns slide in and out unless reduced motion is requested", async ({ page }, info) => {

@@ -1,17 +1,24 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { type Ref, useLayoutEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
-import { CloseIcon, PlusIcon } from "../icons.js";
+import { CloseIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon } from "../icons.js";
 import { tabLabel, type Explorer } from "../store.js";
 import { ActionMenu, type MenuPoint } from "./ActionMenu.js";
-import { field, tableAction } from "./styles.js";
+import { button, field, tableAction } from "./styles.js";
+
+export interface SidebarToggleProps {
+    visible: boolean;
+    floating: boolean;
+    toggleRef: Ref<HTMLButtonElement>;
+    onToggle: () => void;
+}
 
 export function SqlTabBar({
     explorer,
-    sidebarDocked,
+    sidebar,
     prefix,
 }: {
     explorer: Explorer;
-    sidebarDocked: boolean;
+    sidebar: SidebarToggleProps;
     prefix: string;
 }) {
     const tabs = useStore(explorer.store, (s) => s.tabs);
@@ -51,9 +58,23 @@ export function SqlTabBar({
     return (
         <header
             data-component="SqlTabBar"
-            className={`uidex:flex uidex:h-[54px] uidex:flex-none uidex:items-center uidex:bg-soft uidex:[border-bottom:1px_solid_var(--uidex-color-line)] ${sidebarDocked ? "" : "uidex:pl-[52px]"}`}
+            className="uidex:flex uidex:h-[54px] uidex:flex-none uidex:items-center uidex:bg-soft uidex:[border-bottom:1px_solid_var(--uidex-color-line)]"
         >
+            <button
+                type="button"
+                ref={sidebar.toggleRef}
+                className={`${button} uidex:relative uidex:z-4 uidex:flex-none uidex:ml-[10px] uidex:mr-[4px]`}
+                aria-expanded={sidebar.visible}
+                aria-label={sidebar.visible ? "Hide tables" : "Show tables"}
+                data-uidex-tip={sidebar.visible ? "Hide tables" : "Show tables"}
+                onClick={sidebar.onToggle}
+            >
+                {sidebar.visible ? <PanelLeftCloseIcon /> : <PanelLeftOpenIcon />}
+            </button>
             <div
+                ref={(node) => {
+                    if (node) node.inert = sidebar.floating;
+                }}
                 role="tablist"
                 aria-label="Workspace tabs"
                 className="uidex:flex uidex:h-full uidex:min-w-0 uidex:items-stretch uidex:overflow-x-auto"
@@ -156,7 +177,7 @@ export function SqlTabBar({
             <button
                 type="button"
                 className={tableAction}
-                disabled={connecting}
+                disabled={connecting || sidebar.floating}
                 aria-label="New SQL tab"
                 data-uidex-tip="New SQL tab"
                 onClick={add}

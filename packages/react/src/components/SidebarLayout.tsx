@@ -1,8 +1,6 @@
-import { button } from "./styles.js";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
 import type { Explorer } from "../store.js";
-import { PanelLeftCloseIcon, PanelLeftOpenIcon } from "../icons.js";
 import { SqlWorkspace } from "./SqlWorkspace.js";
 import { TableList } from "./TableList.js";
 export interface SidebarState {
@@ -76,23 +74,6 @@ export function SidebarLayout({
                 }
             }}
         >
-            <button
-                type="button"
-                ref={toggle}
-                className={`${button} uidex:absolute uidex:z-4 uidex:top-[10px] uidex:left-[10px]`}
-                aria-expanded={visible}
-                data-uidex-tip={visible ? "Hide tables" : "Show tables"}
-                aria-label={visible ? "Hide tables" : "Show tables"}
-                onClick={() => {
-                    if (narrow) float(!floating);
-                    else {
-                        setOpen(!open);
-                        onSidebarChange?.({ open: !open, width });
-                    }
-                }}
-            >
-                {visible ? <PanelLeftCloseIcon /> : <PanelLeftOpenIcon />}
-            </button>
             {floating && (
                 <button
                     type="button"
@@ -193,7 +174,21 @@ export function SidebarLayout({
                     onLostPointerCapture={endDrag}
                 />
             </div>
-            <SqlWorkspace explorer={explorer} sidebarDocked={visible && !narrow} sidebarFloating={floating}>
+            <SqlWorkspace
+                explorer={explorer}
+                sidebar={{
+                    visible,
+                    floating,
+                    toggleRef: toggle,
+                    onToggle: () => {
+                        if (narrow) float(!floating);
+                        else {
+                            setOpen(!open);
+                            onSidebarChange?.({ open: !open, width });
+                        }
+                    },
+                }}
+            >
                 {children}
             </SqlWorkspace>
         </div>

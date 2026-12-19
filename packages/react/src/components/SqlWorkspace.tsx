@@ -3,34 +3,30 @@ import { useId, useRef, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
 import type { Explorer } from "../store.js";
 import { DataTab } from "./DataTab.js";
-import { SqlTabBar } from "./SqlTabBar.js";
+import { SqlTabBar, type SidebarToggleProps } from "./SqlTabBar.js";
 import { Results } from "./Results.js";
 import { SqlEditor } from "./SqlEditor.js";
 
 interface SqlWorkspaceProps {
     explorer: Explorer;
-    sidebarDocked: boolean;
-    sidebarFloating: boolean;
+    sidebar: SidebarToggleProps;
     children?: ReactNode;
 }
 
-export function SqlWorkspace({ explorer, sidebarDocked, sidebarFloating, children }: SqlWorkspaceProps) {
+export function SqlWorkspace({ explorer, sidebar, children }: SqlWorkspaceProps) {
     const active = useStore(explorer.store, (s) => s.activeTab);
     const isData = useStore(explorer.store, (s) => s.dataTabs.has(s.activeTab));
     const profile = useStore(explorer.store, (s) => s.profile);
     const [element, attach] = useState<HTMLDivElement | null>(null);
     const prefix = useId();
     return (
-        <div
-            data-component="SqlWorkspace"
-            className="uidex:flex uidex:min-w-0 uidex:flex-col uidex:flex-1"
-            ref={(node) => {
-                if (node) node.inert = sidebarFloating;
-            }}
-        >
-            <SqlTabBar key={profile} explorer={explorer} sidebarDocked={sidebarDocked} prefix={prefix} />
+        <div data-component="SqlWorkspace" className="uidex:flex uidex:min-w-0 uidex:flex-col uidex:flex-1">
+            <SqlTabBar key={profile} explorer={explorer} sidebar={sidebar} prefix={prefix} />
             <section
                 id={prefix + "-panel"}
+                ref={(node) => {
+                    if (node) node.inert = sidebar.floating;
+                }}
                 role="tabpanel"
                 aria-labelledby={prefix + "-tab-" + String(active)}
                 className="uidex:flex-1 uidex:min-h-0 uidex:overflow-auto uidex:[container-type:size]"

@@ -51,7 +51,7 @@ export function TableList({ explorer, onOpenTab }: { explorer: Explorer; onOpenT
             data-component="TableList"
             aria-label={mixed ? "Database objects" : "The database's tables"}
         >
-            <header className={`${panelHeader} uidex:pl-[52px]`}>
+            <header className={`${panelHeader} uidex:@max-[768px]:pl-[52px]`}>
                 {count > 0 ? (
                     <input
                         className={`${field} uidex:w-full uidex:min-w-0 uidex:p-[5px]`}
