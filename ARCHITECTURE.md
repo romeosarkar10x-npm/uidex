@@ -47,7 +47,13 @@ A database can expose a catalog without supporting schemas. The [sidebar](packag
 
 The selector controls browsing. SQL qualification uses the object's own metadata. When adding a driver, also check the SQL dialect assumptions in identifier quoting, completion, formatting, and generated scripts.
 
-## SQL tab recovery
+## Workspace persistence
+
+Open SQL and Data tabs share the profile’s ordered tab list. Data tabs store the table, optional schema, and tab metadata only. The [store](packages/react/src/store.ts) rebuilds the quoted SELECT from those identifiers and binds the tab to the current connection when opened. [DataTab](packages/react/src/components/DataTab.tsx) fetches fresh rows on first activation if the connection supports execution. Reloading alone runs no queries against the saved tables.
+
+When the saved selection is a Data tab, the workspace starts on the last SQL tab in the list. With only Data tabs left, activate the selected tab or choose **Load data** to fetch its rows.
+
+### SQL tab recovery
 
 The [React store](packages/react/src/store.ts) keeps the 20 most recently closed SQL tabs per profile for up to 24 hours. Reopening restores the draft and title in a fresh editor without executing SQL. Data views, results, and query handles stay out of history.
 

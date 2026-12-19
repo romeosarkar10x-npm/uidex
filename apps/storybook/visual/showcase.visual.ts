@@ -417,6 +417,26 @@ test.describe("touch SQL tabs", () => {
         await expect(page.getByRole("tab", { name: "Untitled 1" })).toHaveAttribute("aria-selected", "true");
     });
 });
+test("Data tabs survive reload and load rows on activation", async ({ page }, info) => {
+    await openStory(page, "modal--persistent-sql");
+    if (info.project.name === "narrow") await page.getByRole("button", { name: "Show tables" }).click();
+    await page.getByRole("button", { name: "customers", exact: true }).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Browse data" }).click();
+    await expect(page.getByRole("grid")).toBeVisible();
+    await page.reload();
+    const data = page.getByRole("tab", { name: '"sales"."customers" Data' });
+    await expect(data).toHaveAttribute("aria-selected", "false");
+    await expect(page.getByRole("grid")).toHaveCount(0);
+    await data.click();
+    await expect(page.getByRole("grid")).toBeVisible();
+    await page.getByRole("button", { name: "Close Untitled 1" }).click();
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Load data" })).toBeVisible();
+    await expect(page.getByRole("grid")).toHaveCount(0);
+    await data.press("Enter");
+    await expect(page.getByRole("grid")).toBeVisible();
+});
+
 test("modal opens, closes and reopens", async ({ page }) => {
     await openStory(page, "modal--workbench");
     await expect(page.getByRole("dialog")).toBeVisible();

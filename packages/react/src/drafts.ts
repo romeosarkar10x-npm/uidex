@@ -9,12 +9,19 @@ interface TabDraft {
     sql: string;
     name?: string;
 }
+interface DataDraft {
+    id: number;
+    table: string;
+    schema?: string;
+    name?: string;
+    duplicate?: boolean;
+}
 export interface ClosedTab extends TabDraft {
     closedAt: number;
 }
 export interface TabDrafts {
     activeTab: number;
-    tabs: TabDraft[];
+    tabs: (TabDraft | DataDraft)[];
     closed?: ClosedTab[];
 }
 export const historyLifetime = 24 * 60 * 60 * 1000;
@@ -24,17 +31,23 @@ export function recentTabs(closed: ClosedTab[]) {
 }
 
 type SavedDraft = string | TabDrafts;
-function isDraft(tab: unknown): tab is TabDraft {
+function isDraft(tab: unknown): tab is TabDraft | DataDraft {
+    if (
+        !tab ||
+        typeof tab !== "object" ||
+        !("id" in tab) ||
+        typeof tab.id !== "number" ||
+        !Number.isSafeInteger(tab.id) ||
+        ("name" in tab && typeof tab.name !== "string")
+    )
+        return false;
+    if ("sql" in tab) return tab.id > 0 && typeof tab.sql === "string" && !("table" in tab);
     return (
-        !!tab &&
-        typeof tab === "object" &&
-        "id" in tab &&
-        typeof tab.id === "number" &&
-        Number.isSafeInteger(tab.id) &&
-        tab.id > 0 &&
-        "sql" in tab &&
-        typeof tab.sql === "string" &&
-        (!("name" in tab) || typeof tab.name === "string")
+        tab.id < 0 &&
+        "table" in tab &&
+        typeof tab.table === "string" &&
+        (!("schema" in tab) || typeof tab.schema === "string") &&
+        (!("duplicate" in tab) || typeof tab.duplicate === "boolean")
     );
 }
 function parseDrafts(value: unknown): TabDrafts | undefined {
@@ -48,7 +61,7 @@ function parseDrafts(value: unknown): TabDrafts | undefined {
     )
         return;
     const ids = new Set<number>();
-    const valid = (tab: unknown): tab is TabDraft => {
+    const valid = (tab: unknown): tab is TabDraft | DataDraft => {
         if (!isDraft(tab) || ids.has(tab.id)) return false;
         ids.add(tab.id);
         return true;
@@ -57,7 +70,8 @@ function parseDrafts(value: unknown): TabDrafts | undefined {
     const closed =
         "closed" in value && Array.isArray(value.closed)
             ? value.closed.filter(
-                  (t: unknown): t is ClosedTab => valid(t) && "closedAt" in t && typeof t.closedAt === "number",
+                  (t: unknown): t is ClosedTab =>
+                      valid(t) && "sql" in t && "closedAt" in t && typeof t.closedAt === "number",
               )
             : [];
     return { activeTab: value.activeTab, tabs: value.tabs, closed };
@@ -121,9 +135,9 @@ export function createDrafts(initialSql: string, options: DraftOptions) {
         flush,
         load(profile: string) {
             const saved = memory.get(profile) ?? read().get(profile);
-            return typeof saved === "string"
-                ? saved
-                : (saved?.tabs.find((t) => t.id === saved.activeTab)?.sql ?? initialSql);
+            if (typeof saved === "string") return saved;
+            const tab = saved?.tabs.find((t) => t.id === saved.activeTab);
+            return tab && "sql" in tab ? tab.sql : initialSql;
         },
         loadTabs(profile: string): TabDrafts {
             const saved = memory.get(profile) ?? read().get(profile);

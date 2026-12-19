@@ -26,12 +26,30 @@ interface Page {
     data: QueryPage;
 }
 interface DataView {
-    connectionId: Connection["connectionId"];
+    connectionId: Connection["connectionId"] | null;
     schema: string | undefined;
     table: string;
+    duplicate: boolean;
     sql: string;
     label: string;
     scroll: { top: number; left: number };
+}
+function dataView(
+    relation: Pick<CatalogColumn, "schema" | "table">,
+    id: number,
+    duplicate: boolean,
+    connectionId: DataView["connectionId"],
+): DataView {
+    const { qualified, select } = relationSelect(relation);
+    return {
+        connectionId,
+        schema: relation.schema,
+        table: relation.table,
+        duplicate,
+        sql: select,
+        label: qualified + " Data" + (duplicate ? " (" + String(1 - id) + ")" : ""),
+        scroll: { top: 0, left: 0 },
+    };
 }
 interface State {
     dataTabs: ReadonlyMap<number, DataView>;
@@ -152,7 +170,16 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
         dataTabs = get().dataTabs,
         closed = get().closed,
     ) {
-        if (tab === get().activeTab || !tabs.includes(tab)) return;
+        if (!tabs.includes(tab)) return;
+        const view = dataTabs.get(tab);
+        const connection = get().connection;
+        if (view && view.connectionId === null && connection?.capabilities.execute) {
+            dataTabs = new Map(dataTabs).set(tab, { ...view, connectionId: connection.connectionId });
+        }
+        if (tab === get().activeTab) {
+            if (dataTabs !== get().dataTabs) set({ dataTabs });
+            return;
+        }
         drafts.flush();
         background.set(get().activeTab, query(get().activeTab));
         const target = backgroundQuery(tab);
@@ -173,18 +200,14 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
         if (!connection?.capabilities.execute) return;
         const { schema, table } = relation;
         const { connectionId } = connection;
-        const match = Array.from(dataTabs).find(
-            ([, view]) => view.connectionId === connectionId && view.schema === schema && view.table === table,
-        );
+        const match = Array.from(dataTabs).find(([, view]) => view.schema === schema && view.table === table);
         if (match && !another) {
             selectTab(match[0]);
             return match[0];
         }
         const tab = nextDataTab--;
-        const { qualified, select } = relationSelect(relation);
-        const label = qualified + " Data" + (match ? " (" + String(1 - tab) + ")" : "");
         const views = new Map(dataTabs);
-        views.set(tab, { connectionId, schema, table, sql: select, label, scroll: { top: 0, left: 0 } });
+        views.set(tab, dataView(relation, tab, !!match, connectionId));
         background.set(tab, freshQuery(""));
         activateTab(tab, [...tabs, tab], get().tabNames, views);
         return tab;
@@ -265,12 +288,21 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
     }
     function snapshot(): TabDrafts {
         const { activeTab, tabs, dataTabs, closed } = get();
-        const sqlTabs = tabs.filter((id) => !dataTabs.has(id));
-        const selected = sqlTabs.includes(activeTab) ? activeTab : (sqlTabs.at(-1) ?? nextTab);
         return {
-            activeTab: selected,
+            activeTab,
             closed: recentTabs(closed),
-            tabs: sqlTabs.length ? sqlTabs.map(draftFor) : [{ id: selected, sql: "" }],
+            tabs: tabs.map((id) => {
+                const view = dataTabs.get(id);
+                if (!view) return draftFor(id);
+                const name = get().tabNames.get(id);
+                return {
+                    id,
+                    table: view.table,
+                    ...(view.schema !== undefined && { schema: view.schema }),
+                    ...(view.duplicate && { duplicate: true }),
+                    ...(name && { name }),
+                };
+            }),
         };
     }
 
@@ -322,17 +354,29 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
         stored = null;
         const saved = sameProfile ? snapshot() : drafts.loadTabs(profile);
         background.clear();
-        for (const { id, sql } of saved.tabs) background.set(id, freshQuery(sql));
+        const dataTabs = new Map<number, DataView>();
+        nextDataTab = -1;
+        for (const tab of saved.tabs) {
+            if ("table" in tab) {
+                dataTabs.set(tab.id, dataView(tab, tab.id, !!tab.duplicate, null));
+                nextDataTab = Math.min(nextDataTab, tab.id - 1);
+            }
+            background.set(tab.id, freshQuery("sql" in tab ? tab.sql : ""));
+        }
         nextTab = [...saved.tabs, ...(saved.closed ?? [])].reduce((max, t) => Math.max(max, t.id + 1), 2);
-        const current = backgroundQuery(saved.activeTab);
-        background.delete(saved.activeTab);
+        // Restoring a workspace must never run a query by itself.
+        const activeTab = dataTabs.has(saved.activeTab)
+            ? (saved.tabs.filter((t) => "sql" in t).at(-1)?.id ?? saved.activeTab)
+            : saved.activeTab;
+        const current = backgroundQuery(activeTab);
+        background.delete(activeTab);
         set({
             ...current,
-            activeTab: saved.activeTab,
+            activeTab,
             closed: saved.closed ?? [],
             tabNames: new Map(saved.tabs.flatMap(({ id, name }) => (name ? [[id, name]] : []))),
             tabs: saved.tabs.map((t) => t.id),
-            dataTabs: new Map(),
+            dataTabs,
             runningTab: null,
             profile,
             connecting: true,

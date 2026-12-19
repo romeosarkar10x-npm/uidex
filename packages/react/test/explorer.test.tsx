@@ -183,6 +183,58 @@ describe("DatabaseExplorer", () => {
         f.client.dispose();
     });
 
+    it("restores mixed tabs by profile and fetches only the Data tab the user selects", async () => {
+        let stored = "";
+        vi.stubGlobal("localStorage", {
+            getItem: () => stored || null,
+            setItem: (_key: string, value: string) => {
+                stored = value;
+            },
+        });
+        const first = fixture();
+        const second = fixture();
+        try {
+            const e = createExplorer(first.client, "select 42", { draftStorageKey: "mixed" });
+            const stop = e.start();
+            await waitFor(() => {
+                expect(e.store.getState().catalog).toHaveLength(1);
+            });
+            const table = { schema: "sales", table: "Order Events" };
+            const id = e.browseData(table);
+            if (id === undefined) throw new Error("Missing Data tab");
+            e.renameTab(id, "Orders");
+            e.addTab("select 43");
+            e.browseData(table, true);
+            stop();
+            expect(stored).not.toMatch(/connectionId|SELECT \*|scroll|pages/);
+            render(<DatabaseExplorer client={second.client} draftStorageKey="mixed" />);
+            await screen.findByRole("button", { name: "Order Events" });
+            const executions = () => second.calls.filter((c) => c.method === "query.execute");
+            expect(executions()).toHaveLength(0);
+            expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
+                "Untitled 1",
+                "Orders",
+                "Untitled 2",
+                '"sales"."Order Events" Data (3)',
+            ]);
+            expect(screen.getByRole("textbox").textContent).toBe("select 43");
+            fireEvent.click(screen.getByRole("tab", { name: "Orders" }));
+            await screen.findByRole("grid");
+            expect(executions()).toHaveLength(1);
+            expect(executions()[0]?.params).toMatchObject({ sql: 'SELECT * FROM "sales"."Order Events" LIMIT 2000;' });
+            fireEvent.click(screen.getByRole("tab", { name: "Untitled 1" }));
+            fireEvent.contextMenu(screen.getByRole("button", { name: "Order Events" }));
+            fireEvent.click(screen.getByRole("menuitem", { name: "Browse data" }));
+            expect(screen.getByRole("tab", { name: "Orders", selected: true })).toBeTruthy();
+            expect(executions()).toHaveLength(1);
+        } finally {
+            cleanup();
+            first.client.dispose();
+            second.client.dispose();
+            vi.unstubAllGlobals();
+        }
+    });
+
     it("limits recovery to 20 SQL drafts per profile and expires them after a day", async () => {
         const f = fixture(["local", "other"]);
         const { e, cleanup: stop } = await started(f);
