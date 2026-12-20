@@ -1,2 +1,2 @@
-// Keep the OPFS layout and worker group separate from older AHP tabs.
-export const databaseId = "uidex-switchyard-v2";
+// Isolate the empty AHP database and its worker from both previous storage layouts.
+export const databaseId = "uidex-switchyard-empty-ahp";
