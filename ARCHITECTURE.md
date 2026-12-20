@@ -74,6 +74,10 @@ The [React store](packages/react/src/store.ts) keeps the 20 most recently closed
 
 [Draft storage](packages/react/src/drafts.ts) keeps history in memory unless the host supplies a `draftStorageKey`, which enables browser local storage alongside open drafts. SQL text may contain sensitive data. Expired entries are excluded on load and reopen, removed by a timer for the active profile, and pruned from storage on explorer startup.
 
+## GitHub Pages
+
+The [docs app](apps/docs/README.md) owns the static site root. React Router keeps guide routes in the hash so refreshes work under a GitHub project path. The Pages build writes the guide first, then adds the workspace, PGlite, record shop and Storybook as sibling directories in `apps/docs/dist`. Each app links back to the guide in its Pages build. The docs app redirects legacy `?connection=` links to the workspace, which keeps the backend preference scoped to the original project path.
+
 ## Where to make a change
 
 - **Database behavior** belongs in the driver. For example, [catalog.ts](packages/postgres-common/src/catalog.ts) determines which PostgreSQL objects are visible to the connected role.

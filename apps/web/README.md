@@ -30,7 +30,7 @@ UIDEX_PORT=8790 UIDEX_DATA_DIR="$HOME/.uidex-dev" pnpm web
 
 ## GitHub Pages frontend
 
-In the repository’s **Settings → Pages**, select **GitHub Actions** as the source. The **CI** workflow deploys on pushes to `main`. Choose **Actions → CI → Run workflow** for a manual Pages deployment. The workspace opens at the site root. Its header links to Storybook at `./storybook/`, the [Side B Records demo](../record-shop/README.md) at `./record-shop/`, and [PGlite SQL Explorer](../pglite/README.md) at `./pglite/`. All three work without a backend. Run `pnpm build:pages` to build the same static site locally in `apps/web/dist/pages`.
+In the repository’s **Settings → Pages**, select **GitHub Actions** as the source. The **CI** workflow deploys on pushes to `main`. Choose **Actions → CI → Run workflow** for a manual Pages deployment. The [UIDEX field guide](../docs/README.md) opens at the site root. Select **PostgreSQL workspace** to open `./workspace/`. Existing links with a `connection` query parameter redirect there automatically.
 
 On the backend machine, build the server dependencies and start the API. Replace the example origin with the frontend’s exact origin. A project site such as `https://example.github.io/uidex_kit/` has the origin `https://example.github.io`. Every project under that origin shares the browser permission.
 
@@ -41,4 +41,4 @@ UIDEX_API_ONLY=1 UIDEX_ALLOWED_ORIGINS=https://example.github.io pnpm --filter @
 
 `UIDEX_ALLOWED_ORIGINS` accepts comma-separated HTTPS origins or HTTP loopback origins. The host checks these origins for both HTTP and WebSocket requests. The default listener stays on loopback. For a remote backend, use an HTTPS address reachable from the browser and forward `/api/*` and the WebSocket upgrade on `/rpc` to the local Node port. Configure the proxy to send the upstream `Host` (for example `127.0.0.1:8788`) and preserve the browser’s `Origin`. The host has no user login. Restrict remote access to trusted users through a private network such as a VPN. CORS controls browser access and does not authenticate clients.
 
-Open the Pages site and enter the **Backend URL**, such as `https://api.example.com`. The browser remembers the address for that frontend and uses it for HTTP and WebSocket requests. Change it under **Connections → Backend settings**. A shared connection link requires the recipient to use the same backend. With the bundled `pnpm web` setup, the frontend defaults to its own origin.
+Open the hosted workspace and enter the **Backend URL**, such as `https://api.example.com`. The browser remembers the address for that frontend and uses it for HTTP and WebSocket requests. Change it under **Connections → Backend settings**. A shared connection link requires the recipient to use the same backend. With the bundled `pnpm web` setup, the frontend defaults to its own origin.

@@ -290,7 +290,7 @@ test("a Pages project site runs SQL through a separately configured backend", as
     const site = await preview({
         configFile: false,
         base: "/uidex_kit/",
-        build: { outDir: "dist/pages" },
+        build: { outDir: "../docs/dist" },
         preview: { host: "127.0.0.1", port: 0 },
     });
     try {
@@ -299,11 +299,12 @@ test("a Pages project site runs SQL through a separately configured backend", as
         const frontend = "http://127.0.0.1:" + String(address.port);
         const backend = await startHost({ UIDEX_API_ONLY: "1", UIDEX_ALLOWED_ORIGINS: frontend });
         expect((await request.get(backend)).status()).toBe(404);
-        await page.goto(frontend + "/uidex_kit/");
+        await page.goto(frontend + "/uidex_kit/workspace/");
         const demos = page.getByRole("navigation", { name: "Demos" });
-        await expect(demos.getByRole("link", { name: "Storybook" })).toHaveAttribute("href", "./storybook/");
-        await expect(demos.getByRole("link", { name: "Record shop" })).toHaveAttribute("href", "./record-shop/");
-        await expect(demos.getByRole("link", { name: "PGlite" })).toHaveAttribute("href", "./pglite/");
+        await expect(demos.getByRole("link", { name: "Docs" })).toHaveAttribute("href", "../");
+        await expect(demos.getByRole("link", { name: "Storybook" })).toHaveAttribute("href", "../storybook/");
+        await expect(demos.getByRole("link", { name: "Record shop" })).toHaveAttribute("href", "../record-shop/");
+        await expect(demos.getByRole("link", { name: "PGlite" })).toHaveAttribute("href", "../pglite/");
         await page.getByLabel("Backend URL").fill(backend);
         await button(page, "Use backend").click();
         await saveProfile(page, "Pages reader", postgres.reader, true);

@@ -6,6 +6,12 @@ import "./style.css";
 import { connect, type Session } from "./session.js";
 import { initialSql } from "./sample.js";
 
+const docs = import.meta.env.MODE === "pages" && (
+    <a className="pg:inline-flex pg:min-h-11 pg:items-center pg:text-sm pg:text-inherit pg:underline" href="../">
+        Docs
+    </a>
+);
+
 function ExplorerHeader({ session }: { session: Session }) {
     const leader = useSyncExternalStore(session.subscribe, session.isLeader);
     return (
@@ -27,7 +33,7 @@ function ExplorerHeader({ session }: { session: Session }) {
                 <path d="M3 6v15c0 6 22 6 22 0V6M3 13c0 6 22 6 22 0" />
             </svg>
             <h1 className="pg:m-0 pg:text-base pg:sm:text-lg pg:tracking-tight pg:whitespace-nowrap">
-                PGlite <span className="pg:font-normal">SQL Explorer</span>
+                PGlite <span className="pg:font-normal pg:max-[375px]:sr-only">SQL Explorer</span>
             </h1>
             <span className="pg:hidden pg:md:inline pg:text-sm pg:text-[#cdc9e6]">PostgreSQL in your browser</span>
             <div className="pg:ml-auto pg:flex pg:items-center pg:gap-3 pg:font-mono pg:text-xs">
@@ -36,6 +42,7 @@ function ExplorerHeader({ session }: { session: Session }) {
                     {leader ? "Leader" : "Follower"}
                 </span>
             </div>
+            {docs}
             <a
                 href="./"
                 target="_blank"
@@ -78,6 +85,7 @@ function PGliteExplorer({ session, error }: { session?: Session; error?: string 
                 </>
             ) : (
                 <div className="pg:m-auto pg:max-w-lg pg:px-6">
+                    {docs}
                     <h1 className="pg:text-xl">PGlite SQL Explorer</h1>
                     {error ? (
                         <div role="alert">

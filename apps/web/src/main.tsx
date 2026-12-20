@@ -167,13 +167,16 @@ function App() {
                     )}
                     {import.meta.env.MODE === "pages" && (
                         <nav aria-label="Demos" className="web:flex web:gap-3 web:text-sm web:text-accent">
-                            <a className="web:underline" href="./storybook/" target="_blank" rel="noreferrer">
+                            <a className="web:underline" href="../">
+                                Docs
+                            </a>
+                            <a className="web:underline" href="../storybook/" target="_blank" rel="noreferrer">
                                 Storybook
                             </a>
-                            <a className="web:underline" href="./record-shop/" target="_blank" rel="noreferrer">
+                            <a className="web:underline" href="../record-shop/" target="_blank" rel="noreferrer">
                                 Record shop
                             </a>
-                            <a className="web:underline" href="./pglite/" target="_blank" rel="noreferrer">
+                            <a className="web:underline" href="../pglite/" target="_blank" rel="noreferrer">
                                 PGlite
                             </a>
                         </nav>

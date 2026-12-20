@@ -1,0 +1,23 @@
+<svg viewBox="0 0 340 204" fill="none" xmlns="http://www.w3.org/2000/svg">
+ <defs>
+  <pattern id="dots" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r=".9" fill="#16372b" opacity=".34"/></pattern>
+  <pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><path stroke="#102b25" stroke-width="2" d="M0 0V5"/></pattern>
+  <g id="disk" stroke="#102b25" stroke-width="2.6">
+   <path d="M94 45v26a73 25 0 0 0 146 0V45" fill="#fffceb"/>
+   <path d="M176 69v27q63-3 64-25V45" fill="url(#hatch)"/>
+   <path d="M207 66v26q33-8 33-21V45" fill="#102b25"/>
+   <ellipse cx="167" cy="45" rx="73" ry="25" fill="#d5ff46"/>
+   <ellipse cx="167" cy="45" rx="54" ry="16" stroke-width="1.3"/>
+   <ellipse cx="167" cy="45" rx="16" ry="5" fill="#102b25"/>
+   <path d="M108 64v11m7-8v11m7-8v11"/>
+  </g>
+  <path id="star" d="M0-21Q1-1 18 0Q1 1 0 21Q-1 1-18 0Q-1-1 0-21Z" fill="#ff834e" stroke="#102b25" stroke-width="2"/>
+ </defs>
+ <path fill="url(#dots)" d="M0 0H340V204H0Z"/>
+ <ellipse cx="185" cy="164" rx="82" ry="25" fill="#102b25"/>
+ <path d="M12 143h39l37-38h184l35-35h22M29 79h27l23 23m147 27 36 25h48" stroke="#102b25" stroke-width="2" stroke-dasharray="5 4"/>
+ <g stroke="#102b25" stroke-width="2" fill="#fffceb"><circle cx="12" cy="143" r="5"/><circle cx="29" cy="79" r="5"/><circle cx="327" cy="70" r="5"/><circle cx="310" cy="154" r="5"/></g>
+ <use href="#disk" y="82"/><use href="#disk" y="41"/><use href="#disk"/>
+ <use href="#star" x="62" y="43"/><use href="#star" x="275" y="112"/>
+ <path d="M258 36h36v23h-36z" fill="#102b25"/><path d="m264 42 6 5-6 5m10 0h12" stroke="#d5ff46" stroke-width="2"/>
+</svg>

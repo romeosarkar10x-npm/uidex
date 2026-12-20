@@ -1,0 +1,41 @@
+@import "@fontsource-variable/space-grotesk";
+@import "@fontsource/space-mono/latin-400.css";
+@import "tailwindcss" prefix(docs);
+
+@theme {
+    --font-sans: "Space Grotesk Variable", sans-serif;
+    --font-mono: "Space Mono", monospace;
+    --color-paper: #faf9ef;
+    --color-ink: #102b25;
+    --color-lime: #d5ff46;
+    --color-orange: #ff834e;
+    --color-rule: #c8cec1;
+}
+
+@layer base {
+    body {
+        @apply docs:bg-paper docs:text-ink docs:font-sans;
+    }
+    :focus-visible {
+        outline: 3px solid #2278cd;
+        outline-offset: 3px;
+    }
+    button {
+        cursor: pointer;
+    }
+    ::selection {
+        @apply docs:bg-orange docs:text-ink;
+    }
+    article h2 {
+        @apply docs:text-2xl docs:sm:text-3xl docs:font-bold docs:tracking-tight docs:mt-10 docs:mb-3;
+    }
+    article p {
+        @apply docs:text-[17px] docs:leading-relaxed docs:max-w-[70ch] docs:my-3;
+    }
+    article p a {
+        @apply docs:font-bold docs:underline docs:underline-offset-4 docs:hover:bg-lime;
+    }
+    article p code {
+        @apply docs:font-mono docs:text-[0.88em] docs:bg-ink/8 docs:px-1 docs:wrap-anywhere;
+    }
+}

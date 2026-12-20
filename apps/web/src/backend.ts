@@ -1,6 +1,7 @@
 import { normalizeOrigin } from "../origin.ts";
 
-const preferenceKey = "uidex:web:backend:" + new URL(".", location.href).pathname;
+const preferenceKey =
+    "uidex:web:backend:" + new URL(import.meta.env.MODE === "pages" ? "../" : "./", location.href).pathname;
 
 function initialBackend() {
     try {

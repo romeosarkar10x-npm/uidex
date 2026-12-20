@@ -14,6 +14,8 @@
         "storybook": "pnpm --filter @uidex-kit/react^... run build && pnpm --filter @uidex-kit/react run storybook",
         "build:storybook": "pnpm --filter @uidex-kit/react^... run build && pnpm --filter @uidex-kit/react run build:storybook",
         "test:visual": "pnpm build:storybook && pnpm --filter @uidex-kit/react run visual",
+        "docs": "pnpm build:pages && pnpm --filter @uidex-kit/docs exec vite preview",
+        "test:pages": "pnpm build:pages && pnpm --filter @uidex-kit/docs exec playwright test",
         "pglite": "pnpm --filter @uidex-kit/pglite^... run build && pnpm --filter @uidex-kit/pglite dev",
         "test:pglite": "pnpm --filter @uidex-kit/pglite... run build && pnpm --filter @uidex-kit/pglite journeys",
         "record-shop": "pnpm --filter @uidex-kit/record-shop^... run build && pnpm --filter @uidex-kit/record-shop dev",
@@ -23,7 +25,7 @@
         "test:browser": "pnpm --filter @uidex-kit/playground... run build && pnpm --filter @uidex-kit/playground journeys",
         "desktop": "pnpm --filter @uidex-kit/desktop... run build && pnpm --filter @uidex-kit/desktop start",
         "test:desktop": "pnpm --filter @uidex-kit/desktop... run build && pnpm --filter @uidex-kit/desktop smoke",
-        "build:pages": "pnpm --filter @uidex-kit/pglite^... --filter @uidex-kit/record-shop^... --filter @uidex-kit/transport-ws... run build && pnpm --filter @uidex-kit/web run build:pages && pnpm --filter @uidex-kit/record-shop run build:pages && pnpm --filter @uidex-kit/pglite run build:pages && pnpm --filter @uidex-kit/react exec storybook build --disable-telemetry -o ../../apps/web/dist/pages/storybook",
+        "build:pages": "pnpm --filter @uidex-kit/pglite^... --filter @uidex-kit/record-shop^... --filter @uidex-kit/transport-ws... run build && pnpm --filter @uidex-kit/docs run build && pnpm --filter @uidex-kit/web run build:pages && pnpm --filter @uidex-kit/record-shop run build:pages && pnpm --filter @uidex-kit/pglite run build:pages && pnpm --filter @uidex-kit/react exec env STORYBOOK_UIDEX_PAGES=true storybook build --disable-telemetry -o ../../apps/docs/dist/storybook",
         "web": "pnpm --filter @uidex-kit/web... run build && pnpm --filter @uidex-kit/web start",
         "test:web": "pnpm --filter @uidex-kit/web... run build && pnpm --filter @uidex-kit/web journeys"
     },

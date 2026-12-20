@@ -12,12 +12,12 @@ Choose versions in the package manifests before merging. The workflow does not b
 
 ## Latest commit controls
 
-| Marker                | CI checks | npm and GitHub Pages (web app, Storybook and record shop) |
-| --------------------- | --------- | --------------------------------------------------------- |
-| None                  | Run       | Eligible                                                  |
-| `[skip-ci]`           | Skip      | Eligible                                                  |
-| `[skip-cd]`           | Run       | Skip                                                      |
-| `[skip-ci] [skip-cd]` | Skip      | Skip                                                      |
+| Marker                | CI checks | npm and GitHub Pages (docs and apps) |
+| --------------------- | --------- | ------------------------------------ |
+| None                  | Run       | Eligible                             |
+| `[skip-ci]`           | Skip      | Eligible                             |
+| `[skip-cd]`           | Run       | Skip                                 |
+| `[skip-ci] [skip-cd]` | Skip      | Skip                                 |
 
 Use the exact lowercase markers in the latest commit subject or body. Pull requests use the head commit. After merging, the commit on `main` controls deployments. Use **Actions → CI → Run workflow** to deploy only Pages. Manual runs honor `[skip-cd]` on the selected commit.
 

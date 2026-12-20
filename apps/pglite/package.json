@@ -5,7 +5,7 @@
     "scripts": {
         "dev": "vite --host 127.0.0.1 --port 5198 --strictPort",
         "build": "vite build",
-        "build:pages": "vite build --base ./ --outDir ../web/dist/pages/pglite --emptyOutDir",
+        "build:pages": "vite build --mode pages --base ./ --outDir ../docs/dist/pglite --emptyOutDir",
         "typecheck": "tsc --noEmit",
         "journeys": "playwright test"
     },

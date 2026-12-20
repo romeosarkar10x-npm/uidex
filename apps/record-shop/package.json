@@ -5,7 +5,7 @@
     "scripts": {
         "dev": "vite --host 127.0.0.1 --port 5196 --strictPort",
         "build": "vite build",
-        "build:pages": "vite build --base ./ --outDir ../web/dist/pages/record-shop --emptyOutDir",
+        "build:pages": "vite build --mode pages --base ./ --outDir ../docs/dist/record-shop --emptyOutDir",
         "typecheck": "tsc --noEmit",
         "journeys": "playwright test"
     },

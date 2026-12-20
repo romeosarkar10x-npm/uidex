@@ -89,6 +89,14 @@ function RecordShop() {
                     </svg>
                     Side B Records
                 </div>
+                {import.meta.env.MODE === "pages" && (
+                    <a
+                        href="../"
+                        className="shop:ml-auto shop:sm:mr-3 shop:text-inherit shop:text-sm shop:flex shop:items-center shop:min-h-11 shop:underline"
+                    >
+                        Docs
+                    </a>
+                )}
                 <button
                     className="shop:font-sans shop:rounded-lg shop:bg-ink shop:text-paper shop:px-3 shop:sm:px-4 shop:whitespace-nowrap shop:min-h-11 shop:font-bold shop:text-sm shop:cursor-pointer shop:border-0 shop:hover:bg-rust shop:flex shop:items-center shop:gap-2"
                     onClick={() => {

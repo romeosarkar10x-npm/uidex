@@ -1,4 +1,4 @@
-name: Deploy workspace, Storybook and record shop to GitHub Pages
+name: Deploy UIDEX docs and apps to GitHub Pages
 on: workflow_call
 
 concurrency:
@@ -18,7 +18,7 @@ jobs:
             - run: pnpm build:pages
             - uses: actions/upload-pages-artifact@v4
               with:
-                  path: apps/web/dist/pages
+                  path: apps/docs/dist
 
     deploy:
         needs: build
