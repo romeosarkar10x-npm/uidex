@@ -67,7 +67,9 @@ function PGliteExplorer({ session, error }: { session?: Session; error?: string 
         <main
             data-component="PGliteExplorer"
             data-uidex-theme={theme}
-            className="pg:flex pg:flex-col pg:h-dvh pg:rounded-none pg:[&_*]:rounded-none! pg:bg-paper pg:text-ink pg:font-sans"
+            className="pg:flex pg:flex-col pg:h-dvh pg:bg-paper pg:text-ink pg:font-sans
+                pg:[&_:is(button,input,select,textarea,a,[role=tab])]:rounded-md!
+                pg:[&_[popover]]:rounded-lg! pg:[&_dialog]:rounded-xl!"
         >
             {session ? (
                 <>

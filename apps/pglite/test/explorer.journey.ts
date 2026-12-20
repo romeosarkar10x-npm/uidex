@@ -35,7 +35,8 @@ test("share SQL writes across tabs and take over the worker", async ({ page, con
 test("explore the sample join and enforce read-only mode", async ({ page }) => {
     await page.goto("/");
     const run = page.getByRole("button", { name: "Run statement", exact: true });
-    await run.click({ timeout: 15000 });
+    await expect(run).toHaveCSS("border-top-left-radius", "6px", { timeout: 15000 });
+    await run.click();
     await expect(page.getByRole("gridcell", { name: "Pride and Prejudice" })).toBeVisible();
     await expect(page.getByRole("gridcell", { name: "Jane Austen" }).first()).toBeVisible();
     await page.locator(".cm-content").fill("SELECT current_setting('max_files_per_process')::integer;");
