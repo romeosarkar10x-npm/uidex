@@ -5,6 +5,8 @@ import { surface } from "./styles.js";
 import { useStore } from "zustand";
 import { DatabaseIcon } from "../icons.js";
 import type { Explorer } from "../store.js";
+export const modeLabels = { readOnly: "Read-only", readWrite: "Read/write", fullSql: "Full SQL" };
+
 export function ConnectionBar({
     explorer,
     inline = false,
@@ -26,7 +28,6 @@ export function ConnectionBar({
     const runningTab = useStore(explorer.store, (s) => s.runningTab);
     const options = profiles.flatMap((p) => p.modes.map((mode) => ({ profile: p.name, mode })));
     const choice = options.findIndex((o) => o.profile === profile && o.mode === connection?.mode);
-    const labels = { readOnly: "Read-only", readWrite: "Read/write", fullSql: "Full SQL" };
     const busy = runningTab !== null && (lockWhileRunning || connection?.mode !== "readOnly");
     return (
         <div
@@ -53,7 +54,7 @@ export function ConnectionBar({
                     }
                     options={options.map((o, value) => ({
                         value,
-                        label: (profileLabel ?? o.profile) + " · " + labels[o.mode],
+                        label: (profileLabel ?? o.profile) + " · " + modeLabels[o.mode],
                     }))}
                     onChange={(index) => {
                         const selected = options[index];

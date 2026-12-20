@@ -10,7 +10,7 @@ import { SqlEditor } from "./SqlEditor.js";
 
 interface SqlWorkspaceProps {
     explorer: Explorer;
-    sidebar: SidebarToggleProps;
+    sidebar: SidebarToggleProps | null;
     children?: ReactNode;
 }
 
@@ -21,12 +21,15 @@ export function SqlWorkspace({ explorer, sidebar, children }: SqlWorkspaceProps)
     const [element, attach] = useState<HTMLDivElement | null>(null);
     const prefix = useId();
     return (
-        <div data-component="SqlWorkspace" className="uidex:flex uidex:min-w-0 uidex:flex-col uidex:flex-1">
+        <div
+            data-component="SqlWorkspace"
+            className="uidex:row-start-2 uidex:col-start-2 uidex:min-h-0 uidex:flex uidex:min-w-0 uidex:flex-col uidex:flex-1"
+        >
             <SqlTabBar key={profile} explorer={explorer} sidebar={sidebar} prefix={prefix} />
             <section
                 id={prefix + "-panel"}
                 ref={(node) => {
-                    if (node) node.inert = sidebar.floating;
+                    if (node) node.inert = sidebar?.floating ?? false;
                 }}
                 role="tabpanel"
                 aria-labelledby={prefix + "-tab-" + String(active)}

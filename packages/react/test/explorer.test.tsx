@@ -8,6 +8,7 @@ import {
     PROTOCOL_VERSION,
     errorResponse,
     requestSchema,
+    type AccessMode,
     type RpcError,
     type Method,
     type QueryPage,
@@ -35,7 +36,8 @@ afterEach(cleanup);
 function fixture(
     profileNames = ["local"],
     capabilities: { schemas?: boolean; execute?: boolean; cancellation?: boolean } = { schemas: true },
-    modes = ["readOnly", "readWrite"],
+    modes: AccessMode[] | Record<string, AccessMode[]> = ["readOnly", "readWrite"],
+    openedMode?: AccessMode,
 ) {
     const [transport, server] = createMemoryTransport();
     const client = new DatabaseClient(transport);
@@ -65,10 +67,13 @@ function fixture(
             }
             const results: Record<Method, () => unknown> = {
                 initialize: () => ({ version: PROTOCOL_VERSION, sessionId: crypto.randomUUID() }),
-                "profiles.list": () => profileNames.map((name) => ({ name, modes })),
+                "profiles.list": () =>
+                    profileNames.map((name) => ({ name, modes: Array.isArray(modes) ? modes : modes[name] })),
                 "connection.open": () => ({
                     connectionId: crypto.randomUUID(),
-                    mode: typeof params === "object" && params && "mode" in params ? params.mode : "readOnly",
+                    mode:
+                        openedMode ??
+                        (typeof params === "object" && params && "mode" in params ? params.mode : "readOnly"),
                     capabilities: { catalog: true, execute: true, scripts: true, ...capabilities },
                 }),
                 "catalog.routines": () => [],
@@ -113,6 +118,136 @@ async function started(f: ReturnType<typeof fixture>) {
     });
     return { e, cleanup };
 }
+
+describe("DatabaseExplorer.Root", () => {
+    it("opens Full SQL directly and keeps one session as parts change", async () => {
+        const f = fixture(["other", "course"], {}, { other: ["readOnly"], course: ["readOnly", "fullSql"] });
+        const layout = (sidebar: boolean) => (
+            <DatabaseExplorer.Root client={f.client} mode="fullSql" initialSql="VACUUM items;">
+                {sidebar && <DatabaseExplorer.Sidebar />}
+                <DatabaseExplorer.Workspace />
+            </DatabaseExplorer.Root>
+        );
+        const view = render(layout(true));
+        await screen.findByRole("button", { name: "Order Events" });
+        expect(screen.queryByRole("combobox", { name: "Connection" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Explorer settings" })).toBeNull();
+        await userEvent.click(screen.getByRole("button", { name: "Hide tables" }));
+        await userEvent.click(screen.getByRole("button", { name: "Show tables" }));
+        await userEvent.click(screen.getByRole("button", { name: "Run statement" }));
+        await screen.findByRole("grid");
+        view.rerender(layout(false));
+        expect(screen.queryByRole("complementary")).toBeNull();
+        expect(screen.queryByRole("button", { name: /^(Show|Hide) tables$/ })).toBeNull();
+        expect(screen.getByRole("grid")).toBeTruthy();
+        expect(f.calls.filter((c) => c.method === "connection.open")).toEqual([
+            { method: "connection.open", params: { profile: "course", mode: "fullSql" } },
+        ]);
+        view.unmount();
+        await waitFor(() => {
+            expect(f.calls.filter((c) => c.method === "connection.close")).toHaveLength(1);
+        });
+    });
+
+    it("limits the bar and custom workspace actions to profiles offering the fixed mode", async () => {
+        const f = fixture(["first", "second"], {}, ["readOnly", "readWrite", "fullSql"]);
+        render(
+            <DatabaseExplorer.Root client={f.client} mode="readWrite">
+                <DatabaseExplorer.ConnectionBar showSettingsButton={false} />
+                <DatabaseExplorer.Workspace>
+                    {(explorer) => (
+                        <button onClick={() => void explorer.connect("first", "fullSql")}>Change mode</button>
+                    )}
+                </DatabaseExplorer.Workspace>
+            </DatabaseExplorer.Root>,
+        );
+        const choice = await screen.findByRole("combobox", { name: "Connection" });
+        await waitFor(() => {
+            expect(choice.textContent).toContain("first · Read/write");
+        });
+        await userEvent.click(screen.getByRole("button", { name: "Change mode" }));
+        await userEvent.click(choice);
+        expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
+            "first · Read/write",
+            "second · Read/write",
+        ]);
+        await userEvent.click(screen.getByRole("option", { name: "second · Read/write" }));
+        await waitFor(() => {
+            expect(choice.textContent).toContain("second · Read/write");
+        });
+        expect(f.calls.filter((c) => c.method === "connection.open").map((c) => c.params)).toEqual([
+            { profile: "first", mode: "readWrite" },
+            { profile: "second", mode: "readWrite" },
+        ]);
+    });
+
+    it("reports an unavailable mode without a bar or a fallback connection", async () => {
+        const f = fixture();
+        render(
+            <DatabaseExplorer.Root client={f.client} mode="fullSql" initialSql="SELECT 1;">
+                <DatabaseExplorer.Workspace />
+            </DatabaseExplorer.Root>,
+        );
+        expect((await screen.findByRole("alert")).textContent).toContain("Full SQL is unavailable");
+        expect(screen.getByRole("button", { name: "Run statement" }).hasAttribute("disabled")).toBe(true);
+        expect(f.calls.some((c) => c.method === "connection.open")).toBe(false);
+    });
+
+    it("closes a connection if the server returns a different mode", async () => {
+        const f = fixture(["course"], {}, ["readOnly", "fullSql"], "fullSql");
+        render(
+            <DatabaseExplorer.Root client={f.client} mode="readOnly">
+                <DatabaseExplorer.Workspace />
+            </DatabaseExplorer.Root>,
+        );
+        expect((await screen.findByRole("alert")).textContent).toContain("Read-only is unavailable");
+        expect(f.calls.filter((c) => c.method === "connection.close")).toHaveLength(1);
+        expect(f.calls.some((c) => c.method === "catalog.list")).toBe(false);
+    });
+
+    it("replaces the session when the host changes the locked mode", async () => {
+        const f = fixture();
+        const layout = (mode: AccessMode) => (
+            <DatabaseExplorer.Root client={f.client} mode={mode}>
+                <DatabaseExplorer.ConnectionBar />
+                <DatabaseExplorer.Workspace />
+            </DatabaseExplorer.Root>
+        );
+        const view = render(layout("readOnly"));
+        const choice = screen.getByRole("combobox", { name: "Connection" });
+        await waitFor(() => {
+            expect(choice.textContent).toContain("Read-only");
+        });
+        view.rerender(layout("readWrite"));
+        await waitFor(() => {
+            expect(choice.textContent).toContain("Read/write");
+        });
+        expect(f.calls.filter((c) => c.method.startsWith("connection.")).map((c) => c.method)).toEqual([
+            "connection.open",
+            "connection.close",
+            "connection.open",
+        ]);
+    });
+
+    it("allows switching from read-only when mode is omitted", async () => {
+        const f = fixture();
+        render(
+            <DatabaseExplorer.Root client={f.client}>
+                <DatabaseExplorer.ConnectionBar />
+                <DatabaseExplorer.Sidebar />
+            </DatabaseExplorer.Root>,
+        );
+        await screen.findByRole("button", { name: "Order Events" });
+        expect(screen.queryByRole("tablist")).toBeNull();
+        const choice = screen.getByRole("combobox", { name: "Connection" });
+        expect(choice.textContent).toContain("Read-only");
+        await userEvent.click(choice);
+        await userEvent.click(screen.getByRole("option", { name: "local · Read/write" }));
+        await waitFor(() => {
+            expect(choice.textContent).toContain("Read/write");
+        });
+    });
+});
 
 describe("DatabaseExplorer", () => {
     it("lets an embedding app own preferences without writing browser settings", async () => {

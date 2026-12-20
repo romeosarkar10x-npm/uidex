@@ -10,7 +10,12 @@ export {
 export { Tooltip } from "./components/Tooltip.js";
 export { ConnectionBar } from "./components/ConnectionBar.js";
 export { DatabaseDialog, type DatabaseDialogProps } from "./components/DatabaseDialog.js";
-export { DatabaseExplorer, DatabaseExplorerView, type DatabaseExplorerProps } from "./components/DatabaseExplorer.js";
+export {
+    DatabaseExplorer,
+    DatabaseExplorerView,
+    type DatabaseExplorerProps,
+    type DatabaseExplorerRootProps,
+} from "./components/DatabaseExplorer.js";
 export { ResultGrid, type ResultGridProps } from "./components/ResultGrid.js";
 export type { SidebarState } from "./components/SidebarLayout.js";
 export { SqlEditor } from "./components/SqlEditor.js";

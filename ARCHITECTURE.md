@@ -16,7 +16,7 @@ The [protocol](packages/protocol/src/rpc.ts) defines the RPC methods, parameters
 
 1. The host passes a [DatabaseClient](packages/client/src/index.ts) to [DatabaseExplorer](packages/react/src/components/DatabaseExplorer.tsx). Each mount creates an [explorer store](packages/react/src/store.ts) for its tabs, drafts, catalog, and results. The host owns the transport.
 2. The store calls `initialize` to negotiate a protocol version, then `profiles.list` to discover the profiles and access modes available to this peer. The client matches replies to requests and validates the returned data.
-3. On `connection.open`, the [dispatcher](packages/server/src/index.ts) resolves the requested profile and mode against the host's [access profiles](packages/server/src/driver.ts). It opens the driver connection and returns a connection ID, mode, and capabilities. Each peer has one active connection. A successful replacement closes the previous connection. Profiles require `readOnly` and may independently offer `readWrite` and `fullSql`. The explorer starts read-only and only lists modes the host registered. A host should register `fullSql` only with a driver that supports user-managed transactions and session state. Database grants still apply.
+3. On `connection.open`, the [dispatcher](packages/server/src/index.ts) resolves the requested profile and mode against the host's [access profiles](packages/server/src/driver.ts). It opens the driver connection and returns a connection ID, mode, and capabilities. Each peer has one active connection. A successful replacement closes the previous connection. Profiles require `readOnly` and may independently offer `readWrite` and `fullSql`. By default the explorer starts read-only and only lists modes the host registered. A host should register `fullSql` only with a driver that supports user-managed transactions and session state. Database grants still apply.
 4. The store uses those capabilities to load the catalog and enable interactions. Connection-scoped requests carry the connection ID. The dispatcher rejects IDs that do not belong to the active connection.
 5. For a single statement, `query.execute` returns a query ID. The store retrieves rows through `query.fetch`. Run all uses `query.scriptResult` for statement outcomes. The [PostgreSQL query implementation](packages/driver-postgres/src/queries.ts) manages execution, cancellation, and cleanup.
 
@@ -57,6 +57,12 @@ A database can expose a catalog without supporting schemas. The [sidebar](packag
 - With `schemas` false or absent, the sidebar displays one list grouped by object kind. Flat drivers omit the optional `schema` field on columns and routines. [Generated SQL](packages/react/src/components/catalogScripts.ts) and [autocomplete](packages/react/src/sql.ts) then use unqualified names.
 
 The selector controls browsing. SQL qualification uses the object's own metadata. When adding a driver, also check the SQL dialect assumptions in identifier quoting, completion, formatting, and generated scripts.
+
+## React composition and access modes
+
+[DatabaseExplorer.Root](packages/react/src/components/DatabaseExplorer.tsx) owns one explorer store and session. Its optional `ConnectionBar`, `Sidebar` and `Workspace` parts share that explorer through [React context](packages/react/src/components/SidebarLayout.tsx). The sidebar and workspace coordinate the table toggle and narrow-screen drawer when both are mounted. The default `DatabaseExplorer` and host-managed `DatabaseExplorerView` continue to render the standard layout.
+
+A host can set `mode` on the root or in the options for `createExplorer`. The [store](packages/react/src/store.ts) filters the profiles returned by `profiles.list` and opens the first one offering that mode. It guards programmatic switches too. If none qualify, the explorer shows an error and stays disconnected. The mode lock is a UI constraint. The dispatcher and database still enforce authorization. See the [embedding examples](packages/react/STORYBOOK.md#composing-an-explorer).
 
 ## Explorer settings and theming
 

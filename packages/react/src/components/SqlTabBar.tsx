@@ -25,7 +25,7 @@ export function SqlTabBar({
     prefix,
 }: {
     explorer: Explorer;
-    sidebar: SidebarToggleProps;
+    sidebar: SidebarToggleProps | null;
     prefix: string;
 }) {
     const tabs = useStore(explorer.store, (s) => s.tabs);
@@ -48,8 +48,8 @@ export function SqlTabBar({
     useLayoutEffect(() => {
         const strip = stripRef.current;
         if (!strip) return;
-        strip.inert = sidebar.floating;
-        if (sidebar.floating) return;
+        strip.inert = sidebar?.floating ?? false;
+        if (sidebar?.floating) return;
 
         function scrollTabs(this: HTMLDivElement, event: WheelEvent) {
             if (
@@ -75,7 +75,7 @@ export function SqlTabBar({
         return () => {
             strip.removeEventListener("wheel", scrollTabs);
         };
-    }, [sidebar.floating]);
+    }, [sidebar?.floating]);
     const focusTab = useRef(false);
     useLayoutEffect(() => {
         const button = document.getElementById(prefix + "-tab-" + String(active));
@@ -101,17 +101,19 @@ export function SqlTabBar({
     }
     return (
         <header data-component="SqlTabBar" className={panelHeader}>
-            <button
-                type="button"
-                ref={sidebar.toggleRef}
-                className={`${toolButton} uidex:relative uidex:z-4 uidex:mx-1`}
-                aria-expanded={sidebar.visible}
-                aria-label={sidebar.visible ? "Hide tables" : "Show tables"}
-                data-uidex-tip={sidebar.visible ? "Hide tables" : "Show tables"}
-                onClick={sidebar.onToggle}
-            >
-                {sidebar.visible ? <PanelLeftCloseIcon /> : <PanelLeftOpenIcon />}
-            </button>
+            {sidebar && (
+                <button
+                    type="button"
+                    ref={sidebar.toggleRef}
+                    className={`${toolButton} uidex:relative uidex:z-4 uidex:mx-1`}
+                    aria-expanded={sidebar.visible}
+                    aria-label={sidebar.visible ? "Hide tables" : "Show tables"}
+                    data-uidex-tip={sidebar.visible ? "Hide tables" : "Show tables"}
+                    onClick={sidebar.onToggle}
+                >
+                    {sidebar.visible ? <PanelLeftCloseIcon /> : <PanelLeftOpenIcon />}
+                </button>
+            )}
             <div
                 ref={stripRef}
                 role="tablist"
@@ -217,7 +219,7 @@ export function SqlTabBar({
             <button
                 type="button"
                 className={toolButton}
-                disabled={connecting || sidebar.floating}
+                disabled={connecting || !!sidebar?.floating}
                 aria-label="New SQL tab"
                 data-uidex-tip="New SQL tab"
                 onClick={add}
@@ -227,7 +229,7 @@ export function SqlTabBar({
             <ClosedTabsMenu
                 key={closed.length ? "history" : "empty"}
                 closed={closed}
-                disabled={connecting || sidebar.floating}
+                disabled={connecting || !!sidebar?.floating}
                 onReopen={reopen}
                 className={toolButton}
             />

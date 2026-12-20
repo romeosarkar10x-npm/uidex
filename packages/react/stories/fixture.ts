@@ -119,7 +119,12 @@ const routines = [
     { schema: "analytics", name: "refresh_activity", kind: "procedure", arguments: "", resultType: null },
 ];
 
-export function createFixture(emptySchema: boolean, largeCatalog = false, refreshDelayMs = 0) {
+export function createFixture(
+    emptySchema: boolean,
+    largeCatalog = false,
+    refreshDelayMs = 0,
+    modes: AccessMode[] = ["readOnly", "readWrite"],
+) {
     const [transport, server] = createMemoryTransport();
     const client = new DatabaseClient(transport, 2_147_483_647);
     let catalogLoaded = false;
@@ -133,7 +138,7 @@ export function createFixture(emptySchema: boolean, largeCatalog = false, refres
             case "initialize":
                 return reply({ version: PROTOCOL_VERSION, sessionId: "cfa32e54-0787-465c-909d-fecda0ad9682" });
             case "profiles.list":
-                return reply([{ name: "Warehouse", modes: ["readOnly", "readWrite"] }]);
+                return reply([{ name: "Warehouse", modes }]);
             case "connection.open":
                 catalogLoaded = false;
                 mode = methods[method].params.parse(params).mode ?? "readOnly";

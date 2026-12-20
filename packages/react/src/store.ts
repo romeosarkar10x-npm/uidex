@@ -59,6 +59,7 @@ interface State {
     activeTab: number;
     runningTab: number | null;
     profiles: Reply<"profiles.list">;
+    unavailableMode: AccessMode | null;
     connecting: boolean;
     disconnected: boolean;
     connection: Connection | null;
@@ -111,7 +112,11 @@ function freshQuery(draft: string): QueryState {
     return { ...initialQuery, pages: [], draft };
 }
 
-export function createExplorer(client: DatabaseClient, initialSql: string, draftOptions: DraftOptions = {}) {
+export function createExplorer(
+    client: DatabaseClient,
+    initialSql: string,
+    { mode: fixedMode, ...draftOptions }: DraftOptions & { mode?: AccessMode } = {},
+) {
     const initial = (): State => ({
         ...freshQuery(initialSql),
         tabs: [1],
@@ -121,6 +126,7 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
         activeTab: 1,
         runningTab: null,
         profiles: [],
+        unavailableMode: null,
         connecting: true,
         disconnected: false,
         connection: null,
@@ -345,6 +351,7 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
 
     async function connect(profile: string, mode: AccessMode) {
         if (
+            (fixedMode && (mode !== fixedMode || !get().profiles.some((p) => p.name === profile))) ||
             get().disconnected ||
             (active && active.connection.mode !== "readOnly") ||
             (get().connecting && get().profile)
@@ -405,7 +412,12 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
             set({ connecting: false, problem: opened.error });
             return;
         }
-        set({ connection: opened.value, connecting: false });
+        if (fixedMode && opened.value.mode !== fixedMode) {
+            void client.request("connection.close", { connectionId: opened.value.connectionId });
+            set({ connecting: false, unavailableMode: fixedMode });
+            return;
+        }
+        set({ connection: opened.value, connecting: false, unavailableMode: null });
         if (opened.value.capabilities.builtInCatalog) {
             void client
                 .request("catalog.list", { connectionId: opened.value.connectionId, builtIn: true })
@@ -494,9 +506,15 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
                 return;
             }
             drafts.prune(result.value);
-            set({ profiles: result.value, connecting: false });
-            const first = result.value.find((p) => p.modes.includes("readOnly"));
-            if (first) await connect(first.name, "readOnly");
+            const profiles = fixedMode
+                ? result.value
+                      .filter((p) => p.modes.includes(fixedMode))
+                      .map((p) => ({ name: p.name, modes: [fixedMode] }))
+                : result.value;
+            const mode = fixedMode ?? "readOnly";
+            const first = profiles.find((p) => p.modes.includes(mode));
+            set({ profiles, connecting: false, unavailableMode: first ? null : (fixedMode ?? null) });
+            if (first) await connect(first.name, mode);
         })();
         return () => {
             ++generation;

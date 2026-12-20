@@ -35,6 +35,23 @@ test("browser context menus are suppressed only within React workspace component
     await expect(page.getByRole("menu")).toHaveCount(0);
 });
 
+test("the course workspace runs in Full SQL without a connection bar", async ({ page }, info) => {
+    await openStory(page, "workspaces-host-integration--course");
+    await expect(page.getByRole("combobox", { name: "Connection" })).toHaveCount(0);
+    const runAll = page.getByRole("button", { name: "Run all" });
+    await expect(runAll).toHaveAttribute("data-uidex-tip", /Earlier changes may persist/);
+    await page.getByRole("button", { name: "Run statement" }).click();
+    await expect(page.getByRole("grid")).toBeVisible();
+    if (info.project.name === "narrow") await page.getByRole("button", { name: "Show tables" }).click();
+    const table = page.getByRole("button", { name: "customers", exact: true });
+    await expect(table).toBeVisible();
+    await table.click();
+    await expect(page.getByRole("tab", { name: /customers.*Data/ })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("grid")).toBeVisible();
+    if (info.project.name === "narrow") await expect(page.getByRole("button", { name: "Show tables" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(page.viewportSize()?.width);
+});
+
 test("inline explorer and schema navigation", async ({ page }, info) => {
     await openStory(page, "explorer--inline");
     await expect(page.getByRole("button", { name: "Run statement" })).toBeEnabled();

@@ -44,6 +44,35 @@ The standalone `ResultGrid` accepts columns and rows without a client. See **Res
 Inspect `data-component` on any UIDEX component root to find its source. Shared icons are exported by
 `@uidex-kit/react/icons`.
 
+## Composing an explorer
+
+Use `DatabaseExplorer.Root` to choose which parts to mount. For a course with its own header, open directly in Full SQL and render the catalog beside the workspace.
+
+```tsx
+import { DatabaseExplorer } from "@uidex-kit/react";
+import "@uidex-kit/react/style.css";
+
+<DatabaseExplorer.Root client={client} mode="fullSql" initialSql="EXPLAIN ANALYZE SELECT 1;">
+    <DatabaseExplorer.Sidebar />
+    <DatabaseExplorer.Workspace />
+</DatabaseExplorer.Root>;
+```
+
+Set `mode` to `"readOnly"`, `"readWrite"` or `"fullSql"` to keep that mode for the session. The explorer opens the first profile offering it. If none do, an alert appears and the explorer stays disconnected. A visible connection bar can switch between eligible profiles. The host still controls which modes the server authorizes.
+
+Omit `mode` to start read-only and allow switching. This example includes the connection bar and leaves out the catalog and its toggle.
+
+```tsx
+<DatabaseExplorer.Root client={client}>
+    <DatabaseExplorer.ConnectionBar showSettingsButton={false} />
+    <DatabaseExplorer.Workspace />
+</DatabaseExplorer.Root>
+```
+
+Place each part directly under the root. `Workspace` also accepts the SQL panel render function shown above. Changing which parts are visible keeps the same session. Changing `mode` starts a fresh explorer session. Each mounted root needs its own client, and the host owns the transport.
+
+Try **Workspaces → Host integration → Full SQL course** in Storybook. Toggle `showBar` to show or hide the header.
+
 ## Themed dropdowns
 
 `Select` is the controlled dropdown used for connections, schemas, settings, and SQL indentation.
