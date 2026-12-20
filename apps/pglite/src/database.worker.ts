@@ -27,8 +27,8 @@ async function openDatabase(tab: string) {
             if (opening || before === 0) log("OPFS pool ready", { before, target, free: this.state.pool.length });
         }
     }
-    // The browser test fixture needs enough handles to bootstrap PostgreSQL's system files.
-    const fs = new LoggedFilesystem(databaseId, { initialPoolSize: import.meta.env.MODE === "test" ? 1000 : 500 });
+    // Bootstrap needs enough handles for PostgreSQL's system files before the first replenishment.
+    const fs = new LoggedFilesystem(databaseId, { initialPoolSize: 1000 });
     const stage = "Opening PGlite";
     log(stage, {
         directory: fs.dataDir,
@@ -45,6 +45,13 @@ async function openDatabase(tab: string) {
         return db;
     } catch (error) {
         log(stage + " failed", { free: (fs as Partial<OpfsAhpFS>).state?.pool.length ?? null }, error);
+        // Release handles before leaving the Web Lock callback. Partial initialization can make closeFs fail.
+        try {
+            await fs.closeFs();
+            log("OPFS cleanup complete");
+        } catch (cleanupError) {
+            log("OPFS cleanup failed", {}, cleanupError);
+        }
         throw error;
     }
 }

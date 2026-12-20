@@ -1,7 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-// Bootstrap an empty cluster in the isolated browser context, then exercise
-// the regular build with its 500-handle initial pool on the existing cluster.
+// Bootstrap an empty cluster in the isolated browser context, then reopen it in the regular build.
 test.describe("initialized OPFS", () => {
     test.beforeEach(async ({ context }) => {
         const setup = await context.newPage();
