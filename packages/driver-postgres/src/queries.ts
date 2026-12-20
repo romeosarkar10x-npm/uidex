@@ -16,12 +16,17 @@ import Cursor from "pg-cursor";
 import pg from "pg";
 import { StoredRows } from "./stored-rows.js";
 
+function executionFailure(kind: "cancellation" | "outcomeUnknown", message: string, cause: unknown) {
+    return new QueryFailure(kind, message, undefined, undefined, rpcError(cause).sqlState);
+}
+
 function writeError(cause: unknown) {
     if (cause instanceof QueryFailure || (cause instanceof pg.DatabaseError && cause.severity === "ERROR"))
         return cause;
-    return new QueryFailure(
+    return executionFailure(
         "outcomeUnknown",
         "Write acknowledgement unavailable. Inspect the database before retrying.",
+        cause,
     );
 }
 
@@ -186,9 +191,10 @@ export function queryOperations(
                 await this.client.query("COMMIT");
             } catch (cause) {
                 if (mode === "readWrite" && !(cause instanceof pg.DatabaseError && cause.severity === "ERROR"))
-                    throw new QueryFailure(
+                    throw executionFailure(
                         "outcomeUnknown",
                         "Connection lost during commit. Inspect the database before retrying.",
+                        cause,
                     );
                 throw cause;
             }
@@ -264,7 +270,7 @@ export function queryOperations(
                     ));
                 const cancelled = this.ended;
                 await this.stop().catch(() => undefined);
-                if (cancelled && !unknown) throw new QueryFailure("cancellation", "Script cancelled");
+                if (cancelled && !unknown) throw executionFailure("cancellation", "Script cancelled", error);
                 const failure = rpcError(error);
                 const message =
                     results.length < this.script.length
@@ -272,7 +278,7 @@ export function queryOperations(
                         : failure.message;
                 const part = this.script[results.length];
                 const position = part && failure.position ? part.offset + failure.position : undefined;
-                throw new QueryFailure(failure.kind, message, rolledBack || undefined, position);
+                throw new QueryFailure(failure.kind, message, rolledBack || undefined, position, failure.sqlState);
             }
         }
         arm() {
@@ -328,7 +334,7 @@ export function queryOperations(
                 const cancelled = this.ended;
                 await this.stop().catch(() => undefined);
                 if (cancelled && !(error instanceof QueryFailure))
-                    throw new QueryFailure("cancellation", "Query cancelled");
+                    throw executionFailure("cancellation", "Query cancelled", error);
                 throw error;
             } finally {
                 this.fetching = false;

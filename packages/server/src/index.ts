@@ -186,6 +186,7 @@ export function attachDispatcher(
                         result.error.message,
                         result.error.rolledBack,
                         result.error.position,
+                        result.error.sqlState,
                     ),
                 );
             else transport.send({ jsonrpc: "2.0", id, result: result.value });

@@ -42,6 +42,8 @@ The [connection.open result](packages/protocol/src/rpc.ts) defines the capabilit
 
 Both drivers import [postgres-common](packages/postgres-common/src/index.ts) for catalog SQL, PostgreSQL syntax diagnostics, statement splitting, access-mode validation, cell decoding and SQLSTATE mapping. A top-level SELECT can contain writes in a CTE, so both drivers also enforce read-only mode at execution time. The shared parser accepts SELECT, INSERT, UPDATE, DELETE and MERGE in read/write mode. PGlite hosts can opt into table changes with `allowSchemaChanges`.
 
+When PostgreSQL or PGlite reports a SQLSTATE, the dispatcher sends the five-character code in `error.data.sqlState`. The client exposes it as `RpcError.sqlState` alongside the UIDEX error kind, including for script failures. For example, a query that fails to acquire a row lock with `NOWAIT` returns `kind: "database"` and `sqlState: "55P03"`. Callers can fall back to `kind` when the code is absent, including for local policy checks and older peers.
+
 The Node driver owns its connections, temporary files, cursors, timing and cancellation. The [PGlite driver](packages/driver-pglite/README.md) uses a host-owned instance, buffers results for paging, and releases handles without closing the database. Both drivers run scripts atomically in Read-only and Read/write. The dispatcher works in browsers and Node via Web Crypto.
 
 Full SQL skips the statement allowlist. Both drivers still parse the input, enforce statement and result limits, and execute scripts in order. Each statement runs with the database's normal transaction behavior. A runtime error stops the script and earlier commits remain. Users can span runs with `BEGIN`, `COMMIT` and `ROLLBACK`.

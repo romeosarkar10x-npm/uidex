@@ -15,6 +15,7 @@ import {
     loadParser,
     isPostgresError,
     QueryFailure,
+    redactedDatabaseError,
     rpcError,
 } from "@uidex-kit/postgres-common";
 import type { DatabaseDriver, DriverConnection } from "@uidex-kit/server";
@@ -36,7 +37,7 @@ export function pgliteDriver(db: PGliteInterface, options: PGliteDriverOptions =
                     if (db.closed) throw new Error("Database closed");
                     return connection(db, mode, options);
                 }),
-                (): RpcError => ({ kind: "database", message: "Could not open PGlite or load the PostgreSQL parser" }),
+                (cause) => redactedDatabaseError(cause, "Could not open PGlite or load the PostgreSQL parser"),
             );
         },
     };
@@ -126,6 +127,7 @@ function connection(db: PGliteInterface, mode: AccessMode, options: PGliteDriver
                 `Statement ${String(results.statements.length + 1)}: ${failure.message}`,
                 mode === "fullSql" ? undefined : true,
                 failure.position ? part.offset + failure.position : undefined,
+                failure.sqlState,
             );
         } finally {
             starting--;

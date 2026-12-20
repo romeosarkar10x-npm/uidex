@@ -121,6 +121,7 @@ export class DatabaseClient {
                     return {
                         kind: "outcomeUnknown",
                         message: "Write acknowledgement unavailable. Inspect the database before retrying.",
+                        ...(error.sqlState && { sqlState: error.sqlState }),
                     } satisfies RpcError;
                 }
                 return error;
@@ -176,6 +177,7 @@ export class DatabaseClient {
                     message: errorMessage,
                     ...(fields?.rolledBack && { rolledBack: true }),
                     ...(fields?.position && { position: fields.position }),
+                    ...(fields?.sqlState && { sqlState: fields.sqlState }),
                 }),
             );
         }

@@ -28,7 +28,11 @@ test("executes, pages, cancels and releases queries over the public RPC contract
     async function fetch(sql: string) {
         return client.request("query.fetch", { connectionId, ...(await execute(sql)) });
     }
-    expect((await fetch("SELECT missing_column"))._unsafeUnwrapErr()).toMatchObject({ kind: "database", position: 8 });
+    expect((await fetch("SELECT missing_column"))._unsafeUnwrapErr()).toMatchObject({
+        kind: "database",
+        position: 8,
+        sqlState: "42703",
+    });
     expect(
         (
             await client.request("query.execute", { connectionId, sql: "SELECT 'λ😀'; SELEC 2", script: true })
@@ -113,6 +117,20 @@ test("executes, pages, cancels and releases queries over the public RPC contract
         await client.request("connection.open", { profile: "demo", mode: "readWrite" })
     )._unsafeUnwrap());
     expect((await fetch(select))._unsafeUnwrap().rows).toHaveLength(2);
+    const locker = await db.pool.connect();
+    try {
+        await locker.query("BEGIN");
+        await locker.query("SELECT id FROM demo.books WHERE id=1 FOR UPDATE");
+        expect(
+            (await fetch("SELECT id FROM demo.books WHERE id=1 FOR UPDATE NOWAIT"))._unsafeUnwrapErr(),
+        ).toMatchObject({
+            kind: "database",
+            sqlState: "55P03",
+        });
+    } finally {
+        await locker.query("ROLLBACK");
+        locker.release();
+    }
     expect((await fetch("UPDATE demo.books SET title=title || '!' WHERE id=1"))._unsafeUnwrap()).toMatchObject({
         affectedRows: 1,
         done: true,
@@ -153,6 +171,7 @@ test("executes, pages, cancels and releases queries over the public RPC contract
     expect((await script("SELECT '😀'; SELECT missing_column;"))._unsafeUnwrapErr()).toMatchObject({
         position: 20,
         rolledBack: true,
+        sqlState: "42703",
     });
     expect(
         (
@@ -167,6 +186,7 @@ test("executes, pages, cancels and releases queries over the public RPC contract
     const write = "UPDATE demo.books SET title='atomic' WHERE id=1";
     const failure = (await script(write + "; SELECT 1/0"))._unsafeUnwrapErr();
     expect(failure.kind).toBe("database");
+    expect(failure.sqlState).toBe("22012");
     expect(failure.message).toContain("Statement 2");
     expect(failure.rolledBack).toBe(true);
     expect(await before()).toEqual(original);
@@ -268,10 +288,11 @@ test("Full SQL keeps a backend across runs and leaves transaction boundaries to 
     expect((await db.pool.query("SELECT id FROM demo.notes")).rows).toEqual([{ id: 3 }]);
     (await script("BEGIN; INSERT INTO demo.notes VALUES (4); COMMIT;"))._unsafeUnwrap();
     (await script("BEGIN; SELECT 1/0;"))._unsafeUnwrapErr();
+    expect((await script("SELECT 1"))._unsafeUnwrapErr().sqlState).toBe("25P02");
     await run("ROLLBACK");
     expect((await run("EXECUTE find_note(4)")).rows).toEqual([[4]]);
     const denied = (await script("SELECT * FROM hidden.private_notes"))._unsafeUnwrapErr();
-    expect(denied.kind).toBe("permission");
+    expect(denied).toMatchObject({ kind: "permission", sqlState: "42501" });
     const { queryId } = (await connection.execute("SELECT pg_sleep(30)"))._unsafeUnwrap();
     const waiting = connection.fetch(queryId, 1);
     await expect
@@ -285,7 +306,7 @@ test("Full SQL keeps a backend across runs and leaves transaction boundaries to 
         )
         .toBe(1);
     (await connection.closeQuery(queryId, true))._unsafeUnwrap();
-    expect((await waiting)._unsafeUnwrapErr().kind).toBe("cancellation");
+    expect((await waiting)._unsafeUnwrapErr()).toMatchObject({ kind: "cancellation", sqlState: "57014" });
     expect((await run("EXECUTE find_note(4)")).rows).toEqual([[4]]);
     await run("BEGIN");
     await run("DELETE FROM demo.notes");

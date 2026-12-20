@@ -2,7 +2,7 @@ import { catalogColumnSchema, catalogRoutineSchema, type AccessMode, type RpcErr
 import type { DatabaseDriver, DriverConnection } from "@uidex-kit/server";
 import { ResultAsync } from "neverthrow";
 import pg from "pg";
-import { catalogSql, routinesSql, checkSyntax } from "@uidex-kit/postgres-common";
+import { catalogSql, routinesSql, checkSyntax, redactedDatabaseError } from "@uidex-kit/postgres-common";
 
 import { queryOperations } from "./queries.js";
 
@@ -64,7 +64,7 @@ export function postgresDriver(config: pg.ClientConfig, options: { queryIdleMs?:
                     routines() {
                         return ResultAsync.fromPromise(
                             client.query(routinesSql).then(({ rows }) => catalogRoutineSchema.array().parse(rows)),
-                            (): RpcError => ({ kind: "database", message: "Could not inspect PostgreSQL routines" }),
+                            (cause) => redactedDatabaseError(cause, "Could not inspect PostgreSQL routines"),
                         );
                     },
                     catalog(builtIn = false) {
@@ -77,17 +77,17 @@ export function postgresDriver(config: pg.ClientConfig, options: { queryIdleMs?:
                                     ? {
                                           kind: "busy",
                                           message: "The database is busy. Refresh the table list to try again.",
+                                          sqlState: cause.code,
                                       }
-                                    : { kind: "database", message: "Could not inspect PostgreSQL catalog" },
+                                    : redactedDatabaseError(cause, "Could not inspect PostgreSQL catalog"),
                         );
                     },
                     close,
                 };
             }
-            return ResultAsync.fromPromise(connect(), (): RpcError => ({
-                kind: "database",
-                message: "Could not open PostgreSQL connection",
-            }));
+            return ResultAsync.fromPromise(connect(), (cause) =>
+                redactedDatabaseError(cause, "Could not open PostgreSQL connection"),
+            );
         },
     };
 }

@@ -153,11 +153,13 @@ export const errorKinds = z.enum([
     "internal",
 ]);
 export type ErrorKind = z.infer<typeof errorKinds>;
+export const sqlStateSchema = z.string().regex(/^[A-Z0-9]{5}$/);
 export interface RpcError {
     kind: ErrorKind;
     message: string;
     rolledBack?: true;
     position?: number;
+    sqlState?: string;
 }
 
 const errorCodes = {
@@ -182,6 +184,7 @@ export function errorResponse(
     message: string,
     rolledBack?: true,
     position?: number,
+    sqlState?: string,
 ) {
     return {
         jsonrpc: "2.0",
@@ -189,7 +192,12 @@ export function errorResponse(
         error: {
             code: errorCodes[kind],
             message,
-            data: { kind, ...(rolledBack && { rolledBack }), ...(position && { position }) },
+            data: {
+                kind,
+                ...(rolledBack && { rolledBack }),
+                ...(position && { position }),
+                ...(sqlState && { sqlState }),
+            },
         },
     } as const;
 }
@@ -215,4 +223,5 @@ export const wireErrorDataSchema = z.object({
     kind: errorKinds,
     rolledBack: z.literal(true).optional(),
     position: z.int().positive().optional(),
+    sqlState: sqlStateSchema.optional(),
 });

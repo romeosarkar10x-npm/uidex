@@ -71,11 +71,11 @@ test("PGlite enforces SQL policy and exposes catalog, diagnostics and paged resu
     expect((await client.request("query.fetch", handle))._unsafeUnwrap().done).toBe(true);
     expect((await client.request("query.fetch", handle)).isErr()).toBe(true);
     const writer = (await client.request("connection.open", { profile: "demo", mode: "readWrite" }))._unsafeUnwrap();
-    expect(
-        (
-            await client.request("query.execute", { connectionId: writer.connectionId, sql: "DROP TABLE items" })
-        )._unsafeUnwrapErr().kind,
-    ).toBe("permission");
+    const denied = (
+        await client.request("query.execute", { connectionId: writer.connectionId, sql: "DROP TABLE items" })
+    )._unsafeUnwrapErr();
+    expect(denied.kind).toBe("permission");
+    expect(denied).not.toHaveProperty("sqlState");
     await close();
     expect((await db.query("SELECT * FROM items")).rows).toEqual([{ id: 1 }]);
 }, 15000);
@@ -109,6 +109,7 @@ test("opt-in DDL and scripts commit atomically, roll back on error and truncate 
         rolledBack: true,
         kind: "database",
         position: 27,
+        sqlState: "42703",
     });
     expect((await db.query("SELECT * FROM items")).rows).toEqual([{ id: 1, label: "a;λ" }]);
     expect((await script("DROP TABLE items;")).isOk()).toBe(true);
@@ -181,10 +182,24 @@ test("Full SQL is opt-in and supports native SQL and user-managed transactions a
         await script("INSERT INTO items VALUES (3); SELECT missing; DELETE FROM items;")
     )._unsafeUnwrapErr();
     expect(failure.message).toContain("Statement 2");
+    expect(failure.sqlState).toBe("42703");
     expect(failure.rolledBack).toBeUndefined();
     expect((await run("SELECT id FROM items ORDER BY id")).rows).toEqual([[2], [3]]);
     expect((await script("BEGIN; SELECT 1/0;"))._unsafeUnwrapErr().rolledBack).toBeUndefined();
+    expect((await client.request("query.execute", { connectionId, sql: "SELECT 1" }))._unsafeUnwrapErr()).toMatchObject(
+        {
+            kind: "database",
+            sqlState: "25P02",
+        },
+    );
     await run("ROLLBACK");
+    for (const sqlState of ["55P03", "40001", "40P01", "57014"]) {
+        const sql = `DO $$ BEGIN RAISE SQLSTATE '${sqlState}'; END $$`;
+        expect((await client.request("query.execute", { connectionId, sql }))._unsafeUnwrapErr()).toMatchObject({
+            kind: sqlState === "57014" ? "cancellation" : "database",
+            sqlState,
+        });
+    }
     await run("BEGIN");
     await run("DELETE FROM items");
     (await client.request("connection.open", { profile: "course" }))._unsafeUnwrap();

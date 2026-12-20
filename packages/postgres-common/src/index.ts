@@ -1,4 +1,4 @@
-import { MAX_SCRIPT_STATEMENTS, type AccessMode, type Cell, type RpcError } from "@uidex-kit/protocol";
+import { MAX_SCRIPT_STATEMENTS, sqlStateSchema, type AccessMode, type Cell, type RpcError } from "@uidex-kit/protocol";
 import { hasSqlDetails, parse } from "libpg-query";
 export { loadModule as loadParser } from "libpg-query";
 export { catalogSql, routinesSql } from "./catalog.js";
@@ -9,18 +9,20 @@ export class QueryFailure extends Error {
         message: string,
         readonly rolledBack?: true,
         readonly position?: number,
+        readonly sqlState?: string,
     ) {
         super(message);
     }
 }
 export function isPostgresError(cause: unknown): cause is Error & { code: string; position?: string } {
     return (
-        cause instanceof Error &&
-        "severity" in cause &&
-        "code" in cause &&
-        typeof cause.code === "string" &&
-        /^[A-Z0-9]{5}$/.test(cause.code)
+        cause instanceof Error && "severity" in cause && "code" in cause && sqlStateSchema.safeParse(cause.code).success
     );
+}
+
+/** Keep a safe public message for connection and catalog failures. */
+export function redactedDatabaseError(cause: unknown, message: string): RpcError {
+    return { kind: "database", message, ...(isPostgresError(cause) && { sqlState: cause.code }) };
 }
 
 export function rpcError(cause: unknown): RpcError {
@@ -30,6 +32,7 @@ export function rpcError(cause: unknown): RpcError {
             message: cause.message,
             ...(cause.rolledBack && { rolledBack: true }),
             ...(cause.position && { position: cause.position }),
+            ...(cause.sqlState && { sqlState: cause.sqlState }),
         };
     if (isPostgresError(cause)) {
         const kind =
@@ -39,7 +42,12 @@ export function rpcError(cause: unknown): RpcError {
                   ? "cancellation"
                   : "database";
         const position = Number(cause.position);
-        return { kind, message: cause.message, ...(Number.isSafeInteger(position) && position > 0 && { position }) };
+        return {
+            kind,
+            message: cause.message,
+            sqlState: cause.code,
+            ...(Number.isSafeInteger(position) && position > 0 && { position }),
+        };
     }
     return { kind: "database", message: "PostgreSQL query failed" };
 }

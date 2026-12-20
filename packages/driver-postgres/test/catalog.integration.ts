@@ -14,6 +14,12 @@ function peer(profile: AccessProfile) {
 test("lists grants, opens both database roles, isolates peers and releases connections", async ({ onTestFinished }) => {
     const db = await startPostgres();
     onTestFinished(() => db.close());
+    const missing = postgresDriver({ ...db.reader, database: "missing_database" });
+    expect((await missing.connect("readOnly"))._unsafeUnwrapErr()).toEqual({
+        kind: "database",
+        message: "Could not open PostgreSQL connection",
+        sqlState: "3D000",
+    });
     const readOnly = postgresDriver(db.reader);
     const client = peer({ readOnly, readWrite: postgresDriver(db.writer) });
     const restricted = peer({ readOnly });
