@@ -10,9 +10,12 @@ const columns = ["Train", "Destination", "Dispatched by", "Departure (UTC)"].map
 const button =
     "rail:font-sans rail:cursor-pointer rail:text-sm rail:font-bold rail:min-h-11 rail:px-4 rail:border-0 rail:bg-ink rail:text-paper rail:hover:opacity-80 rail:disabled:opacity-50";
 const label = "rail:font-mono rail:text-xs rail:uppercase rail:tracking-widest rail:font-semibold";
-// Keep the board dormant while debugging startup without a departures table.
-const initialSql = "SELECT count(*) AS public_tables FROM pg_tables WHERE schemaname = 'public';";
-function Switchyard({ session, showBoard }: { session: Session; showBoard: boolean }) {
+const initialSql = `SELECT * FROM public.departures ORDER BY id DESC LIMIT 100;
+
+-- Choose Read/write in Connection to dispatch a train.
+INSERT INTO public.departures (destination)
+VALUES ('North Pier') RETURNING *;`;
+function Switchyard({ session }: { session: Session }) {
     const { settings } = useExplorerSettings();
     const theme = useExplorerTheme(settings.theme);
     const [open, setOpen] = useState(false);
@@ -27,7 +30,6 @@ function Switchyard({ session, showBoard }: { session: Session; showBoard: boole
         function refresh() {
             const current = ++revision;
             setLeader(session.isLeader);
-            if (!showBoard) return;
             void db
                 .query<string[]>(
                     `SELECT 'SY-' || (1000 + id::bigint), destination, dispatched_by,
@@ -51,7 +53,7 @@ function Switchyard({ session, showBoard }: { session: Session; showBoard: boole
         return () => {
             events.removeEventListener("refresh", refresh);
         };
-    }, [session, showBoard]);
+    }, [session]);
     function dispatch() {
         setBusy(true);
         void session
@@ -106,89 +108,79 @@ function Switchyard({ session, showBoard }: { session: Session; showBoard: boole
                             {leader ? "Leader" : "Follower"}
                         </span>
                     </div>
-                    {showBoard && (
-                        <div className="rail:grid rail:md:grid-cols-[1fr_18rem] rail:lg:grid-cols-[1fr_22rem]">
-                            <div className="rail:self-center rail:min-w-0 rail:p-2 rail:md:p-5">
-                                <RouteMap train={rows[0]?.[0]} latest={rows[0]?.[1]} />
-                            </div>
-                            <section className="rail:p-5 rail:bg-[#192734] rail:flex rail:flex-col rail:gap-3">
-                                <h2 className={label + " rail:m-0 rail:text-[#c9d3db]"}>Select destination</h2>
-                                {routes.map(({ name, color }, i) => (
-                                    <button
-                                        key={name}
-                                        aria-pressed={destination === name}
-                                        className="rail:font-sans rail:cursor-pointer rail:text-base rail:text-white rail:bg-transparent rail:border rail:border-solid rail:border-[#52606c] rail:aria-pressed:border-white rail:aria-pressed:bg-[#314353] rail:hover:bg-[#314353] rail:flex rail:items-center rail:px-3 rail:gap-3 rail:min-h-11"
-                                        onClick={() => {
-                                            setDestination(name);
-                                        }}
-                                    >
-                                        <span
-                                            className={label + " rail:px-2 rail:py-1 rail:text-[#121e29]"}
-                                            style={{ background: color }}
-                                        >
-                                            0{i + 1}
-                                        </span>
-                                        {name}
-                                        {destination === name && (
-                                            <svg className="rail:ml-auto" aria-hidden="true" width="20" height="20">
-                                                <path d="M2 10L8 16L18 4" stroke="white" strokeWidth="2" fill="none" />
-                                            </svg>
-                                        )}
-                                    </button>
-                                ))}
-                                <button
-                                    disabled={busy}
-                                    onClick={dispatch}
-                                    className={
-                                        button +
-                                        " rail:bg-[#ffbd42]! rail:text-[#121e29]! rail:mt-1 rail:flex rail:justify-between rail:items-center"
-                                    }
-                                >
-                                    Dispatch train{" "}
-                                    <span aria-hidden="true" className="rail:text-xl">
-                                        →
-                                    </span>
-                                </button>
-                            </section>
+                    <div className="rail:grid rail:md:grid-cols-[1fr_18rem] rail:lg:grid-cols-[1fr_22rem]">
+                        <div className="rail:self-center rail:min-w-0 rail:p-2 rail:md:p-5">
+                            <RouteMap train={rows[0]?.[0]} latest={rows[0]?.[1]} />
                         </div>
-                    )}
-                </div>
-                {showBoard ? (
-                    <>
-                        <p className="rail:text-sm">
-                            Open another tab to watch departures update live. Each tab shares one PostgreSQL database
-                            saved in this browser.
-                        </p>
-                        {error && (
-                            <p role="alert">
-                                {error}{" "}
+                        <section className="rail:p-5 rail:bg-[#192734] rail:flex rail:flex-col rail:gap-3">
+                            <h2 className={label + " rail:m-0 rail:text-[#c9d3db]"}>Select destination</h2>
+                            {routes.map(({ name, color }, i) => (
                                 <button
-                                    className={button}
+                                    key={name}
+                                    aria-pressed={destination === name}
+                                    className="rail:font-sans rail:cursor-pointer rail:text-base rail:text-white rail:bg-transparent rail:border rail:border-solid rail:border-[#52606c] rail:aria-pressed:border-white rail:aria-pressed:bg-[#314353] rail:hover:bg-[#314353] rail:flex rail:items-center rail:px-3 rail:gap-3 rail:min-h-11"
                                     onClick={() => {
-                                        location.reload();
+                                        setDestination(name);
                                     }}
                                 >
-                                    Retry
+                                    <span
+                                        className={label + " rail:px-2 rail:py-1 rail:text-[#121e29]"}
+                                        style={{ background: color }}
+                                    >
+                                        0{i + 1}
+                                    </span>
+                                    {name}
+                                    {destination === name && (
+                                        <svg className="rail:ml-auto" aria-hidden="true" width="20" height="20">
+                                            <path d="M2 10L8 16L18 4" stroke="white" strokeWidth="2" fill="none" />
+                                        </svg>
+                                    )}
                                 </button>
-                            </p>
-                        )}
-                        <div className="rail:flex rail:h-[45dvh] rail:min-h-80">
-                            <ResultGrid
-                                label="Departures"
-                                data={{ columns, rows }}
-                                summary={
-                                    <h2 className="rail:mr-auto rail:my-0 rail:text-xl rail:tracking-tight rail:font-sans">
-                                        Departures
-                                    </h2>
+                            ))}
+                            <button
+                                disabled={busy}
+                                onClick={dispatch}
+                                className={
+                                    button +
+                                    " rail:bg-[#ffbd42]! rail:text-[#121e29]! rail:mt-1 rail:flex rail:justify-between rail:items-center"
                                 }
-                            />
-                        </div>
-                    </>
-                ) : (
-                    <p className="rail:text-sm">
-                        Direct OPFS · Dispatch is paused. No demo tables or rows are created.
+                            >
+                                Dispatch train{" "}
+                                <span aria-hidden="true" className="rail:text-xl">
+                                    →
+                                </span>
+                            </button>
+                        </section>
+                    </div>
+                </div>
+                <p className="rail:text-sm">
+                    Open another tab to watch departures update live. Each tab shares one PostgreSQL database saved in
+                    this browser.
+                </p>
+                {error && (
+                    <p role="alert">
+                        {error}{" "}
+                        <button
+                            className={button}
+                            onClick={() => {
+                                location.reload();
+                            }}
+                        >
+                            Retry
+                        </button>
                     </p>
                 )}
+                <div className="rail:flex rail:h-[45dvh] rail:min-h-80">
+                    <ResultGrid
+                        label="Departures"
+                        data={{ columns, rows }}
+                        summary={
+                            <h2 className="rail:mr-auto rail:my-0 rail:text-xl rail:tracking-tight rail:font-sans">
+                                Departures
+                            </h2>
+                        }
+                    />
+                </div>
                 <DatabaseDialog
                     open={open}
                     onClose={() => {
@@ -237,7 +229,7 @@ const root = createRoot(element);
 root.render(<Startup />);
 void connect()
     .then((session) => {
-        root.render(<Switchyard session={session} showBoard={false} />);
+        root.render(<Switchyard session={session} />);
     })
     .catch((error: unknown) => {
         root.render(<Startup error={String(error)} />);

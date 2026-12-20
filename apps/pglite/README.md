@@ -1,6 +1,15 @@
 # Switchyard
 
-Run `pnpm install` and `pnpm pglite` from the repository root. Open [Switchyard](http://127.0.0.1:5198/). The dispatch board is paused for startup debugging. The worker creates no application tables or rows. **Open SQL** offers a read-only query that counts public tables. Choose **Switchyard · Read/write** to edit the database manually.
+Run `pnpm install` and `pnpm pglite` from the repository root. Open [Switchyard](http://127.0.0.1:5198/) and click **Open another tab**. Dispatch a train in either tab. Both boards show the latest 100 departures. Close the leader to see the remaining tab take over.
+
+**Open SQL** starts in read-only mode. Choose **Switchyard · Read/write** in Connection and run the starter INSERT or try the following statement.
+
+```sql
+INSERT INTO public.departures (destination)
+VALUES ('South Bank') RETURNING *;
+```
+
+The elected worker creates `public.departures` and seeds 12 sample departures only when the table is missing. An existing table stays untouched, even if it is empty.
 
 The [multi-tab worker](https://pglite.dev/docs/multi-tab-worker) shares one PostgreSQL session across tabs on this origin in this browser profile. When the leader closes, a follower takes over automatically. [OPFS](https://pglite.dev/docs/filesystems) keeps committed data across visits until site storage is cleared or evicted. Use Chrome or Firefox on HTTPS or localhost. If OPFS cannot open, the demo offers a retry. There is no fallback database.
 
