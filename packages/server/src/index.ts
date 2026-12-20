@@ -1,5 +1,6 @@
 import {
     PROTOCOL_VERSION,
+    accessModeSchema,
     errorResponse,
     messageIdSchema,
     methods,
@@ -95,7 +96,7 @@ export function attachDispatcher(
             okAsync(
                 Array.from(profiles, ([name, profile]) => ({
                     name,
-                    modes: profile.readWrite ? ["readOnly", "readWrite"] : ["readOnly"],
+                    modes: accessModeSchema.options.filter((mode) => profile[mode]),
                 })),
             ),
         ),

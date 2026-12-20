@@ -144,6 +144,14 @@ SELECT count(*) FROM sample.books;`}</CodeSample>
                     persist in browser storage and other tabs see them when you rerun a query. Clearing site data
                     removes the database. Keep a separate copy of anything important.
                 </p>
+                <h2>Run advanced SQL</h2>
+                <p>
+                    Choose <strong>PGlite · Full SQL</strong> for query plans, indexes, maintenance and explicit
+                    transactions. Run all stops on the first execution error. Earlier changes may already have
+                    committed. Use one browser tab for transactions because another tab can commit or roll back your
+                    changes.
+                </p>
+                <CodeSample language="SQL">EXPLAIN ANALYZE SELECT * FROM sample.books WHERE id = 1;</CodeSample>
             </>
         ),
     },

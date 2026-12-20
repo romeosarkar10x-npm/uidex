@@ -16,7 +16,7 @@ The [protocol](packages/protocol/src/rpc.ts) defines the RPC methods, parameters
 
 1. The host passes a [DatabaseClient](packages/client/src/index.ts) to [DatabaseExplorer](packages/react/src/components/DatabaseExplorer.tsx). Each mount creates an [explorer store](packages/react/src/store.ts) for its tabs, drafts, catalog, and results. The host owns the transport.
 2. The store calls `initialize` to negotiate a protocol version, then `profiles.list` to discover the profiles and access modes available to this peer. The client matches replies to requests and validates the returned data.
-3. On `connection.open`, the [dispatcher](packages/server/src/index.ts) resolves the requested profile and mode against the host's [access profiles](packages/server/src/driver.ts). It opens the driver connection and returns a connection ID, mode, and capabilities. Each peer has one active connection. A successful replacement closes the previous connection.
+3. On `connection.open`, the [dispatcher](packages/server/src/index.ts) resolves the requested profile and mode against the host's [access profiles](packages/server/src/driver.ts). It opens the driver connection and returns a connection ID, mode, and capabilities. Each peer has one active connection. A successful replacement closes the previous connection. Profiles require `readOnly` and may independently offer `readWrite` and `fullSql`. The explorer starts read-only and only lists modes the host registered. A host should register `fullSql` only with a driver that supports user-managed transactions and session state. Database grants still apply.
 4. The store uses those capabilities to load the catalog and enable interactions. Connection-scoped requests carry the connection ID. The dispatcher rejects IDs that do not belong to the active connection.
 5. For a single statement, `query.execute` returns a query ID. The store retrieves rows through `query.fetch`. Run all uses `query.scriptResult` for statement outcomes. The [PostgreSQL query implementation](packages/driver-postgres/src/queries.ts) manages execution, cancellation, and cleanup.
 
@@ -42,7 +42,11 @@ The [connection.open result](packages/protocol/src/rpc.ts) defines the capabilit
 
 Both drivers import [postgres-common](packages/postgres-common/src/index.ts) for catalog SQL, PostgreSQL syntax diagnostics, statement splitting, access-mode validation, cell decoding and SQLSTATE mapping. A top-level SELECT can contain writes in a CTE, so both drivers also enforce read-only mode at execution time. The shared parser accepts SELECT, INSERT, UPDATE, DELETE and MERGE in read/write mode. PGlite hosts can opt into table changes with `allowSchemaChanges`.
 
-The Node driver owns its connections, temporary files, cursors, timing and cancellation. The [PGlite driver](packages/driver-pglite/README.md) wraps operations in transactions on a host-owned instance, buffers results for paging, and releases handles without closing the database. Both support atomic scripts. The dispatcher works in browsers and Node via Web Crypto.
+The Node driver owns its connections, temporary files, cursors, timing and cancellation. The [PGlite driver](packages/driver-pglite/README.md) uses a host-owned instance, buffers results for paging, and releases handles without closing the database. Both drivers run scripts atomically in Read-only and Read/write. The dispatcher works in browsers and Node via Web Crypto.
+
+Full SQL skips the statement allowlist. Both drivers still parse the input, enforce statement and result limits, and execute scripts in order. Each statement runs with the database's normal transaction behavior. A runtime error stops the script and earlier commits remain. Users can span runs with `BEGIN`, `COMMIT` and `ROLLBACK`.
+
+PostgreSQL keeps a dedicated execution backend for a Full SQL connection. A separate control connection handles catalog queries, timing and cancellation. Releasing a result leaves the backend open. PGlite runs directly on the host's session and sends `ROLLBACK` when closing a Full SQL connection. Tabs using one worker can affect each other's [transactions and session state](todos/pglite-shared-transactions.md).
 
 ### Example: schema selection
 

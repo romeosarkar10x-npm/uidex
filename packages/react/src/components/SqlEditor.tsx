@@ -60,6 +60,10 @@ function ProfileEditor({ explorer, cache, tab }: { explorer: Explorer; cache: Ed
     const catalogBusy = useStore(explorer.store, (s) => s.catalogBusy);
     const connectionBusy = catalogBusy || runningElsewhere !== null;
     const scripts = useStore(explorer.store, (s) => !!s.connection?.capabilities.scripts);
+    const fullSql = useStore(explorer.store, (s) => s.connection?.mode === "fullSql");
+    const runAllDescription = fullSql
+        ? "statements in order. Earlier changes may persist if a later statement fails."
+        : "all SQL in one transaction.";
     const phase = useStore(explorer.store, (s) => s.phase);
     const busy = ["executing", "fetching", "stopping"].includes(phase);
     const {
@@ -126,7 +130,7 @@ function ProfileEditor({ explorer, cache, tab }: { explorer: Explorer; cache: Ed
             <span className="uidex:sr-only" id={instructions}>
                 Suggestions show while typing. Control+Space opens suggestions, arrows pick one, and Tab takes it. Enter
                 starts a new line. {shortcut} runs the selection or the statement at the cursor.
-                {scripts && " Holding Shift with Command or Control and Enter runs all SQL in one transaction."}
+                {scripts && ` Command or Control with Shift and Enter runs ${runAllDescription}`}
                 {vimEnabled &&
                     ' Use "+yy to copy a line, "+y to copy a visual selection, and "+p to paste. In Insert mode, press Ctrl+R then + to paste from the clipboard.'}
                 {vimEnabled
@@ -210,7 +214,7 @@ function ProfileEditor({ explorer, cache, tab }: { explorer: Explorer; cache: Ed
                             className={button}
                             type="button"
                             disabled={!enabled || connectionBusy || !allAllowed}
-                            data-uidex-tip={`Runs all the SQL, as one transaction (${mac ? "⌘⇧Enter" : "Ctrl+Shift+Enter"})`}
+                            data-uidex-tip={`Runs ${runAllDescription} (${mac ? "⌘⇧Enter" : "Ctrl+Shift+Enter"})`}
                             onClick={() => {
                                 run(true);
                             }}

@@ -229,3 +229,66 @@ test("executes, pages, cancels and releases queries over the public RPC contract
         .poll(async () => (await db.pool.query("SELECT 1 FROM pg_stat_activity WHERE usename LIKE 'uidex_%'")).rowCount)
         .toBe(0);
 }, 90_000);
+
+test("Full SQL keeps a backend across runs and leaves transaction boundaries to the user", async ({
+    onTestFinished,
+}) => {
+    const db = await startPostgres();
+    onTestFinished(() => db.close());
+    await db.pool.query("GRANT CREATE ON SCHEMA demo TO uidex_writer");
+    const connection = (await postgresDriver(db.writer).connect("fullSql"))._unsafeUnwrap();
+    onTestFinished(() => connection.close());
+    async function run(sql: string) {
+        const { queryId } = (await connection.execute(sql))._unsafeUnwrap();
+        return (await connection.fetch(queryId, 100))._unsafeUnwrap();
+    }
+    async function script(sql: string) {
+        const { queryId } = (await connection.execute(sql, true))._unsafeUnwrap();
+        if (!connection.scriptResult) throw new Error("Missing script support");
+        return connection.scriptResult(queryId);
+    }
+    const results = (
+        await script(
+            "CREATE TABLE demo.notes(id int); CREATE INDEX ON demo.notes(id); VACUUM demo.notes; PREPARE find_note(int) AS SELECT id FROM demo.notes WHERE id=$1;",
+        )
+    )._unsafeUnwrap();
+    expect(results.map((r) => r.command)).toEqual(["CREATE", "CREATE", "VACUUM", "PREPARE"]);
+    await run("BEGIN");
+    await run("SET LOCAL enable_seqscan = off");
+    expect((await run("SHOW enable_seqscan")).rows).toEqual([["off"]]);
+    await run("INSERT INTO demo.notes VALUES (42)");
+    expect((await run("EXECUTE find_note(42)")).rows).toEqual([[42]]);
+    await run("ROLLBACK");
+    expect((await run("EXECUTE find_note(42)")).rows).toEqual([]);
+    const failed = (
+        await script("INSERT INTO demo.notes VALUES (3); SELECT 1/0; DELETE FROM demo.notes;")
+    )._unsafeUnwrapErr();
+    expect(failed.message).toContain("Statement 2");
+    expect(failed.rolledBack).toBeUndefined();
+    expect((await db.pool.query("SELECT id FROM demo.notes")).rows).toEqual([{ id: 3 }]);
+    (await script("BEGIN; INSERT INTO demo.notes VALUES (4); COMMIT;"))._unsafeUnwrap();
+    (await script("BEGIN; SELECT 1/0;"))._unsafeUnwrapErr();
+    await run("ROLLBACK");
+    expect((await run("EXECUTE find_note(4)")).rows).toEqual([[4]]);
+    const denied = (await script("SELECT * FROM hidden.private_notes"))._unsafeUnwrapErr();
+    expect(denied.kind).toBe("permission");
+    const { queryId } = (await connection.execute("SELECT pg_sleep(30)"))._unsafeUnwrap();
+    const waiting = connection.fetch(queryId, 1);
+    await expect
+        .poll(
+            async () =>
+                (
+                    await db.pool.query(
+                        "SELECT 1 FROM pg_stat_activity WHERE usename='uidex_writer' AND wait_event='PgSleep'",
+                    )
+                ).rowCount,
+        )
+        .toBe(1);
+    (await connection.closeQuery(queryId, true))._unsafeUnwrap();
+    expect((await waiting)._unsafeUnwrapErr().kind).toBe("cancellation");
+    expect((await run("EXECUTE find_note(4)")).rows).toEqual([[4]]);
+    await run("BEGIN");
+    await run("DELETE FROM demo.notes");
+    await connection.close();
+    expect((await db.pool.query("SELECT id FROM demo.notes ORDER BY id")).rows).toEqual([{ id: 3 }, { id: 4 }]);
+}, 90_000);

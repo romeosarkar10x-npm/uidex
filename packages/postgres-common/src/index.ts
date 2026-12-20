@@ -71,7 +71,7 @@ export async function statements(sql: string, mode: AccessMode, script: boolean,
                 ("DropStmt" in stmt && stmt.DropStmt.removeType === "OBJECT_TABLE") ||
                 ("RenameStmt" in stmt &&
                     (stmt.RenameStmt.renameType === "OBJECT_TABLE" || stmt.RenameStmt.renameType === "OBJECT_COLUMN")));
-        if (!stmt || (!tableChange && !allowed.some((key) => Object.hasOwn(stmt, key))))
+        if (!stmt || (mode !== "fullSql" && !tableChange && !allowed.some((key) => Object.hasOwn(stmt, key))))
             throw new QueryFailure("permission", "Only queries and data changes are supported");
         if (mode === "readOnly" && !Object.hasOwn(stmt, "SelectStmt"))
             throw new QueryFailure("permission", "Connection is read-only");

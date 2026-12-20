@@ -68,8 +68,16 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
         const parent = container.current;
         if (!parent) return;
         const language = new Compartment();
-        const diagnostics = new Compartment();
         const state = explorer.store.getState();
+        const connectionSettings = new Compartment();
+        const extensionsFor = (connection: typeof state.connection) => [
+            sqlDiagnostics(explorer, connection),
+            placeholder(
+                connection?.mode === "fullSql"
+                    ? "SELECT … — use BEGIN and COMMIT to group statements"
+                    : "SELECT … — several statements run as one transaction",
+            ),
+        ];
         const cached = cache.tabs.get(tab);
         const restore = cached?.doc.toString() === state.draft ? cached : undefined;
         let escapeUntil = 0;
@@ -88,12 +96,11 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
                 ...(restore && { selection: restore.selection }),
                 extensions: [
                     editorAppearance,
-                    diagnostics.of(sqlDiagnostics(explorer, state.connection)),
+                    connectionSettings.of(extensionsFor(state.connection)),
                     history(),
                     ...(restore ? [historyField.init(() => restore.history)] : []),
                     language.of(postgresSupport(state.catalog, state.builtIns, state.routines)),
 
-                    placeholder("SELECT … — several statements run as one transaction"),
                     access.of([]),
                     EditorView.contentAttributes.of({
                         "aria-label": "SQL to run against the database",
@@ -259,7 +266,7 @@ export function useSqlEditorView(explorer: Explorer, cache: EditorCache, tab: nu
         const off = explorer.store.subscribe((s, previous) => {
             if (s.activeTab !== state.activeTab) return;
             if (s.connection !== previous.connection)
-                editor.dispatch({ effects: diagnostics.reconfigure(sqlDiagnostics(explorer, s.connection)) });
+                editor.dispatch({ effects: connectionSettings.reconfigure(extensionsFor(s.connection)) });
             if (s.catalog !== previous.catalog || s.builtIns !== previous.builtIns || s.routines !== previous.routines)
                 editor.dispatch({ effects: language.reconfigure(postgresSupport(s.catalog, s.builtIns, s.routines)) });
             if (s.draft !== editor.state.doc.toString())

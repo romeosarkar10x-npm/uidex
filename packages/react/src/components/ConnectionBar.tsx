@@ -26,8 +26,8 @@ export function ConnectionBar({
     const runningTab = useStore(explorer.store, (s) => s.runningTab);
     const options = profiles.flatMap((p) => p.modes.map((mode) => ({ profile: p.name, mode })));
     const choice = options.findIndex((o) => o.profile === profile && o.mode === connection?.mode);
-    const mode = (value: string) => (value === "readWrite" ? "Read/write" : "Read-only");
-    const busy = runningTab !== null && (lockWhileRunning || connection?.mode === "readWrite");
+    const labels = { readOnly: "Read-only", readWrite: "Read/write", fullSql: "Full SQL" };
+    const busy = runningTab !== null && (lockWhileRunning || connection?.mode !== "readOnly");
     return (
         <div
             data-component="ConnectionBar"
@@ -53,7 +53,7 @@ export function ConnectionBar({
                     }
                     options={options.map((o, value) => ({
                         value,
-                        label: (profileLabel ?? o.profile) + " · " + mode(o.mode),
+                        label: (profileLabel ?? o.profile) + " · " + labels[o.mode],
                     }))}
                     onChange={(index) => {
                         const selected = options[index];

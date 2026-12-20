@@ -105,7 +105,7 @@ export class DatabaseClient {
             .map((value) => {
                 if (method === "connection.open" && value && "connectionId" in value) {
                     this.pendingWrites.clear();
-                    this.writableConnection = value.mode === "readWrite" ? value.connectionId : undefined;
+                    this.writableConnection = value.mode !== "readOnly" ? value.connectionId : undefined;
                 }
                 if (singleStatement && writable && value && "queryId" in value) this.pendingWrites.add(value.queryId);
                 if (queryId && (method === "query.fetch" || method === "query.close" || method === "query.cancel")) {

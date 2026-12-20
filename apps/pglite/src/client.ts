@@ -7,6 +7,6 @@ import type { PGliteWorker } from "@electric-sql/pglite/worker";
 export function demoClient(db: PGliteWorker) {
     const [transport, server] = createMemoryTransport();
     const driver = pgliteDriver(db, { allowSchemaChanges: true });
-    attachDispatcher(server, new Map([["PGlite", { readOnly: driver, readWrite: driver }]]));
+    attachDispatcher(server, new Map([["PGlite", { readOnly: driver, readWrite: driver, fullSql: driver }]]));
     return new DatabaseClient(transport);
 }

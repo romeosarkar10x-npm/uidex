@@ -21,4 +21,6 @@ export interface DatabaseDriver {
 export interface AccessProfile {
     readOnly: DatabaseDriver;
     readWrite?: DatabaseDriver;
+    /** Opt in only with a driver that supports user-managed transactions and session state. */
+    fullSql?: DatabaseDriver;
 }

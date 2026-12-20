@@ -46,6 +46,7 @@ function connection(db: PGliteInterface, mode: AccessMode, options: PGliteDriver
     type Parts = Awaited<ReturnType<typeof statements>>;
     type Handle = { timer: ReturnType<typeof setTimeout>; value: Pages | Parts };
     const queries = new Map<QueryId, Handle>();
+    let pending: Promise<void> = Promise.resolve();
     let closed = false;
     let starting = 0;
     function release(id: QueryId) {
@@ -84,12 +85,35 @@ function connection(db: PGliteInterface, mode: AccessMode, options: PGliteDriver
         if (mode === "readWrite" && options.onCommit) queueMicrotask(options.onCommit);
         return result;
     }
-    const query = (tx: Transaction, sql: string) => tx.query<unknown[]>(sql, [], { rowMode: "array", parsers });
+    type Executor = Pick<Transaction, "query">;
+    function run<T>(work: (tx: Executor) => Promise<T>) {
+        if (mode !== "fullSql") return transaction(work);
+        // Keep runs in order without starting a transaction around them.
+        const result = pending.then(() => work(db));
+        pending = result.then(
+            () => undefined,
+            () => undefined,
+        );
+        return result;
+    }
+    async function query(tx: Executor, sql: string) {
+        if (closed) throw new QueryFailure("disconnect", "Connection closed");
+        try {
+            return await tx.query<unknown[]>(sql, [], { rowMode: "array", parsers });
+        } catch (cause) {
+            if (mode === "fullSql" && !isPostgresError(cause))
+                throw new QueryFailure(
+                    "outcomeUnknown",
+                    "Write acknowledgement unavailable. Inspect the database before retrying.",
+                );
+            throw cause;
+        }
+    }
     async function runScript(parts: Parts) {
         const results = new ScriptResults();
         starting++;
         try {
-            return await transaction(async (tx) => {
+            return await run(async (tx) => {
                 for (const part of parts) results.append(await query(tx, part.sql));
                 return results.statements;
             });
@@ -100,7 +124,7 @@ function connection(db: PGliteInterface, mode: AccessMode, options: PGliteDriver
             throw new QueryFailure(
                 failure.kind,
                 `Statement ${String(results.statements.length + 1)}: ${failure.message}`,
-                true,
+                mode === "fullSql" ? undefined : true,
                 failure.position ? part.offset + failure.position : undefined,
             );
         } finally {
@@ -113,7 +137,7 @@ function connection(db: PGliteInterface, mode: AccessMode, options: PGliteDriver
             const parts = await statements(sql, mode, script, options.allowSchemaChanges);
             const id = queryIdSchema.parse(crypto.randomUUID());
             if (script) retain(id, parts);
-            else retain(id, new Pages(await transaction((tx) => query(tx, sql))));
+            else retain(id, new Pages(await run((tx) => query(tx, sql))));
             return { queryId: id };
         } finally {
             starting--;
@@ -177,10 +201,14 @@ function connection(db: PGliteInterface, mode: AccessMode, options: PGliteDriver
             release(id);
             return okAsync(null);
         },
-        close() {
+        async close() {
+            if (closed) return;
             closed = true;
             for (const id of queries.keys()) release(id);
-            return Promise.resolve();
+            if (mode === "fullSql") {
+                await pending;
+                if (!db.closed) await db.query("ROLLBACK");
+            }
         },
     };
 }

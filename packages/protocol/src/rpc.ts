@@ -6,7 +6,7 @@ export const sessionIdSchema = z.uuid().brand<"SessionId">();
 export const connectionIdSchema = z.uuid().brand<"ConnectionId">();
 export const queryIdSchema = z.uuid().brand<"QueryId">();
 
-export const accessModeSchema = z.enum(["readOnly", "readWrite"]);
+export const accessModeSchema = z.enum(["readOnly", "readWrite", "fullSql"]);
 export type AccessMode = z.infer<typeof accessModeSchema>;
 export type ConnectionId = z.infer<typeof connectionIdSchema>;
 export const catalogColumnSchema = z.object({

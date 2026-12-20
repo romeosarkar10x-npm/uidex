@@ -33,6 +33,7 @@ export function postgresDriver(config: pg.ClientConfig, options: { queryIdleMs?:
             async function connect(): Promise<DriverConnection> {
                 try {
                     await client.connect();
+                    await queries.openSession();
                     if (mode === "readOnly") await client.query("SET default_transaction_read_only = on");
                     capabilities.databaseTiming = await client
                         .query(

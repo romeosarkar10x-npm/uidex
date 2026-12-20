@@ -113,3 +113,80 @@ test("opt-in DDL and scripts commit atomically, roll back on error and truncate 
     expect((await db.query("SELECT * FROM items")).rows).toEqual([{ id: 1, label: "a;λ" }]);
     expect((await script("DROP TABLE items;")).isOk()).toBe(true);
 }, 15000);
+
+test("Full SQL is opt-in and supports native SQL and user-managed transactions across RPC runs", async ({
+    onTestFinished,
+}) => {
+    const db = await PGlite.create();
+    const driver = pgliteDriver(db);
+    const [channel, server] = createMemoryTransport();
+    const close = attachDispatcher(
+        server,
+        new Map([
+            ["restricted", { readOnly: driver, readWrite: driver }],
+            ["course", { readOnly: driver, fullSql: driver }],
+        ]),
+    );
+    const client = new DatabaseClient(channel);
+    onTestFinished(async () => {
+        await close();
+        await db.close();
+    });
+    (await client.initialize())._unsafeUnwrap();
+    expect((await client.request("profiles.list", {}))._unsafeUnwrap()).toEqual([
+        { name: "restricted", modes: ["readOnly", "readWrite"] },
+        { name: "course", modes: ["readOnly", "fullSql"] },
+    ]);
+    expect(
+        (await client.request("connection.open", { profile: "restricted", mode: "fullSql" }))._unsafeUnwrapErr().kind,
+    ).toBe("permission");
+    const reader = (await client.request("connection.open", { profile: "course" }))._unsafeUnwrap();
+    expect(reader.mode).toBe("readOnly");
+    const { connectionId } = (
+        await client.request("connection.open", { profile: "course", mode: "fullSql" })
+    )._unsafeUnwrap();
+    async function run(sql: string) {
+        const { queryId } = (await client.request("query.execute", { connectionId, sql }))._unsafeUnwrap();
+        return (await client.request("query.fetch", { connectionId, queryId }))._unsafeUnwrap();
+    }
+    async function script(sql: string) {
+        const { queryId } = (
+            await client.request("query.execute", { connectionId, sql, script: true })
+        )._unsafeUnwrap();
+        return client.request("query.scriptResult", { connectionId, queryId });
+    }
+    const ddl = (
+        await script(`
+        CREATE TABLE items(id int PRIMARY KEY);
+        CREATE INDEX items_idx ON items(id);
+        CREATE VIEW visible_items AS SELECT * FROM items;
+        CREATE POLICY items_policy ON items USING (true);
+        VACUUM items;
+        EXPLAIN ANALYZE SELECT * FROM visible_items;
+    `)
+    )._unsafeUnwrap();
+    expect(ddl.map((result) => result.command)).toEqual(["CREATE", "CREATE", "CREATE", "CREATE", "VACUUM", "EXPLAIN"]);
+    expect(ddl[5]?.rows[0]?.[0]).toContain("actual time");
+    await run("PREPARE find_item(int) AS SELECT id FROM items WHERE id=$1");
+    await run("BEGIN");
+    await run("SET LOCAL enable_seqscan = off");
+    expect((await run("SHOW enable_seqscan")).rows).toEqual([["off"]]);
+    await run("INSERT INTO items VALUES(1)");
+    expect((await run("EXECUTE find_item(1)")).rows).toEqual([[1]]);
+    await run("ROLLBACK");
+    expect((await run("SHOW enable_seqscan")).rows).toEqual([["on"]]);
+    expect((await run("EXECUTE find_item(1)")).rows).toEqual([]);
+    (await script("BEGIN; INSERT INTO items VALUES(2); COMMIT;"))._unsafeUnwrap();
+    const failure = (
+        await script("INSERT INTO items VALUES (3); SELECT missing; DELETE FROM items;")
+    )._unsafeUnwrapErr();
+    expect(failure.message).toContain("Statement 2");
+    expect(failure.rolledBack).toBeUndefined();
+    expect((await run("SELECT id FROM items ORDER BY id")).rows).toEqual([[2], [3]]);
+    expect((await script("BEGIN; SELECT 1/0;"))._unsafeUnwrapErr().rolledBack).toBeUndefined();
+    await run("ROLLBACK");
+    await run("BEGIN");
+    await run("DELETE FROM items");
+    (await client.request("connection.open", { profile: "course" }))._unsafeUnwrap();
+    expect((await db.query("SELECT id FROM items ORDER BY id")).rows).toEqual([{ id: 2 }, { id: 3 }]);
+}, 15000);

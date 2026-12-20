@@ -344,7 +344,11 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
     }
 
     async function connect(profile: string, mode: AccessMode) {
-        if (get().disconnected || active?.connection.mode === "readWrite" || (get().connecting && get().profile))
+        if (
+            get().disconnected ||
+            (active && active.connection.mode !== "readOnly") ||
+            (get().connecting && get().profile)
+        )
             return;
         const version = ++generation;
         const previous = get().connection;
@@ -462,7 +466,7 @@ export function createExplorer(client: DatabaseClient, initialSql: string, draft
             stored = null;
             const unknown =
                 query(active?.tab ?? get().activeTab).problem?.kind === "outcomeUnknown" ||
-                (active?.connection.mode === "readWrite" && !query(active.tab).pages.length);
+                (active && active.connection.mode !== "readOnly" && !query(active.tab).pages.length);
             finish(
                 "failed",
                 unknown

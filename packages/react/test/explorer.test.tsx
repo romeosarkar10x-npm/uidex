@@ -35,6 +35,7 @@ afterEach(cleanup);
 function fixture(
     profileNames = ["local"],
     capabilities: { schemas?: boolean; execute?: boolean; cancellation?: boolean } = { schemas: true },
+    modes = ["readOnly", "readWrite"],
 ) {
     const [transport, server] = createMemoryTransport();
     const client = new DatabaseClient(transport);
@@ -64,7 +65,7 @@ function fixture(
             }
             const results: Record<Method, () => unknown> = {
                 initialize: () => ({ version: PROTOCOL_VERSION, sessionId: crypto.randomUUID() }),
-                "profiles.list": () => profileNames.map((name) => ({ name, modes: ["readOnly", "readWrite"] })),
+                "profiles.list": () => profileNames.map((name) => ({ name, modes })),
                 "connection.open": () => ({
                     connectionId: crypto.randomUUID(),
                     mode: typeof params === "object" && params && "mode" in params ? params.mode : "readOnly",
@@ -811,6 +812,31 @@ describe("DatabaseExplorer", () => {
         expect(alert.textContent).toContain("Inspect the database before retrying");
         expect(alert.textContent).not.toContain("rolled back");
         root.unmount();
+    });
+    it("offers Full SQL when authorized and protects a pending write on disconnect", async () => {
+        const f = fixture(["course"], {}, ["readOnly", "fullSql"]);
+        render(<DatabaseExplorer client={f.client} initialSql="VACUUM items;" />);
+        const choice = await screen.findByRole("combobox", { name: "Connection" });
+        await waitFor(() => {
+            expect(choice.textContent).toContain("Read-only");
+        });
+        await userEvent.click(choice);
+        expect(screen.queryByRole("option", { name: "course · Read/write" })).toBeNull();
+        await userEvent.click(screen.getByRole("option", { name: "course · Full SQL" }));
+        await waitFor(() => {
+            expect(choice.textContent).toContain("Full SQL");
+        });
+        expect(screen.getByRole("button", { name: "Run all" }).getAttribute("data-uidex-tip")).toContain(
+            "Earlier changes may persist",
+        );
+        f.hold.add("query.execute");
+        fireEvent.click(screen.getByRole("button", { name: "Run statement" }));
+        await waitFor(() => {
+            expect(f.pending.has("query.execute")).toBe(true);
+        });
+        expect(choice.hasAttribute("disabled")).toBe(true);
+        f.server.close();
+        expect((await screen.findByRole("alert")).textContent).toContain("Inspect the database before retrying");
     });
     it("discards an old connection's fetch response", async () => {
         const f = fixture();

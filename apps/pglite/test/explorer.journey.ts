@@ -86,3 +86,31 @@ test("narrow dark explorer", async ({ page }) => {
         await expect(page.locator('[data-component="DatabaseExplorerView"]')).toBeVisible();
     }
 });
+
+test("Full SQL keeps transactions and prepared statements across runs in the worker", async ({ page }) => {
+    await page.goto("/");
+    const connection = page.getByRole("combobox", { name: "Connection" });
+    await expect(connection).toHaveText("PGlite · Read-only", { timeout: 15000 });
+    await connection.click();
+    await page.getByRole("option", { name: "PGlite · Full SQL" }).click();
+    await expect(connection).toHaveText("PGlite · Full SQL");
+    const editor = page.locator(".cm-content");
+    const all = page.getByRole("button", { name: "Run all", exact: true });
+    await expect(all).toHaveAttribute("data-uidex-tip", /Earlier changes may persist/);
+    await editor.fill(
+        "CREATE TABLE notes(id integer); CREATE INDEX ON notes(id); VACUUM notes; PREPARE note_count AS SELECT count(*)::int FROM notes; BEGIN; INSERT INTO notes VALUES(42); EXECUTE note_count;",
+    );
+    await all.click();
+    await expect(page.getByRole("gridcell", { name: /\b1$/ })).toBeVisible();
+    await editor.fill("ROLLBACK; EXECUTE note_count;");
+    await all.click();
+    await expect(page.getByRole("gridcell", { name: /\b0$/ })).toBeVisible();
+    await editor.fill("EXPLAIN ANALYZE SELECT * FROM notes;");
+    await page.getByRole("button", { name: "Run statement", exact: true }).click();
+    await expect(page.getByRole("gridcell", { name: /Execution Time/ })).toBeVisible();
+    await connection.click();
+    await page.getByRole("option", { name: "PGlite · Read/write" }).click();
+    await expect(all).toHaveAttribute("data-uidex-tip", /one transaction/);
+    await all.click();
+    await expect(page.getByRole("alert").first()).toContainText("Only queries and data changes are supported");
+});

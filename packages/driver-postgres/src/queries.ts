@@ -16,6 +16,15 @@ import Cursor from "pg-cursor";
 import pg from "pg";
 import { StoredRows } from "./stored-rows.js";
 
+function writeError(cause: unknown) {
+    if (cause instanceof QueryFailure || (cause instanceof pg.DatabaseError && cause.severity === "ERROR"))
+        return cause;
+    return new QueryFailure(
+        "outcomeUnknown",
+        "Write acknowledgement unavailable. Inspect the database before retrying.",
+    );
+}
+
 type Row = (string | null)[];
 function read(cursor: Cursor<Row>, count: number) {
     return new Promise<{
@@ -50,10 +59,14 @@ export function queryOperations(
     capabilities: DriverConnection["capabilities"],
 ) {
     const queries = new Map<QueryId, Execution>();
+    // Full SQL owns a single backend. Result handles can outlive the statement that produced them.
+    const session = mode === "fullSql" ? new pg.Client(config) : undefined;
+    let sessionPid = 0;
+    let running: QueryId | undefined;
     let closed = false;
     class Execution {
         readonly id = queryIdSchema.parse(randomUUID());
-        readonly client = new pg.Client(config);
+        readonly client = session ?? new pg.Client(config);
         pid?: number;
         ended = false;
         fetching = false;
@@ -62,9 +75,10 @@ export function queryOperations(
         timer?: NodeJS.Timeout;
         result?: Promise<Omit<QueryPage, "rows" | "done">>;
         constructor() {
-            this.client.on("error", () => {
-                /* Active operations also receive connection failures. */
-            });
+            if (!session)
+                this.client.on("error", () => {
+                    /* Active operations also receive connection failures. */
+                });
         }
         assertOpen() {
             if (this.ended) throw new QueryFailure("disconnect", "Connection closed");
@@ -73,21 +87,31 @@ export function queryOperations(
         async start(sql: string, script: boolean) {
             const parts = await statements(sql, mode, script);
             this.assertOpen();
-            await this.client.connect();
-            const pid = await this.client.query<{ pid: number }>("SELECT pg_backend_pid() AS pid");
-            this.pid = pid.rows[0]?.pid ?? 0;
+            if (!session) {
+                await this.client.connect();
+                const pid = await this.client.query<{ pid: number }>("SELECT pg_backend_pid() AS pid");
+                this.pid = pid.rows[0]?.pid ?? 0;
+            } else {
+                this.pid = sessionPid;
+            }
             if (script) {
-                await this.client.query(mode === "readOnly" ? "BEGIN READ ONLY" : "BEGIN READ WRITE");
+                if (!session) await this.client.query(mode === "readOnly" ? "BEGIN READ ONLY" : "BEGIN READ WRITE");
                 this.script = parts;
             } else {
                 if (mode === "readOnly") await this.client.query("SET default_transaction_read_only = on");
                 this.assertOpen();
+                this.claimSession();
                 this.result = this.runStatement(sql);
                 void this.result.catch(() => undefined);
             }
             this.assertOpen();
             this.arm();
             return { queryId: this.id };
+        }
+        claimSession() {
+            if (!session) return;
+            if (running) throw new QueryFailure("busy", "Another statement is running on this connection");
+            running = this.id;
         }
         async runStatement(sql: string) {
             const config: pg.QueryArrayConfig = { text: sql, rowMode: "array", types: { getTypeParser: () => String } };
@@ -126,21 +150,12 @@ export function queryOperations(
                         databaseMs = sample.ms;
                 }
             } catch (error) {
-                if (
-                    !this.ended &&
-                    mode === "readWrite" &&
-                    !(error instanceof pg.DatabaseError && error.severity === "ERROR")
-                ) {
-                    throw new QueryFailure(
-                        "outcomeUnknown",
-                        "Write acknowledgement unavailable. Inspect the database before retrying.",
-                    );
-                }
-                throw error;
+                throw !this.ended && mode !== "readOnly" ? writeError(error) : error;
             } finally {
                 if (!this.ended) {
                     this.pid = 0;
-                    await this.client.end().catch(() => undefined);
+                    if (session) running = undefined;
+                    else await this.client.end().catch(() => undefined);
                 }
             }
             this.assertOpen();
@@ -184,6 +199,7 @@ export function queryOperations(
         async collect() {
             if (!this.script || this.fetching)
                 throw new QueryFailure("invalidRequest", "Script unavailable or already being collected");
+            this.claimSession();
             this.fetching = true;
             clearTimeout(this.timer);
             const results: StatementResult[] = [];
@@ -202,8 +218,10 @@ export function queryOperations(
                     };
                     // Reserve room for the command tag and final count before retaining any rows.
                     bytes += Buffer.byteLength(JSON.stringify(statement)) + 64;
-                    if (bytes > MAX_PAGE_BYTES)
+                    if (bytes > MAX_PAGE_BYTES) {
+                        if (!batch.complete) await cursor.close();
                         throw new QueryFailure("database", "Script results exceed the size limit");
+                    }
                     for (;;) {
                         for (const row of batch.rows) {
                             statement.rowCount++;
@@ -217,6 +235,8 @@ export function queryOperations(
                             }
                         }
                         if (batch.complete) break;
+                        // Cancellation can arrive between batches while the portal is suspended.
+                        if (this.ended && session) await cursor.close();
                         this.assertOpen();
                         batch = await read(cursor, 16);
                     }
@@ -224,11 +244,18 @@ export function queryOperations(
                     if (!statement.columns.length) statement.rowCount = batch.affectedRows ?? 0;
                     results.push(statement);
                 }
-                await this.commit();
+                if (session) {
+                    this.assertOpen();
+                    running = undefined;
+                    await this.stop();
+                } else await this.commit();
                 return results;
-            } catch (error) {
+            } catch (cause) {
+                if (session && !this.ended) running = undefined;
+                const error = session && !this.ended ? writeError(cause) : cause;
                 const unknown = error instanceof QueryFailure && error.kind === "outcomeUnknown";
                 const rolledBack =
+                    !session &&
                     !this.ended &&
                     !unknown &&
                     (await this.client.query("ROLLBACK").then(
@@ -265,6 +292,16 @@ export function queryOperations(
             return this.closing;
         }
         async release() {
+            if (session) {
+                if (running === this.id) {
+                    try {
+                        await control.query("SELECT pg_cancel_backend($1)", [this.pid]);
+                    } finally {
+                        running = undefined;
+                    }
+                }
+                return;
+            }
             try {
                 // Terminating this execution's dedicated backend interrupts active work and rolls back open transactions.
                 if (this.pid) await control.query("SELECT pg_terminate_backend($1)", [this.pid]);
@@ -337,9 +374,19 @@ export function queryOperations(
     };
     return {
         operations,
+        async openSession() {
+            if (!session) return;
+            session.on("error", () => {
+                closed = true;
+            });
+            await session.connect();
+            const pid = await session.query<{ pid: number }>("SELECT pg_backend_pid() AS pid");
+            sessionPid = pid.rows[0]?.pid ?? 0;
+        },
         async close() {
             closed = true;
             await Promise.allSettled(Array.from(queries.values(), (query) => query.stop()));
+            await session?.end();
         },
     };
 }
