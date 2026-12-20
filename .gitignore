@@ -8,3 +8,5 @@ playwright-report/
 
 # Python tooling caches
 __pycache__/
+
+/tmp/
