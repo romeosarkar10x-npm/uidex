@@ -1,16 +1,12 @@
+import { DatabaseClient } from "@uidex-kit/client";
+import { pgliteDriver } from "@uidex-kit/driver-pglite";
+import { attachDispatcher } from "@uidex-kit/server";
 import { createMemoryTransport } from "@uidex-kit/transport-memory";
+import type { PGliteWorker } from "@electric-sql/pglite/worker";
 
-// Forward UIDEX messages over the dedicated worker's private port.
-export function portTransport(port: MessagePort) {
-    const [transport, bridge] = createMemoryTransport();
-    bridge.onMessage((message) => {
-        port.postMessage(message);
-    });
-    port.onmessage = (event: MessageEvent<unknown>) => {
-        bridge.send(event.data);
-    };
-    bridge.onClose(() => {
-        port.close();
-    });
-    return transport;
+export function demoClient(db: PGliteWorker, changed: () => void) {
+    const [transport, server] = createMemoryTransport();
+    const driver = pgliteDriver(db, { allowSchemaChanges: true, onCommit: changed });
+    attachDispatcher(server, new Map([["Switchyard", { readOnly: driver, readWrite: driver }]]));
+    return new DatabaseClient(transport);
 }
