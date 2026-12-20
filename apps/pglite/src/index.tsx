@@ -92,7 +92,9 @@ function PGliteExplorer({ session, error }: { session?: Session; error?: string 
                             <p>Could not open PGlite.</p>
                             <p>{error}</p>
                             <button
-                                onClick={() => location.reload()}
+                                onClick={() => {
+                                    location.reload();
+                                }}
                                 className="pg:min-h-11 pg:px-5 pg:border-0 pg:bg-accent pg:text-on-accent pg:cursor-pointer pg:font-sans pg:font-bold"
                             >
                                 Retry
@@ -112,5 +114,9 @@ if (!element) throw new Error("Missing root");
 const root = createRoot(element);
 root.render(<PGliteExplorer />);
 void connect()
-    .then((session) => root.render(<PGliteExplorer session={session} />))
-    .catch((error: unknown) => root.render(<PGliteExplorer error={String(error)} />));
+    .then((session) => {
+        root.render(<PGliteExplorer session={session} />);
+    })
+    .catch((error: unknown) => {
+        root.render(<PGliteExplorer error={String(error)} />);
+    });

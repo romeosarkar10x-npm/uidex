@@ -72,9 +72,11 @@ async function openSession(tab: string, log: ReturnType<typeof diagnostics>) {
         client: demoClient(db),
         tab,
         isLeader,
-        subscribe(listener: () => void) {
+        subscribe: (listener: () => void) => {
             events.addEventListener("leadership", listener);
-            return () => events.removeEventListener("leadership", listener);
+            return () => {
+                events.removeEventListener("leadership", listener);
+            };
         },
     };
 }

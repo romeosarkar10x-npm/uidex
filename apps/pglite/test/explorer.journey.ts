@@ -74,7 +74,9 @@ test("narrow dark explorer", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
     await page.setViewportSize({ width: 375, height: 720 });
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: "PGlite SQL Explorer" })).toBeVisible({ timeout: 15000 });
+    // The loading screen has the same title, but only the mounted explorer has a header.
+    const header = page.locator("header");
+    await expect(header.getByRole("heading", { name: "PGlite SQL Explorer" })).toBeVisible({ timeout: 15000 });
     for (const [width, height] of [
         [375, 720],
         [720, 375],
