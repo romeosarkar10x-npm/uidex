@@ -32,7 +32,10 @@ void worker({
             maintainedPoolSize: fs.maintainedPoolSize,
         });
         try {
-            const db = await PGlite.create({ fs });
+            const db = await PGlite.create({
+                fs,
+                startParams: [...PGlite.defaultStartParams, "-c", "max_files_per_process=100"],
+            });
             // Only the elected leader runs init. Report after OPFS is ready, even if
             // the early election event preceded the worker client's subscription.
             log("Leader ready", { free: fs.state.pool.length });

@@ -28,6 +28,9 @@ test("start without public tables and allow explicit SQL writes", async ({ page 
     const run = dialog.getByRole("button", { name: "Run statement", exact: true });
     await run.click();
     await expect(dialog.getByRole("gridcell", { name: "bigint 0", exact: true })).toBeVisible();
+    await dialog.locator(".cm-content").fill("SELECT current_setting('max_files_per_process')::integer;");
+    await run.click();
+    await expect(dialog.getByRole("gridcell", { name: /\b100$/ })).toBeVisible();
     await dialog.locator(".cm-content").fill("DELETE FROM public.departures;");
     await run.click();
     await expect(dialog.getByText(/Connection is read-only/i).first()).toBeVisible();
