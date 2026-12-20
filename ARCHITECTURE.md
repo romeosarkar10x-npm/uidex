@@ -81,7 +81,7 @@ The [React store](packages/react/src/store.ts) keeps the 20 most recently closed
 - **Workspace behavior** belongs in the [React store](packages/react/src/store.ts) and [components](packages/react/src/components). Keep per-connection state separate from per-tab state. Check the [public exports](packages/react/src/index.ts) before changing an embedding API.
 - **Host integration** belongs in the relevant app. [Web](apps/web/README.md) and [playground](apps/playground/README.md) use [WebSockets](packages/transports/ws). [Desktop](apps/desktop/README.md) uses an [Electron bridge](packages/transports/electron).
 - **Themed embedding example** lives in [Side B Records](apps/record-shop/README.md). Its standalone grid and SQL dialog share sample inventory. An app-local in-memory transport runs queries in a browser SQLite worker.
-- **Browser PostgreSQL demo** lives in [Switchyard](apps/pglite/README.md). Its [host](apps/pglite/src/client.ts) uses the memory transport and standard dispatcher with the PGlite driver. The elected worker opens direct OPFS storage through PGlite’s access handle pool. The leader creates and seeds `public.departures` only if it is missing. Dispatches and committed SQL writes trigger a local refresh and notify other tabs through BroadcastChannel so each board can reload its latest 100 departures.
+- **Browser PostgreSQL explorer** lives in [PGlite SQL Explorer](apps/pglite/README.md). The [host](apps/pglite/src/client.ts) connects the full-height UIDEX explorer to the PGlite driver through the memory transport and dispatcher. Each tab uses PGliteWorker. Only the elected leader opens OPFS and initializes the [sample schema](apps/pglite/src/sample.ts) if missing. Other tabs share that database and can take over leadership.
 - **Component development and visual tests** live in the React package. [Storybook](packages/react/STORYBOOK.md) loads the library source directly and uses an [in-memory transport](packages/transports/memory) with [fixture responses](packages/react/stories/fixture.ts).
 
 ## Verify a capability change
@@ -92,6 +92,6 @@ Trace the flag from the driver through the protocol to its consumers. Test enabl
 | -------------------- | ---------------------------------------------------------------------------------------------- |
 | `pnpm typecheck`     | Shared types across packages and hosts                                                         |
 | `pnpm test`          | Unit and component behavior, including [explorer tests](packages/react/test/explorer.test.tsx) |
-| `pnpm test:pglite`   | OPFS seeding, live dispatch, worker takeover, SQL and schema changes                           |
+| `pnpm test:pglite`   | Sample joins, OPFS persistence, worker takeover, SQL and schema changes                        |
 | `pnpm test:postgres` | Real driver and RPC behavior against disposable PostgreSQL instances using Docker              |
 | `pnpm test:visual`   | Storybook interactions and screenshots at desktop and narrow widths                            |

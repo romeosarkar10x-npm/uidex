@@ -20,7 +20,7 @@ const dispose = attachDispatcher(server, new Map([["Local", { readOnly: driver, 
 const client = new DatabaseClient(transport);
 ```
 
-Pass `client` to the explorer. When the host shuts down, call `client.dispose()`, await `dispose()`, then close the database if the host is finished with it. In a browser, serve `libpg-query/wasm/libpg-query.wasm` as `./libpg-query.wasm` relative to the page. See the [Vite configuration](../../apps/pglite/vite.config.ts) for development and production builds. Node loads it from disk. See [Switchyard](../../apps/pglite/src/client.ts) for a multi-tab example.
+Pass `client` to the explorer. When the host shuts down, call `client.dispose()`, await `dispose()`, then close the database if the host is finished with it. In a browser, serve `libpg-query/wasm/libpg-query.wasm` as `./libpg-query.wasm` relative to the page. See the [Vite configuration](../../apps/pglite/vite.config.ts) for development and production builds. Node loads it from disk. See [PGlite SQL Explorer](../../apps/pglite/src/client.ts) for a multi-tab example.
 
 ## Behavior
 

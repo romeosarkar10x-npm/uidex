@@ -1,0 +1,85 @@
+import { expect, test } from "@playwright/test";
+
+test("share SQL writes across tabs and take over the worker", async ({ page, context }) => {
+    const logs: string[] = [];
+    page.on("console", (message) => {
+        if (message.text().includes("[PGlite]")) logs.push(message.text());
+    });
+    await page.goto("/");
+    await expect(page.getByText("Leader")).toBeVisible({ timeout: 15000 });
+    expect(logs).toContainEqual(expect.stringContaining('"backend":"opfs-ahp"'));
+    expect(logs).toContainEqual(expect.stringContaining("Leader ready"));
+    const popup = context.waitForEvent("page");
+    await page.getByRole("link", { name: /Open another tab/ }).click();
+    const second = await popup;
+    await expect(second.getByText("Follower")).toBeVisible();
+    await page.getByText("PGlite · Read-only").click();
+    await page.getByText("PGlite · Read/write").click();
+    await page
+        .locator(".cm-content")
+        .fill("CREATE TABLE notes (id integer PRIMARY KEY); INSERT INTO notes VALUES (73);");
+    await page.getByRole("button", { name: "Run all", exact: true }).click();
+    await expect(page.getByRole("button", { name: "notes", exact: true })).toBeVisible();
+
+    const run = second.getByRole("button", { name: "Run statement", exact: true });
+    await second.locator(".cm-content").fill("SELECT id FROM notes;");
+    await run.click();
+    await expect(second.getByRole("gridcell", { name: /\b73$/ })).toBeVisible();
+    await page.close();
+    await expect(second.getByText("Leader")).toBeVisible({ timeout: 10000 });
+    await second.locator(".cm-content").fill("SELECT id + 1 FROM notes;");
+    await run.click();
+    await expect(second.getByRole("gridcell", { name: /\b74$/ })).toBeVisible();
+});
+
+test("explore the sample join and enforce read-only mode", async ({ page }) => {
+    await page.goto("/");
+    const run = page.getByRole("button", { name: "Run statement", exact: true });
+    await run.click({ timeout: 15000 });
+    await expect(page.getByRole("gridcell", { name: "Pride and Prejudice" })).toBeVisible();
+    await expect(page.getByRole("gridcell", { name: "Jane Austen" }).first()).toBeVisible();
+    await page.locator(".cm-content").fill("SELECT current_setting('max_files_per_process')::integer;");
+    await run.click();
+    await expect(page.getByRole("gridcell", { name: /\b100$/ })).toBeVisible();
+    await page.locator(".cm-content").fill("DELETE FROM sample.books;");
+    await run.click();
+    await expect(page.getByText(/Connection is read-only/i).first()).toBeVisible();
+});
+
+test("reopening preserves edits to sample rows", async ({ page }) => {
+    await page.goto("/");
+    await page.getByText("PGlite · Read-only").click({ timeout: 15000 });
+    await page.getByText("PGlite · Read/write").click();
+    await page.locator(".cm-content").fill("DELETE FROM sample.books WHERE id = 1 RETURNING title;");
+    await page.getByRole("button", { name: "Run statement", exact: true }).click();
+    await expect(page.getByRole("gridcell", { name: "Pride and Prejudice" })).toBeVisible();
+    await page.reload();
+    await expect(page.getByText("Leader")).toBeVisible({ timeout: 15000 });
+    await page.locator(".cm-content").fill("SELECT count(*) FROM sample.books;");
+    await page.getByRole("button", { name: "Run statement", exact: true }).click();
+    await expect(page.getByRole("gridcell", { name: "bigint 7" })).toBeVisible();
+});
+
+test("unavailable storage offers retry", async ({ page }) => {
+    const failed = page.waitForEvent("console", (message) => message.text().includes("Startup failed"));
+    await page.addInitScript(() => Object.defineProperty(navigator, "storage", { value: undefined }));
+    await page.goto("/");
+    expect((await failed).text()).toContain('"elapsedMs"');
+    await expect(page.getByRole("alert")).toContainText("OPFS");
+    await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+});
+
+test("narrow dark explorer", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 375, height: 720 });
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "PGlite SQL Explorer" })).toBeVisible({ timeout: 15000 });
+    for (const [width, height] of [
+        [375, 720],
+        [720, 375],
+    ] as const) {
+        await page.setViewportSize({ width, height });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        await expect(page.locator('[data-component="DatabaseExplorerView"]')).toBeVisible();
+    }
+});

@@ -2,7 +2,7 @@ export function diagnostics(tab: string) {
     const start = performance.now();
     return (stage: string, details: Record<string, unknown> = {}, error?: unknown) => {
         const elapsedMs = Math.round(performance.now() - start);
-        const prefix = `[Switchyard] ${tab} · ${stage}`;
+        const prefix = `[PGlite] ${tab} · ${stage}`;
         if (error === undefined) {
             console.info(prefix, JSON.stringify({ elapsedMs, ...details }));
         } else {

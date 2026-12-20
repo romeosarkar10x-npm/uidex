@@ -1,31 +1,61 @@
 @import "@fontsource-variable/dm-sans/wght.css";
 @import "@fontsource/ibm-plex-mono/latin-400.css";
 @import "@fontsource/ibm-plex-mono/latin-600.css";
-@import "tailwindcss/theme.css" layer(theme) prefix(rail);
-@import "tailwindcss/utilities.css" prefix(rail) source(none);
+@import "tailwindcss/theme.css" layer(theme) prefix(pg);
+@import "tailwindcss/utilities.css" prefix(pg) source(none);
 @source "./";
 @theme inline {
     --font-mono: "IBM Plex Mono", monospace;
     --font-sans: "DM Sans Variable", sans-serif;
     --color-ink: var(--uidex-color-ink);
     --color-paper: var(--uidex-color-surface);
-    --color-rule: var(--uidex-color-line);
+    --color-accent: var(--uidex-color-accent);
+    --color-on-accent: var(--uidex-color-on-accent);
 }
 body {
     margin: 0;
-    font-family: "DM Sans Variable", sans-serif;
 }
 :root {
-    --uidex-color-surface: #f7f6f0;
-    --uidex-color-ink: #13202b;
-    --uidex-color-line: #b7bcb9;
-    --uidex-color-soft: #e7e9e4;
-    --uidex-color-accent: #00685d;
+    --ux-font-sans: "DM Sans Variable", sans-serif;
+    --ux-font-mono: "IBM Plex Mono", monospace;
+    --uidex-color-surface: #fffaf0;
+    --uidex-color-editor: #fffcf6;
+    --uidex-color-ink: #25213d;
+    --uidex-color-muted: #635e73;
+    --uidex-color-line: #d2cbcd;
+    --uidex-color-soft: #f2ede7;
+    --uidex-color-accent: #51429b;
+    --uidex-color-on-accent: #ffffff;
+    --uidex-color-accent-hover: #382d78;
+    --uidex-color-focus: #a54718;
+    --uidex-color-hover: #efe8fa;
+    --uidex-color-selection: #ddd6fc;
+    --uidex-color-statement: #7151c40e;
+    --uidex-color-comment: #726478;
+    --uidex-color-keyword: #5840ad;
+    --uidex-color-string: #974315;
+    --uidex-color-type: #17635e;
+    --uidex-color-number: #933359;
+    --uidex-color-operator: #554a6d;
 }
 :root:has(main[data-uidex-theme="dark"]) {
-    --uidex-color-surface: #101922;
-    --uidex-color-ink: #f7f6f0;
-    --uidex-color-line: #45535d;
-    --uidex-color-soft: #22313e;
-    --uidex-color-accent: #63e2c1;
+    --uidex-color-surface: #201e32;
+    --uidex-color-editor: #191728;
+    --uidex-color-ink: #faf2e8;
+    --uidex-color-muted: #c1bad1;
+    --uidex-color-line: #49445e;
+    --uidex-color-soft: #2a273f;
+    --uidex-color-accent: #c1afff;
+    --uidex-color-on-accent: #221940;
+    --uidex-color-accent-hover: #d7caff;
+    --uidex-color-focus: #ffb685;
+    --uidex-color-hover: #37314f;
+    --uidex-color-selection: #494071;
+    --uidex-color-statement: #bba2ff10;
+    --uidex-color-comment: #aaa2ba;
+    --uidex-color-keyword: #c4acff;
+    --uidex-color-string: #ffba86;
+    --uidex-color-type: #89d9cb;
+    --uidex-color-number: #fca4c8;
+    --uidex-color-operator: #ddd1ef;
 }

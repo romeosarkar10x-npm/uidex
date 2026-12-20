@@ -27,16 +27,16 @@ async function openSession(tab: string, log: ReturnType<typeof diagnostics>) {
         !("locks" in navigator) ||
         !("BroadcastChannel" in window)
     )
-        throw new Error("Switchyard requires OPFS, Web Locks and BroadcastChannel on HTTPS or localhost.");
+        throw new Error("PGlite requires OPFS, Web Locks and BroadcastChannel on HTTPS or localhost.");
     await navigator.storage.getDirectory();
     log("OPFS accessible, starting worker");
     const worker = new Worker(new URL("./database.worker.ts", import.meta.url), { type: "module" });
     let initializedHere = false;
     const events = new EventTarget();
-    worker.addEventListener("message", ({ data }: MessageEvent<{ switchyardLeader?: boolean } | null>) => {
-        if (data?.switchyardLeader) {
+    worker.addEventListener("message", ({ data }: MessageEvent<{ leaderReady?: boolean } | null>) => {
+        if (data?.leaderReady) {
             initializedHere = true;
-            events.dispatchEvent(new Event("refresh"));
+            events.dispatchEvent(new Event("leadership"));
         }
     });
     const db = new PGliteWorker(worker, { id: databaseId, meta: tab });
@@ -52,8 +52,8 @@ async function openSession(tab: string, log: ReturnType<typeof diagnostics>) {
                 worker.onerror = () => {
                     reject(new Error("Database worker failed to start."));
                 };
-                worker.addEventListener("message", ({ data }: MessageEvent<{ switchyardError?: string } | null>) => {
-                    if (data?.switchyardError) reject(new Error(data.switchyardError));
+                worker.addEventListener("message", ({ data }: MessageEvent<{ startupError?: string } | null>) => {
+                    if (data?.startupError) reject(new Error(data.startupError));
                 });
             }),
         ]);
@@ -64,34 +64,17 @@ async function openSession(tab: string, log: ReturnType<typeof diagnostics>) {
         clearTimeout(timer);
     }
     log("Worker connected", { leader: isLeader() });
-    const channel = new BroadcastChannel(databaseId + "-changes");
-    const refresh = () => {
-        events.dispatchEvent(new Event("refresh"));
-    };
-    channel.addEventListener("message", refresh);
     db.onLeaderChange(() => {
         log("Worker leadership changed", { leader: isLeader() });
-        refresh();
+        events.dispatchEvent(new Event("leadership"));
     });
-    const changed = () => {
-        channel.postMessage("refresh");
-        refresh();
-    };
-    const client = demoClient(db, changed);
     return {
-        db,
+        client: demoClient(db),
         tab,
-        events,
-        get isLeader() {
-            return isLeader();
-        },
-        client,
-        async dispatch(destination: string) {
-            await db.query("INSERT INTO public.departures(destination, dispatched_by) VALUES ($1, $2)", [
-                destination,
-                tab,
-            ]);
-            changed();
+        isLeader,
+        subscribe(listener: () => void) {
+            events.addEventListener("leadership", listener);
+            return () => events.removeEventListener("leadership", listener);
         },
     };
 }
