@@ -7,7 +7,7 @@
         "build": "vite build",
         "build:pages": "vite build --base ./ --outDir ../web/dist/pages/pglite --emptyOutDir",
         "typecheck": "tsc --noEmit",
-        "journeys": "playwright test"
+        "journeys": "vite build --mode test --base ./ --outDir dist/fixture && playwright test"
     },
     "devDependencies": {
         "@fontsource-variable/dm-sans": "^5.3.1",

@@ -11,13 +11,13 @@ export default defineConfig({
         {
             name: "postgres-parser-wasm",
             configureServer(server) {
-                server.middlewares.use("/" + fileName, (_request, response) => {
+                server.middlewares.use("/src/" + fileName, (_request, response) => {
                     response.setHeader("Content-Type", "application/wasm");
                     response.end(source);
                 });
             },
             generateBundle() {
-                this.emitFile({ type: "asset", fileName, source });
+                this.emitFile({ type: "asset", fileName: "assets/" + fileName, source });
             },
         },
     ],

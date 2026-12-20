@@ -1,21 +1,22 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { DatabaseDialog, ResultGrid, useExplorerSettings, useExplorerTheme } from "@uidex-kit/react";
+import { DatabaseDialog, useExplorerSettings, useExplorerTheme } from "@uidex-kit/react";
 import "@uidex-kit/react/style.css";
 import "./style.css";
-import { RouteMap, routes } from "./RouteMap.js";
+// import { RouteMap, routes } from "./RouteMap.js";
 import { connect, type Session } from "./session.js";
 
-const columns = ["Train", "Destination", "Dispatched by", "Departure (UTC)"].map((name) => ({ name, typeId: 0 }));
+// const columns = ["Train", "Destination", "Dispatched by", "Departure (UTC)"].map((name) => ({ name, typeId: 0 }));
 const button =
     "rail:font-sans rail:cursor-pointer rail:text-sm rail:font-bold rail:min-h-11 rail:px-4 rail:border-0 rail:bg-ink rail:text-paper rail:hover:opacity-80 rail:disabled:opacity-50";
 const label = "rail:font-mono rail:text-xs rail:uppercase rail:tracking-widest rail:font-semibold";
 // Keep the board dormant while debugging startup without a departures table.
 const initialSql = "SELECT count(*) AS public_tables FROM pg_tables WHERE schemaname = 'public';";
-function Switchyard({ session, showBoard }: { session: Session; showBoard: boolean }) {
+function Switchyard({ session }: { session: Session }) {
     const { settings } = useExplorerSettings();
     const theme = useExplorerTheme(settings.theme);
     const [open, setOpen] = useState(false);
+    /* Multi-tab dispatch paused.
     const [leader, setLeader] = useState(session.isLeader);
     const [rows, setRows] = useState<string[][]>([]);
     const [error, setError] = useState("");
@@ -63,6 +64,7 @@ function Switchyard({ session, showBoard }: { session: Session; showBoard: boole
                 setBusy(false);
             });
     }
+    */
     return (
         <main
             data-component="Switchyard"
@@ -76,14 +78,14 @@ function Switchyard({ session, showBoard }: { session: Session; showBoard: boole
                         <path stroke="#121e29" strokeWidth="5" d="M0 28H13L29 12H42M0 17H10L20 7M22 35L32 25H42" />
                     </svg>
                     <h1 className="rail:m-0 rail:text-3xl rail:tracking-tight rail:mr-auto">Switchyard</h1>
-                    <a
+                    {/* <a
                         href="./"
                         target="_blank"
                         rel="noreferrer"
                         className="rail:text-ink rail:text-sm rail:font-bold rail:mr-2 rail:leading-11"
                     >
                         Open another tab ↗
-                    </a>
+                    </a> */}
                     <button
                         className={button}
                         onClick={() => {
@@ -102,9 +104,9 @@ function Switchyard({ session, showBoard }: { session: Session; showBoard: boole
                     >
                         <span className="rail:mr-auto">PGlite / OPFS</span>
                         <span>{session.tab}</span>
-                        <span className="rail:text-[#63e2c1]">{leader ? "Leader" : "Follower"}</span>
+                        <span className="rail:text-[#63e2c1]">Single tab</span>
                     </div>
-                    {showBoard && (
+                    {/* {showBoard && (
                         <div className="rail:grid rail:md:grid-cols-[1fr_18rem] rail:lg:grid-cols-[1fr_22rem]">
                             <div className="rail:self-center rail:min-w-0 rail:p-2 rail:md:p-5">
                                 <RouteMap train={rows[0]?.[0]} latest={rows[0]?.[1]} />
@@ -149,9 +151,9 @@ function Switchyard({ session, showBoard }: { session: Session; showBoard: boole
                                 </button>
                             </section>
                         </div>
-                    )}
+                    )} */}
                 </div>
-                {showBoard ? (
+                {/* {showBoard ? (
                     <>
                         <p className="rail:text-sm">
                             Open another tab to watch departures update live. Each tab shares one PostgreSQL database
@@ -182,11 +184,8 @@ function Switchyard({ session, showBoard }: { session: Session; showBoard: boole
                             />
                         </div>
                     </>
-                ) : (
-                    <p className="rail:text-sm">
-                        Direct OPFS · Dispatch is paused. No demo tables or rows are created.
-                    </p>
-                )}
+                ) : ( */}
+                <p className="rail:text-sm">Direct OPFS · Dispatch is paused. No demo tables or rows are created.</p>
                 <DatabaseDialog
                     open={open}
                     onClose={() => {
@@ -209,10 +208,7 @@ function Startup({ error }: { error?: string }) {
             <h1>Switchyard</h1>
             {error ? (
                 <div role="alert">
-                    <p>
-                        Could not open PGlite. OPFS storage requires HTTPS or localhost and a supported browser such as
-                        Chrome or Firefox.
-                    </p>
+                    <p>Could not open PGlite.</p>
                     <p>{error}</p>
                     <button
                         onClick={() => {
@@ -235,7 +231,7 @@ const root = createRoot(element);
 root.render(<Startup />);
 void connect()
     .then((session) => {
-        root.render(<Switchyard session={session} showBoard={false} />);
+        root.render(<Switchyard session={session} />);
     })
     .catch((error: unknown) => {
         root.render(<Startup error={String(error)} />);
