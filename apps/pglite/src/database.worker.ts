@@ -23,7 +23,7 @@ void worker({
                 if (opening || before === 0) log("OPFS pool ready", { before, target, free: this.state.pool.length });
             }
         }
-        const fs = new LoggedFilesystem(databaseId);
+        const fs = new LoggedFilesystem(databaseId, { initialPoolSize: 500 });
         const stage = "Opening PGlite";
         log(stage, {
             directory: fs.dataDir,
